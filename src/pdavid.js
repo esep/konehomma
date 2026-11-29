@@ -14,7 +14,7 @@ let BAGS = [];
 
 function davidReset() {
   resetMachine(david, START_D);
-  Object.assign(david, { swing: 0, cs: 0, cz: 0, grip: 1, held: null, mode: null, smk: 0 });
+  Object.assign(david, { swing: 0, cs: 0, cz: 0, grip: 1, held: null, mode: null, smk: 0, rpm: 0, aug: 0, chute: Math.PI / 2, clr: 0, em: 0 });
   BAGS = BAG_START.map(([x, y]) => ({ x, y, z: 0 }));
   DV.cel = false;
 }
@@ -56,7 +56,7 @@ function updateDavid(dt) {
   D.cz = approach(D.cz, D.duck ? 1 : D.cs, 0.8 * dt);
   D.grip = approach(D.grip, D.held ? 0 : 1, 3 * dt);
   const G = craneTip(D), cg = craneGeo(D.cz);
-  const drv = Math.abs(D.speed) > 0.1, work = !!D.mode || D.cz > 0.05 || D.swung, rate = work ? 9 : drv ? 6 : 1.6, big = work || drv;   // pakokaasu kuten muilla koneilla
+  const drv = Math.abs(D.speed) > 0.1, work = !!D.mode || D.cz > 0.05 || D.swung || D.rpm > 0.5, rate = work ? 9 : drv ? 6 : 1.6, big = work || drv;   // pakokaasu kuten muilla koneilla
   D.smk = (D.smk || 0) + rate * dt;
   const hc = Math.cos(D.h), hs = Math.sin(D.h);
   while (D.smk >= 1 && smoke.length < 160) {
@@ -168,6 +168,8 @@ function buildDavid(parts) {
     const c = at(cg.F[0], hw - 0.72);
     addBox([c[0] + LT[0] * jaw * sg, c[1] + LT[1] * jaw * sg, c[2]], sc(RD, 0.34), sc(LT, 0.045), [0, 0, 0.32], COL.SIL, 0.55);
   }
+  if (D.rr === 'blower') { const BK = kit(Object.assign(Object.create(D), { x: D.x + Math.cos(D.h) * REARD.david.boff, y: D.y + Math.sin(D.h) * REARD.david.boff }), parts); blowerParts(BK, 1, D.chute); }   // takalinko
+  else box(-2.3, -2.05, -0.1, 0.1, 0.45, 0.6, COL.DK);                    // vetokoukku (peräkärrylle ja lingolle)
 }
 
 // halkosäkit: valkoinen kudos, vihreä verkkoikkuna ja halkoja näkyvissä, nostosilmukat päällä

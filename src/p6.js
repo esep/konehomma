@@ -126,9 +126,9 @@ function snowAt(x, y) {
   const gx = Math.floor(x / BKC), gy = Math.floor(y / BKC);
   return gx >= 0 && gy >= 0 && gx < BKN && gy < BKN && bankN[gy * BKN + gx] > 2;
 }
-function chuteOut() {                          // where the snow leaves the chute: [x, y, z, throw direction]
-  const T = tractor, c = Math.cos(T.h), s = Math.sin(T.h), a = T.chute, d = 0.85;
-  const u = CH_U + Math.cos(a) * d, v = Math.sin(a) * d;
+function chuteOut(T = tractor) {               // where the snow leaves the chute: [x, y, z, throw direction]
+  const c = Math.cos(T.h), s = Math.sin(T.h), a = T.chute, d = 0.85, bo = rd(T).boff;
+  const u = CH_U + Math.cos(a) * d + bo, v = Math.sin(a) * d;
   return [T.x + u * c - v * s, T.y + u * s + v * c, 1.4, T.h + a];
 }
 
@@ -160,6 +160,32 @@ function flakeWall(f, ox, oy) {                // a thrown flake hits a wall: on
     return;
   }
 }
+function blowStep(T, dt) {                      // rear blower cuts the snow behind the machine and throws it (T = tractor or david)
+  const c = Math.cos(T.h), s = Math.sin(T.h), bo = rd(T).boff, ox = T.x + c * bo, oy = T.y + s * bo, L2W = (u, v) => [ox + u * c - v * s, oy + u * s + v * c];
+  if (T.rpm > 0.5 && T.speed > 0.05) {         // rear blower cuts the snow behind the tractor and throws it
+    let sn = 0;
+    for (const v of [-0.9, 0, 0.9]) if (snowAt(...L2W(-1.9, v))) sn++;
+    T.clr += T.speed * dt;
+    while (T.clr >= 0.1) {
+      T.clr -= 0.1;
+      snowCut(ox, oy, T.h, BL_U0, BL_U1, -BL_HW, BL_HW, 0);
+      clearBanks(ox, oy, T.h, BL_U0, BL_U1, -BL_HW, BL_HW);
+    }
+    T.em = Math.min(4, T.em + sn / 3 * T.speed * 80 * dt);
+    const out = chuteOut(T);
+    while (T.em >= 1 && flakes.length < 420) {
+      T.em -= 1;
+      const dust = Math.random() < 0.2, sp = dust ? 0.8 + Math.random() : 6.4 + Math.random() * 1.6, an = out[3] + (Math.random() - 0.5) * 0.22;
+      flakes.push({ x: out[0], y: out[1], z: out[2], vx: Math.cos(an) * sp + c * T.speed * 0.6, vy: Math.sin(an) * sp + s * T.speed * 0.6,
+        vz: dust ? 0.8 + Math.random() * 1.2 : 3.0 + Math.random() * 0.9, d: dust, c: Math.random() < 0.5 });
+    }
+    if (sn && Math.random() < 0.4) {           // a puff of loose snow at the blower
+      const [x, y] = L2W(-3.0, (Math.random() - 0.5) * 1.6);
+      flakes.push({ x, y, z: 0.4, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6, vz: 0.8 + Math.random() * 0.8, d: true, c: true });
+    }
+  } else { T.clr = 0; T.em = 0; }
+}
+
 function updateSnow(dt) {
   time += dt;
   const T = tractor, D = david, TA = active === T;
@@ -183,31 +209,11 @@ function updateSnow(dt) {
   const indoors = inBld(T.x, T.y) || inBld(T.x - 3 * Math.cos(T.h), T.y - 3 * Math.sin(T.h));   // no blowing inside a building
   T.rpm = approach(T.rpm, T.rr === 'blower' && T.fr === 'plate' && T.bl > 0.7 && T.bw > 0.7 && !indoors ? 1 : 0, 4 * dt);   // the blower only runs lowered and with the plate up
   T.aug += T.rpm * 14 * dt;
+  { const indD = inBld(D.x, D.y) || inBld(D.x - 3 * Math.cos(D.h), D.y - 3 * Math.sin(D.h)); D.rpm = approach(D.rpm, D.rr === 'blower' && !indD ? 1 : 0, 4 * dt); D.aug += D.rpm * 14 * dt; }   // Davidin linko on aina alhaalla ja käy ulkona
   const c = Math.cos(T.h), s = Math.sin(T.h), L2W = (u, v) => [T.x + u * c - v * s, T.y + u * s + v * c];
   toolWork(dt, L2W);                                               // kauhan kauhaisu ja kippaus, kärryn kippaus
 
-  if (T.rpm > 0.5 && T.speed > 0.05) {         // rear blower cuts the snow behind the tractor and throws it
-    let sn = 0;
-    for (const v of [-0.9, 0, 0.9]) if (snowAt(...L2W(-1.9, v))) sn++;
-    T.clr += T.speed * dt;
-    while (T.clr >= 0.1) {
-      T.clr -= 0.1;
-      snowCut(T.x, T.y, T.h, BL_U0, BL_U1, -BL_HW, BL_HW, 0);
-      clearBanks(T.x, T.y, T.h, BL_U0, BL_U1, -BL_HW, BL_HW);
-    }
-    T.em = Math.min(4, T.em + sn / 3 * T.speed * 80 * dt);
-    const out = chuteOut();
-    while (T.em >= 1 && flakes.length < 420) {
-      T.em -= 1;
-      const dust = Math.random() < 0.2, sp = dust ? 0.8 + Math.random() : 6.4 + Math.random() * 1.6, an = out[3] + (Math.random() - 0.5) * 0.22;
-      flakes.push({ x: out[0], y: out[1], z: out[2], vx: Math.cos(an) * sp + c * T.speed * 0.6, vy: Math.sin(an) * sp + s * T.speed * 0.6,
-        vz: dust ? 0.8 + Math.random() * 1.2 : 3.0 + Math.random() * 0.9, d: dust, c: Math.random() < 0.5 });
-    }
-    if (sn && Math.random() < 0.4) {           // a puff of loose snow at the blower
-      const [x, y] = L2W(-3.0, (Math.random() - 0.5) * 1.6);
-      flakes.push({ x, y, z: 0.4, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6, vz: 0.8 + Math.random() * 0.8, d: true, c: true });
-    }
-  } else { T.clr = 0; T.em = 0; }
+  blowStep(T, dt); blowStep(D, dt);            // takalingot (oranssi traktori ja David Brown)
 
   if (T.fr === 'plate' && T.bl < 0.15 && T.speed > 0.05) {         // plate lowered: it pushes the snow ahead of it, the blower stays quiet
     T.pclr += T.speed * dt;
@@ -255,7 +261,7 @@ function updateSnow(dt) {
     if (k.age >= k.life) smoke.splice(i, 1);
   }
   const dMoving = updateDavid(dt);
-  soundStep(dt, TA ? moving : dMoving, TA ? T.rpm * (0.4 + 0.6 * Math.min(1, Math.abs(T.speed) / 2.2)) : 0);
+  soundStep(dt, TA ? moving : dMoving, (TA ? T : D).rpm * (0.4 + 0.6 * Math.min(1, Math.abs((TA ? T : D).speed) / 2.2)));
   snowfallStep(dt);
   followCam(dt);
 }

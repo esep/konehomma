@@ -146,7 +146,7 @@ body.snowmode .mb[data-s]{display:grid}
   </div>
   <div class="routebar" id="routebar" role="img" aria-label="Reittiä jäljellä"><i id="routefill"></i></div>
   <div class="hint" id="hint"></div>
-  <div class="ver">v2.19 · 27.11.2026</div>
+  <div class="ver">v2.20 · 29.11.2026</div>
   <button class="reset menub" id="menubtn" aria-label="Valikko"><svg viewBox="0 0 10 10"><path d="M1 2H9V3.4H1ZM1 4.3H9V5.7H1ZM1 6.6H9V8H1Z"/></svg><i class="mk">M</i></button>
   <button class="reset" id="reset" aria-label="Aloita alusta"><svg viewBox="0 0 10 10"><path d="M5 1A4 4 0 1 0 9 5H7.4A2.4 2.4 0 1 1 5 2.6V4.2L7.6 1.8L5 -0.6Z"/></svg></button>
 </div>
@@ -592,7 +592,7 @@ function reset() {
 const acticon = document.getElementById('acticon');
 const mbtns = [...document.querySelectorAll('.mb[data-m]')], sbtns = [...document.querySelectorAll('.mb[data-s]')];
 function setActive(m) {
-  active = m; if (typeof AH !== 'undefined' && m !== tractor) { AH.on = false; AH.bar = 0; } acticon.setAttribute('d', m.icon);
+  active = m; if (typeof AH !== 'undefined') { AH.on = false; AH.bar = 0; } acticon.setAttribute('d', m.icon);
   document.body.classList.toggle('exc', !!m.swingable);
   mbtns.forEach((b, i) => b.classList.toggle('sel', machines[i] === m));
   sbtns.forEach((b, i) => b.classList.toggle('sel', snowMachines[i] === m));
@@ -604,8 +604,7 @@ function setActive(m) {
 }
 function nextMachine() { if (scene === 'snow') setActive(snowMachines[(snowMachines.indexOf(active) + 1) % snowMachines.length]); else setActive(machines[(machines.indexOf(active) + 1) % machines.length]); }
 function action() {
-  if (active === david) davidAction();                                 // nosturi: poimi ylös / laske maahan ja nouse itsestään
-  else if (active === tractor) tractorTap();                           // ptool.js: vaihto jos keula on työkalun renkaassa, muuten työkalun asento (ks. cycle())
+  if (active === david || active === tractor) machineTap(active);       // ptool.js: vaihto jos rengas on vihreä; muuten David: nosturi ylös/alas, traktori: työkalun asento (ks. cycle())                           // ptool.js: vaihto jos keula on työkalun renkaassa, muuten työkalun asento (ks. cycle())
   else if (active === loader) loader.state = (loader.state + 1) % 3;
   else if (active === truck) truck.state = (truck.state + 1) % 2;
   else if (exc.state === 0) exc.state = 1;                              // kaivuri: 1. painallus kauhaisee maasta (laskee, kauhaisee, nousee itsestään)
@@ -677,7 +676,7 @@ function drive(m, dt, on) {
   if (snow) {                                              // buildings: a slight touch only slows the tractor, and it slides along the wall
     const r0 = m.rect, sm = [r0[0] + 0.3, r0[1] - 0.3, r0[2] - 0.25];
     const ot = m === tractor ? david : m === david ? tractor : null;   // the two tractors do not drive through each other
-    const blocked = (x, y, h) => { const q = { x, y, h, rect: sm }; for (const o of SNOW_OBST) { if ((o === TRL_OBST || o === BLW_OBST) && m === tractor) continue; if (hits(q, o)) return true; } if (m === tractor && trailerBlocked(x, y, h, prev)) return true; if (ot && hits(q, { x: ot.x, y: ot.y, h: ot.h, rect: [ot.rect[0] + 0.3, ot.rect[1] - 0.3, ot.rect[2] - 0.25] })) return true;
+    const blocked = (x, y, h) => { const q = { x, y, h, rect: sm }; for (const o of SNOW_OBST) { if ((m === tractor || m === david) && (o === BLW_OBST || o === TRL_OBST && (!TL.trailer.own || TL.trailer.own === m))) continue; if (hits(q, o)) return true; } if ((m === tractor || m === david) && trailerBlocked(m, x, y, h, prev)) return true; if (ot && hits(q, { x: ot.x, y: ot.y, h: ot.h, rect: [ot.rect[0] + 0.3, ot.rect[1] - 0.3, ot.rect[2] - 0.25] })) return true;
       for (const b of BAGS) if (!b.held && b.z < 0.3) { const o = { x: b.x, y: b.y, h: 0, rect: [-0.5, 0.5, 0.5] }; if (hits(q, o) && !hits({ x: prev[0], y: prev[1], h: prev[2], rect: sm }, o)) return true; }   // wood bags on the ground are in the way (unless we already overlap one)
       if (m === david && armHits(x, y, h, m.swing) && !armHits(prev[0], prev[1], prev[2], m.swing)) return true;   // nosturi osuu seinään
       return false; };
@@ -691,7 +690,7 @@ function drive(m, dt, on) {
       m.speed *= ok ? 0.9 : 0.5;
     }
   } else for (const o of [...machines, CR, ...HOLES.filter(H => !H.done)]) if (o !== m && hits(m, o)) { [m.x, m.y, m.h, m.steer] = prev; if (m === active) bump(Math.abs(m.speed)); m.speed = 0; break; }
-  if (snow && m === tractor) pushLoose(prev, dt);
+  if (snow && (m === tractor || m === david)) pushLoose(m, prev, dt);
   m.roll += m.speed * dt / m.R;
   m.trackAcc += Math.abs(m.speed) * dt;
   while (m.trackAcc >= 0.12) { m.trackAcc -= 0.12; if (snow) stampSnowTracks(m); else stampTracks(m); }
@@ -2221,9 +2220,9 @@ function snowAt(x, y) {
   const gx = Math.floor(x / BKC), gy = Math.floor(y / BKC);
   return gx >= 0 && gy >= 0 && gx < BKN && gy < BKN && bankN[gy * BKN + gx] > 2;
 }
-function chuteOut() {                          // where the snow leaves the chute: [x, y, z, throw direction]
-  const T = tractor, c = Math.cos(T.h), s = Math.sin(T.h), a = T.chute, d = 0.85;
-  const u = CH_U + Math.cos(a) * d, v = Math.sin(a) * d;
+function chuteOut(T = tractor) {               // where the snow leaves the chute: [x, y, z, throw direction]
+  const c = Math.cos(T.h), s = Math.sin(T.h), a = T.chute, d = 0.85, bo = rd(T).boff;
+  const u = CH_U + Math.cos(a) * d + bo, v = Math.sin(a) * d;
   return [T.x + u * c - v * s, T.y + u * s + v * c, 1.4, T.h + a];
 }
 
@@ -2255,6 +2254,32 @@ function flakeWall(f, ox, oy) {                // a thrown flake hits a wall: on
     return;
   }
 }
+function blowStep(T, dt) {                      // rear blower cuts the snow behind the machine and throws it (T = tractor or david)
+  const c = Math.cos(T.h), s = Math.sin(T.h), bo = rd(T).boff, ox = T.x + c * bo, oy = T.y + s * bo, L2W = (u, v) => [ox + u * c - v * s, oy + u * s + v * c];
+  if (T.rpm > 0.5 && T.speed > 0.05) {         // rear blower cuts the snow behind the tractor and throws it
+    let sn = 0;
+    for (const v of [-0.9, 0, 0.9]) if (snowAt(...L2W(-1.9, v))) sn++;
+    T.clr += T.speed * dt;
+    while (T.clr >= 0.1) {
+      T.clr -= 0.1;
+      snowCut(ox, oy, T.h, BL_U0, BL_U1, -BL_HW, BL_HW, 0);
+      clearBanks(ox, oy, T.h, BL_U0, BL_U1, -BL_HW, BL_HW);
+    }
+    T.em = Math.min(4, T.em + sn / 3 * T.speed * 80 * dt);
+    const out = chuteOut(T);
+    while (T.em >= 1 && flakes.length < 420) {
+      T.em -= 1;
+      const dust = Math.random() < 0.2, sp = dust ? 0.8 + Math.random() : 6.4 + Math.random() * 1.6, an = out[3] + (Math.random() - 0.5) * 0.22;
+      flakes.push({ x: out[0], y: out[1], z: out[2], vx: Math.cos(an) * sp + c * T.speed * 0.6, vy: Math.sin(an) * sp + s * T.speed * 0.6,
+        vz: dust ? 0.8 + Math.random() * 1.2 : 3.0 + Math.random() * 0.9, d: dust, c: Math.random() < 0.5 });
+    }
+    if (sn && Math.random() < 0.4) {           // a puff of loose snow at the blower
+      const [x, y] = L2W(-3.0, (Math.random() - 0.5) * 1.6);
+      flakes.push({ x, y, z: 0.4, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6, vz: 0.8 + Math.random() * 0.8, d: true, c: true });
+    }
+  } else { T.clr = 0; T.em = 0; }
+}
+
 function updateSnow(dt) {
   time += dt;
   const T = tractor, D = david, TA = active === T;
@@ -2278,31 +2303,11 @@ function updateSnow(dt) {
   const indoors = inBld(T.x, T.y) || inBld(T.x - 3 * Math.cos(T.h), T.y - 3 * Math.sin(T.h));   // no blowing inside a building
   T.rpm = approach(T.rpm, T.rr === 'blower' && T.fr === 'plate' && T.bl > 0.7 && T.bw > 0.7 && !indoors ? 1 : 0, 4 * dt);   // the blower only runs lowered and with the plate up
   T.aug += T.rpm * 14 * dt;
+  { const indD = inBld(D.x, D.y) || inBld(D.x - 3 * Math.cos(D.h), D.y - 3 * Math.sin(D.h)); D.rpm = approach(D.rpm, D.rr === 'blower' && !indD ? 1 : 0, 4 * dt); D.aug += D.rpm * 14 * dt; }   // Davidin linko on aina alhaalla ja käy ulkona
   const c = Math.cos(T.h), s = Math.sin(T.h), L2W = (u, v) => [T.x + u * c - v * s, T.y + u * s + v * c];
   toolWork(dt, L2W);                                               // kauhan kauhaisu ja kippaus, kärryn kippaus
 
-  if (T.rpm > 0.5 && T.speed > 0.05) {         // rear blower cuts the snow behind the tractor and throws it
-    let sn = 0;
-    for (const v of [-0.9, 0, 0.9]) if (snowAt(...L2W(-1.9, v))) sn++;
-    T.clr += T.speed * dt;
-    while (T.clr >= 0.1) {
-      T.clr -= 0.1;
-      snowCut(T.x, T.y, T.h, BL_U0, BL_U1, -BL_HW, BL_HW, 0);
-      clearBanks(T.x, T.y, T.h, BL_U0, BL_U1, -BL_HW, BL_HW);
-    }
-    T.em = Math.min(4, T.em + sn / 3 * T.speed * 80 * dt);
-    const out = chuteOut();
-    while (T.em >= 1 && flakes.length < 420) {
-      T.em -= 1;
-      const dust = Math.random() < 0.2, sp = dust ? 0.8 + Math.random() : 6.4 + Math.random() * 1.6, an = out[3] + (Math.random() - 0.5) * 0.22;
-      flakes.push({ x: out[0], y: out[1], z: out[2], vx: Math.cos(an) * sp + c * T.speed * 0.6, vy: Math.sin(an) * sp + s * T.speed * 0.6,
-        vz: dust ? 0.8 + Math.random() * 1.2 : 3.0 + Math.random() * 0.9, d: dust, c: Math.random() < 0.5 });
-    }
-    if (sn && Math.random() < 0.4) {           // a puff of loose snow at the blower
-      const [x, y] = L2W(-3.0, (Math.random() - 0.5) * 1.6);
-      flakes.push({ x, y, z: 0.4, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6, vz: 0.8 + Math.random() * 0.8, d: true, c: true });
-    }
-  } else { T.clr = 0; T.em = 0; }
+  blowStep(T, dt); blowStep(D, dt);            // takalingot (oranssi traktori ja David Brown)
 
   if (T.fr === 'plate' && T.bl < 0.15 && T.speed > 0.05) {         // plate lowered: it pushes the snow ahead of it, the blower stays quiet
     T.pclr += T.speed * dt;
@@ -2350,7 +2355,7 @@ function updateSnow(dt) {
     if (k.age >= k.life) smoke.splice(i, 1);
   }
   const dMoving = updateDavid(dt);
-  soundStep(dt, TA ? moving : dMoving, TA ? T.rpm * (0.4 + 0.6 * Math.min(1, Math.abs(T.speed) / 2.2)) : 0);
+  soundStep(dt, TA ? moving : dMoving, (TA ? T : D).rpm * (0.4 + 0.6 * Math.min(1, Math.abs((TA ? T : D).speed) / 2.2)));
   snowfallStep(dt);
   followCam(dt);
 }
@@ -2426,7 +2431,8 @@ function buildTractor(parts) {
 }
 /* ================= Traktorin työkalut (Mikkolan talvi): kauha, puskulevy, linko, peräkärry =================
    Edessä on joko puskulevy tai kauha (vaihto: aja keula maassa olevan työkalun renkaaseen ja paina välilyöntiä).
-   Takana on linko tai peräkärry tai ei mitään (irrotus: pidä välilyöntiä pohjassa; kytkentä: peruuta renkaaseen).
+   Takana on linko tai peräkärry tai ei mitään (irrotus: pidä välilyöntiä pohjassa, palkki täyttyy; kytkentä: peruuta renkaaseen ja paina välilyöntiä).
+   Molemmat traktorit (oranssi ja David Brown) voivat kantaa lingon ja kärryn: `M.rr` = takana oleva työkalu, `TL.blower.own`/`TL.trailer.own` = kantava kone.
    Maassa olevalla työkalulla on oranssi rengas, joka muuttuu vihreäksi kun kone on kohdalla. */
 const FU = 2.3, HU = -1.9, TRL_L = 2.0, TOOL_R = 0.8, LMAX = 60, TRL_MAX = 160;
 const BK_Q0 = -0.32, BK_Q1 = 0.32, BK_HW = 0.9, BK_LEN = 0.88;
@@ -2441,17 +2447,21 @@ const TL = {
 };
 const TRL_OBST = { x: -999, y: -999, h: 0, rect: [-1.15, 1.15, 0.92] }, BLW_OBST = { x: -999, y: -999, h: 0, rect: [-3.95, -2.1, 1.2] };
 SNOW_OBST.push(TRL_OBST, BLW_OBST);
-const AH = { on: false, t: 0, bar: 0, shown: false, done: false };                         // välilyönnin pito (irrotus)
+const AH = { on: false, t: 0, bar: 0, m: null, done: false };                              // välilyönnin pito (irrotus): m = kone, bar 0..1
+const HOLD_SHOW = 0.25, HOLD_FULL = 1.3;                                                    // alle HOLD_SHOW s = napautus; palkki täyttyy HOLD_FULL:iin
+const REARD = { tractor: { hu: -1.9, boff: 0 }, david: { hu: -2.3, boff: -0.6 } };              // vetokoukun paikka ja lingon siirtymä koneen takana
+const rd = M => M === david ? REARD.david : REARD.tractor;
 
 function toolsReset() {
   const T = tractor;
   Object.assign(T, { fr: 'plate', rr: 'blower', bb: 0, load: 0, bclr: 0, dumpAcc: 0, still: 0 });
   Object.assign(TL.plate, { on: true });
   Object.assign(TL.bucket, { on: false, x: BUCKET_START.x, y: BUCKET_START.y, h: BUCKET_START.h, tx: BUCKET_START.x, ty: BUCKET_START.y });
-  Object.assign(TL.blower, { on: true, armed: true });
-  Object.assign(TL.trailer, { on: false, x: TRAILER_START.x, y: TRAILER_START.y, h: TRAILER_START.h, roll: 0, tilt: 0, load: 0, armed: true, trk: 0, dumpAcc: 0 });
-  AH.on = false; AH.bar = 0; rearLock = false; frontLock = false;
-  T.rect[0] = -3.95; T.rect[1] = 2.3;
+  Object.assign(david, { rr: null, rpm: 0, aug: 0, chute: Math.PI / 2, clr: 0, em: 0 });
+  Object.assign(TL.blower, { on: true, own: T, armed: true });
+  Object.assign(TL.trailer, { on: false, own: null, x: TRAILER_START.x, y: TRAILER_START.y, h: TRAILER_START.h, roll: 0, tilt: 0, load: 0, armed: true, trk: 0, dumpAcc: 0 });
+  AH.on = false; AH.bar = 0; rearLock = null; frontLock = false;
+  T.rect[0] = -3.95; T.rect[1] = 2.3; david.rect[0] = -2.2;
   syncObst();
 }
 function syncObst() {
@@ -2462,24 +2472,32 @@ function syncObst() {
 
 /* ---- paikat ---- */
 const frontPt = () => [tractor.x + Math.cos(tractor.h) * FU, tractor.y + Math.sin(tractor.h) * FU];
-const hitchPt = () => [tractor.x + Math.cos(tractor.h) * HU, tractor.y + Math.sin(tractor.h) * HU];
+const hitchPt = (M = tractor) => [M.x + Math.cos(M.h) * rd(M).hu, M.y + Math.sin(M.h) * rd(M).hu];
 const trlHitch = () => [TL.trailer.x + Math.cos(TL.trailer.h) * TRL_L, TL.trailer.y + Math.sin(TL.trailer.h) * TRL_L];
 const blwHitch = () => [TL.blower.x + Math.cos(TL.blower.h) * HU, TL.blower.y + Math.sin(TL.blower.h) * HU];
 const groundFront = () => tractor.fr === 'plate' ? 'bucket' : 'plate';
-const rearRef = () => {                                        // pisteen, jonka pitää osua maassa olevan työkalun renkaaseen: takana olevan työkalun päätypiste
-  const T = tractor, R = TL.trailer;
-  if (T.rr === 'blower') return [T.x - Math.cos(T.h) * 3.8, T.y - Math.sin(T.h) * 3.8];
-  if (T.rr === 'trailer') return [R.x - Math.cos(R.h) * 1.1, R.y - Math.sin(R.h) * 1.1];
-  return hitchPt();
+const rearRef = (M = tractor) => {                             // pisteen, jonka pitää osua maassa olevan työkalun renkaaseen: takana olevan työkalun päätypiste
+  const R = TL.trailer;
+  if (M.rr === 'blower') { const d = 3.8 - rd(M).boff; return [M.x - Math.cos(M.h) * d, M.y - Math.sin(M.h) * d]; }
+  if (M.rr === 'trailer') return [R.x - Math.cos(R.h) * 1.1, R.y - Math.sin(R.h) * 1.1];
+  return hitchPt(M);
 };
-let rearLock = false, frontLock = false;                                          // vaihdon jälkeen rengas on pois käytöstä kunnes ajetaan siitä pois (ettei vaihto pomppaa takaisin)
+let rearLock = null, frontLock = false;                           // rearLock = {n: työkalu, m: kone}; vaihdon/irrotuksen jälkeen rengas on pois käytöstä kunnes ajetaan siitä pois (ettei vaihto pomppaa takaisin)
 const REAR_R = 2.6, toolCenter = n => { const o = TL[n]; return n === 'blower' ? [o.x - Math.cos(o.h) * 3.0, o.y - Math.sin(o.h) * 3.0] : [o.x, o.y]; };
-function ringInfo() {                                         // maassa olevat työkalut: rengas ja onko kone kohdalla (vihreä)
-  const out = [], g = groundFront(), R = TL[g], F = frontPt();
-  const fx = R.x + Math.cos(R.h) * 0.3, fy = R.y + Math.sin(R.h) * 0.3;               // etutyökalun rengas on työkalun ympärillä (näkyy kauhan alta)
-  const df = Math.hypot(F[0] - fx, F[1] - fy);
-  out.push({ n: g, x: fx, y: fy, r: 1.15, ok: !frontLock && df < 1.0, near: df < 3.2 });
-  for (const n of ['blower', 'trailer']) if (!TL[n].on) { const c = toolCenter(n); out.push({ n, x: c[0], y: c[1], r: REAR_R, ok: !rearLock && Math.hypot(rearRef()[0] - c[0], rearRef()[1] - c[1]) < REAR_R, near: Math.hypot(rearRef()[0] - c[0], rearRef()[1] - c[1]) < 5.0 }); }   // takatyökalu: iso rengas työkalun päällä, ei suuntavaatimusta
+function ringInfo(M = active) {                               // maassa olevat työkalut: rengas ja onko kone kohdalla (vihreä)
+  const out = [];
+  if (M !== tractor && M !== david) return out;
+  if (M === tractor) {                                        // etutyökalu vaihtuu vain oranssilla traktorilla
+    const g = groundFront(), R = TL[g], F = frontPt();
+    const fx = R.x + Math.cos(R.h) * 0.3, fy = R.y + Math.sin(R.h) * 0.3;               // etutyökalun rengas on työkalun ympärillä (näkyy kauhan alta)
+    const df = Math.hypot(F[0] - fx, F[1] - fy);
+    out.push({ n: g, x: fx, y: fy, r: 1.15, ok: !frontLock && df < 1.0, near: df < 3.2 });
+  }
+  const q = rearRef(M);
+  for (const n of ['blower', 'trailer']) if (!TL[n].own) {
+    const c = toolCenter(n), d = Math.hypot(q[0] - c[0], q[1] - c[1]);
+    out.push({ n, x: c[0], y: c[1], r: REAR_R, ok: !(rearLock && rearLock.n === n && rearLock.m === M) && d < REAR_R, near: d < 5.0 });   // takatyökalu: iso rengas työkalun päällä, ei suuntavaatimusta
+  }
   return out;
 }
 
@@ -2504,30 +2522,53 @@ function toolTargets(dt) {
   return T.bl !== bl0 || T.bb !== bb0 || T.bw !== bw0 || R.tilt !== tl0;
 }
 
-/* ---- toiminta: tap = vaihto / asento, pito = irrotus ---- */
-function actPress() { action(); }                            // yksi nappi: vaihto (rengas vihreä) tai työkalun asento
-function actRelease() {}
-function tractorTap() {
-  const T = tractor;
-  for (const r of ringInfo()) if ((r.n === 'plate' || r.n === 'bucket') && r.ok) { swapFront(); return; }
-  for (const r of ringInfo()) if ((r.n === 'trailer' || r.n === 'blower') && r.ok) { swapRear(r.n); return; }
-  T.state = (T.state + 1) % cycle().length;
+/* ---- toiminta: napautus = vaihto / asento / nosturi, pito = irrotus (palkki) ---- */
+function actPress() {                                        // takatyökalu kiinni: päätös napautus vai pito tehdään vasta nappia vapautettaessa
+  const M = active;
+  if (scene === 'snow' && (M === tractor || M === david) && M.rr) { AH.on = true; AH.t = 0; AH.m = M; AH.done = false; AH.bar = 0; return; }
+  AH.on = false; AH.bar = 0; action();
 }
-function swapRear(g) {                                       // linko ja kärry vaihtavat paikkaa: takana oleva menee maassa olevan paikalle, maassa oleva kytkeytyy traktoriin
-  const T = tractor, old = T.rr, G = TL[g], gc = toolCenter(g), gh = G.h;
-  if (g === 'trailer') {                                       // kärry ei saa tulla kiinni seinän/kasan sisään: ei vaihtoa jos sen paikka traktorin takana on varattu
-    const H = hitchPt(), body = { x: H[0] - Math.cos(T.h) * TRL_L, y: H[1] - Math.sin(T.h) * TRL_L, h: T.h, rect: [-1.25, 2.1, 1.1] };
+function actRelease() {
+  if (!AH.on) return;
+  const M = AH.m, tap = !AH.done && AH.t < HOLD_SHOW;
+  AH.on = false; AH.bar = 0;
+  if (tap && active === M) action();
+}
+function holdStep(dt) {                                      // pito täyttää palkin; täynnä = takatyökalu irtoaa
+  if (!AH.on || AH.done || !AH.m || !AH.m.rr || active !== AH.m) { AH.bar = 0; return; }
+  AH.t += dt;
+  AH.bar = Math.max(0, Math.min(1, (AH.t - HOLD_SHOW) / (HOLD_FULL - HOLD_SHOW)));
+  if (AH.t >= HOLD_FULL) { detachRear(AH.m); AH.done = true; AH.bar = 0; }
+}
+function machineTap(M) {
+  for (const r of ringInfo(M)) if (r.ok) { if (r.n === 'plate' || r.n === 'bucket') swapFront(); else swapRear(M, r.n); return; }   // rengas vihreä: vaihto
+  if (M === david) davidAction(); else M.state = (M.state + 1) % cycle().length;
+}
+const tractorTap = () => machineTap(tractor);
+const setOwn = (g, M) => { TL[g].own = M; TL[g].on = !!M; };
+function detachRear(M) {                                     // takatyökalu jää maahan siihen missä se on
+  const n = M.rr; if (!n) return;
+  const O = TL[n], d = rd(M);
+  if (n === 'blower') { O.x = M.x + Math.cos(M.h) * d.boff; O.y = M.y + Math.sin(M.h) * d.boff; O.h = M.h; M.rpm = 0; }
+  O.sl = false; O.tilt = 0; setOwn(n, null); M.rr = null;
+  if (M === tractor) M.state = 0;
+  rearLock = { n, m: M }; oneShot('kytke', 0.5); syncObst();
+}
+function swapRear(M, g) {                                    // kytke maassa oleva työkalu; jos takana on jo toinen, se jää maahan tämän paikalle
+  const old = M.rr, G = TL[g], gc = toolCenter(g), gh = G.h;
+  if (g === 'trailer') {                                       // kärry ei saa tulla kiinni seinän/kasan sisään: ei vaihtoa jos sen paikka koneen takana on varattu
+    const H = hitchPt(M), body = { x: H[0] - Math.cos(M.h) * TRL_L, y: H[1] - Math.sin(M.h) * TRL_L, h: M.h, rect: [-1.25, 2.1, 1.1] };
     for (const o of SNOW_OBST) if (o !== TRL_OBST && o !== BLW_OBST && hits(body, o)) return;
   }
   if (old) {
-    const O = TL[old], ob = old === 'blower' ? BLW_OBST : TRL_OBST; O.on = false; O.sl = false; O.tilt = 0; ob.h = gh;
+    const O = TL[old], ob = old === 'blower' ? BLW_OBST : TRL_OBST; setOwn(old, null); O.sl = false; O.tilt = 0; ob.h = gh;
     const put = (cx, cy) => old === 'blower' ? [cx + Math.cos(gh) * 3.0, cy + Math.sin(gh) * 3.0] : [cx, cy];
-    let q = put(gc[0] - Math.cos(T.h) * 1.4, gc[1] - Math.sin(T.h) * 1.4);          // hieman kauemmas taakse, ettei se osu traktoriin kytkeytyvään työkaluun
+    let q = put(gc[0] - Math.cos(M.h) * 1.4, gc[1] - Math.sin(M.h) * 1.4);          // hieman kauemmas taakse, ettei se osu koneeseen kytkeytyvään työkaluun
     if (!looseFree(ob, q[0], q[1])) q = put(gc[0], gc[1]);
-    O.x = q[0]; O.y = q[1]; O.h = gh; if (old === 'blower') T.rpm = 0;
+    O.x = q[0]; O.y = q[1]; O.h = gh; if (old === 'blower') M.rpm = 0;
   }
-  if (g === 'trailer') { const H = hitchPt(); G.x = H[0] - Math.cos(T.h) * TRL_L; G.y = H[1] - Math.sin(T.h) * TRL_L; G.h = T.h; G.tilt = 0; }
-  rearLock = true; T.rr = g; G.on = true; G.sl = false; T.state = 0; oneShot('kytke', 0.5); syncObst();
+  if (g === 'trailer') { const H = hitchPt(M); G.x = H[0] - Math.cos(M.h) * TRL_L; G.y = H[1] - Math.sin(M.h) * TRL_L; G.h = M.h; G.tilt = 0; }
+  rearLock = old ? { n: old, m: M } : null; M.rr = g; setOwn(g, M); G.sl = false; if (M === tractor) M.state = 0; oneShot('kytke', 0.5); syncObst();
 }
 function swapFront() {
   const T = tractor, old = T.fr, nw = groundFront(), R = TL[nw], O = TL[old], c = Math.cos(T.h), s = Math.sin(T.h);
@@ -2544,23 +2585,23 @@ function swapFront() {
 
 /* ---- peräkärry seuraa traktoria (vetotanko: akseli roikkuu perässä) ---- */
 const trailerBody = R => ({ x: R.x, y: R.y, h: R.h, steer: 0, wheels: [[0, 0.97, 0, 0.1], [0, -0.97, 0, 0.1]] });
-function trailerBlocked(x, y, h, prev) {                      // osuuko perävaunu seinään tai esteeseen jos traktori menee paikkaan (x,y,h)
-  const R = TL.trailer; if (!R.on) return false;
+function trailerBlocked(M, x, y, h, prev) {                   // osuuko perävaunu seinään tai esteeseen jos kone M menee paikkaan (x,y,h)
+  const R = TL.trailer; if (R.own !== M) return false;
   const body = (px, py, ph) => {
-    const hx = px + Math.cos(ph) * HU, hy = py + Math.sin(ph) * HU, dx = hx - R.x, dy = hy - R.y, d = Math.hypot(dx, dy) || 1e-6;
+    const hx = px + Math.cos(ph) * rd(M).hu, hy = py + Math.sin(ph) * rd(M).hu, dx = hx - R.x, dy = hy - R.y, d = Math.hypot(dx, dy) || 1e-6;
     return { x: hx - dx / d * TRL_L, y: hy - dy / d * TRL_L, h: Math.atan2(dy, dx), rect: [-1.25, 1.2, 1.0] };
   };
   const bad = b => { for (const o of SNOW_OBST) if (o !== TRL_OBST && hits(b, o)) return true; return false; };
   return bad(body(x, y, h)) && !bad(body(prev[0], prev[1], prev[2]));
 }
 function trailerStep(dt) {
-  const T = tractor, R = TL.trailer, H = hitchPt();
+  const T = tractor, R = TL.trailer, M = R.own, H = M ? hitchPt(M) : null;
   if (frontLock) { const g = groundFront(), R2 = TL[g], F = frontPt(); if (Math.hypot(F[0] - (R2.x + Math.cos(R2.h) * 0.3), F[1] - (R2.y + Math.sin(R2.h) * 0.3)) > 2.0) frontLock = false; }
-  if (rearLock) { const g = TL.blower.on ? 'trailer' : 'blower', c = toolCenter(g), q = rearRef(); if (Math.hypot(q[0] - c[0], q[1] - c[1]) > REAR_R + 0.6) rearLock = false; }
+  if (rearLock) { const c = toolCenter(rearLock.n), q = rearRef(rearLock.m); if (Math.hypot(q[0] - c[0], q[1] - c[1]) > REAR_R + 0.6) rearLock = null; }
   T.still = Math.abs(T.speed) < 0.05 ? T.still + dt : 0;
-  if (R.on) {
+  if (M) {
     const dx = H[0] - R.x, dy = H[1] - R.y;
-    let nh = Math.atan2(dy, dx); const rel = wrapA(nh - T.h); if (Math.abs(rel) > 1.25) nh = T.h + Math.sign(rel) * 1.25;
+    let nh = Math.atan2(dy, dx); const rel = wrapA(nh - M.h); if (Math.abs(rel) > 1.25) nh = M.h + Math.sign(rel) * 1.25;
     const ox = R.x, oy = R.y;
     R.x = H[0] - Math.cos(nh) * TRL_L; R.y = H[1] - Math.sin(nh) * TRL_L; R.h = nh;
     const mv = Math.hypot(R.x - ox, R.y - oy), fw = Math.cos(nh) * (R.x - ox) + Math.sin(nh) * (R.y - oy);
@@ -2574,6 +2615,7 @@ function trailerStep(dt) {
   }
   // tavallisten työkalujen siirtyminen paikalleen (vanha työkalu liukuu eteen)
   for (const g of [TL.plate, TL.bucket]) if (!g.on) { g.x += (g.tx - g.x) * Math.min(1, dt * 7); g.y += (g.ty - g.y) * Math.min(1, dt * 7); }
+  holdStep(dt);
   syncObst();
 }
 
@@ -2598,9 +2640,8 @@ function looseFree(ob, x, y) {
   for (const q of SNOW_OBST) if (q !== ob && hits(body, q)) return false;
   return true;
 }
-function pushLoose(prev, dt) {
-  const T = tractor;
-  const front = T.fr === 'bucket' && T.bl > 1.0 ? 1.75 : T.rect[1];          // nostettu kauha kulkee kärryn laidan yli: vain konepelti työntää
+function pushLoose(T, prev, dt) {
+  const front = T === tractor && T.fr === 'bucket' && T.bl > 1.0 ? 1.75 : T.rect[1];          // nostettu kauha kulkee kärryn laidan yli: vain konepelti työntää
   const bodyAt = (x, y, h) => ({ x, y, h, rect: [T.rect[0], front, T.rect[2]] });
   const now = bodyAt(T.x, T.y, T.h), old = bodyAt(prev[0], prev[1], prev[2]);
   const disp = Math.hypot(T.x - prev[0], T.y - prev[1]), allow = disp + 2 * dt;
@@ -2641,6 +2682,7 @@ function bedHit(f) {                                           // putoava lumi o
 function toolWork(dt, L2W) {
   const T = tractor, R = TL.trailer, c = Math.cos(T.h), s = Math.sin(T.h);
   T.rect[0] = T.rr === 'blower' ? -3.95 : -1.75; T.rect[1] = T.fr === 'bucket' ? 2.9 : 2.3;
+  david.rect[0] = david.rr === 'blower' ? -3.95 + REARD.david.boff : -2.2;
   if (T.fr === 'bucket' && T.bl < 0.15 && Math.abs(T.bb) < 0.12 && T.speed > 0.05 && T.load < LMAX) {   // kauha maassa: kauhaisee lunta ajaessa
     T.bclr += T.speed * dt;
     while (T.bclr >= 0.1) {
@@ -2781,16 +2823,17 @@ function drawToolsGround() {                                      // varjot ja r
   for (const n of ['plate', 'bucket']) { const g = TL[n]; if (!g.on) drawShadow({ x: g.x, y: g.y, h: g.h }, -0.1, n === 'bucket' ? 0.95 : 0.2, n === 'bucket' ? 0.9 : 1.0); }
   if (!TL.blower.on) drawShadow(TL.blower, -3.95, -1.6, 1.3);
   drawShadow(TL.trailer, -1.2, 2.0, 0.95);
-  if (scene === 'snow' && active === T) for (const r of ringInfo()) if (r.ok || r.near) drawRing(r.x, r.y, r.ok, r.r);
+  if (scene === 'snow' && (active === T || active === david)) for (const r of ringInfo(active)) if (r.ok || r.near) drawRing(r.x, r.y, r.ok, r.r);
 }
-function drawHoldBar() {
-  if (!(AH.bar > 0) || active !== tractor) return;
-  const T = tractor, q = P([T.x, T.y, T.top + 1.7]), w = 64, h = 9, x = Math.round(q[0] - w / 2), y = Math.round(q[1] - h / 2);
+function drawHoldBar() {                                        // irrotuksen edistyspalkki koneen yläpuolella
+  const M = AH.m;
+  if (!(AH.bar > 0) || !M || active !== M) return;
+  const q = P([M.x, M.y, M.top + 0.5]), w = 64, h = 9, x = Math.round(q[0] - w / 2), y = Math.round(q[1] - h / 2);
   ctx.fillStyle = 'rgba(42,36,32,0.9)'; ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
   ctx.fillStyle = '#fff6d8'; ctx.fillRect(x, y, w, h);
   ctx.fillStyle = '#ff9a2e'; ctx.fillRect(x, y, Math.round(w * AH.bar), h);
   ctx.font = 'bold 11px "Pixelify Sans", ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(42,36,32,0.9)'; ctx.fillStyle = '#fff6d8';
-  ctx.strokeText('irroitus', q[0], y - 6); ctx.fillText('irroitus', q[0], y - 6); ctx.textAlign = 'left';
+  ctx.strokeText('irrotus', q[0], y - 6); ctx.fillText('irrotus', q[0], y - 6); ctx.textAlign = 'left';
 }
 
 /* ---- joen solina: silmukka, kovempi kun lähestyy vettä (vain Mikkolan talvi) ---- */
@@ -2825,7 +2868,7 @@ let BAGS = [];
 
 function davidReset() {
   resetMachine(david, START_D);
-  Object.assign(david, { swing: 0, cs: 0, cz: 0, grip: 1, held: null, mode: null, smk: 0 });
+  Object.assign(david, { swing: 0, cs: 0, cz: 0, grip: 1, held: null, mode: null, smk: 0, rpm: 0, aug: 0, chute: Math.PI / 2, clr: 0, em: 0 });
   BAGS = BAG_START.map(([x, y]) => ({ x, y, z: 0 }));
   DV.cel = false;
 }
@@ -2867,7 +2910,7 @@ function updateDavid(dt) {
   D.cz = approach(D.cz, D.duck ? 1 : D.cs, 0.8 * dt);
   D.grip = approach(D.grip, D.held ? 0 : 1, 3 * dt);
   const G = craneTip(D), cg = craneGeo(D.cz);
-  const drv = Math.abs(D.speed) > 0.1, work = !!D.mode || D.cz > 0.05 || D.swung, rate = work ? 9 : drv ? 6 : 1.6, big = work || drv;   // pakokaasu kuten muilla koneilla
+  const drv = Math.abs(D.speed) > 0.1, work = !!D.mode || D.cz > 0.05 || D.swung || D.rpm > 0.5, rate = work ? 9 : drv ? 6 : 1.6, big = work || drv;   // pakokaasu kuten muilla koneilla
   D.smk = (D.smk || 0) + rate * dt;
   const hc = Math.cos(D.h), hs = Math.sin(D.h);
   while (D.smk >= 1 && smoke.length < 160) {
@@ -2979,6 +3022,8 @@ function buildDavid(parts) {
     const c = at(cg.F[0], hw - 0.72);
     addBox([c[0] + LT[0] * jaw * sg, c[1] + LT[1] * jaw * sg, c[2]], sc(RD, 0.34), sc(LT, 0.045), [0, 0, 0.32], COL.SIL, 0.55);
   }
+  if (D.rr === 'blower') { const BK = kit(Object.assign(Object.create(D), { x: D.x + Math.cos(D.h) * REARD.david.boff, y: D.y + Math.sin(D.h) * REARD.david.boff }), parts); blowerParts(BK, 1, D.chute); }   // takalinko
+  else box(-2.3, -2.05, -0.1, 0.1, 0.45, 0.6, COL.DK);                    // vetokoukku (peräkärrylle ja lingolle)
 }
 
 // halkosäkit: valkoinen kudos, vihreä verkkoikkuna ja halkoja näkyvissä, nostosilmukat päällä
@@ -3448,7 +3493,7 @@ function render() {
     }
     ctx.fillStyle = 'rgba(30,44,90,0.3)';
     drawToolsGround();                                      // traktori, työkalut, peräkärry: varjot ja oranssit/vihreät renkaat
-    drawShadow(david, -2.2, 2.5, 1.2);
+    drawShadow(david, david.rect[0], david.rect[1], 1.2);
     drawFoxGround();
     drawRoute();
     drawDavidGround();
@@ -3629,8 +3674,8 @@ function render() {
 
 /* ---------- levels and the start menu ---------- */
 const hint = document.getElementById('hint');
-const HINT_SNOW = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> työkalu / vaihto · <b>Del PgDn</b> lingon suunta · <b class="num">1 2</b> traktori · <b>M</b> valikko';
-const HINT_DAVID = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> poimi / laske · <b>Del PgDn</b> kääntö · <b class="num">1 2</b> traktori · <b>M</b> valikko';
+const HINT_SNOW = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> työkalu / vaihto · <b>pidä pohjassa</b> irrota · <b>Del PgDn</b> lingon suunta · <b class="num">1 2</b> traktori · <b>M</b> valikko';
+const HINT_DAVID = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> poimi / laske · <b>pidä pohjassa</b> irrota · <b>Del PgDn</b> kääntö · <b class="num">1 2</b> traktori · <b>M</b> valikko';
 const hintYard = m => '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (m === truck ? 'lava' : m === exc ? 'kaiva / tiputa' : 'kauha') + (m === exc ? ' · <b>Del PgDn</b> tornin kääntö' : '') + ' · <b class="num">1 2 3</b> vaihtaa konetta · <b>M</b> valikko';
 let hintKey = '';
 function hintStep() { const k = scene === 'snow' ? (active === david ? 'snowD' : 'snow') : String(machines.indexOf(active)); if (k === hintKey) return; hintKey = k; hint.innerHTML = scene === 'snow' ? (active === david ? HINT_DAVID : HINT_SNOW) : hintYard(active); }
@@ -3779,7 +3824,7 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { snowAt, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, HB, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, rocks, balls, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
+window.__game = { snowAt, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, HB, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, rocks, balls, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
 })();
 
 </script></body></html>
