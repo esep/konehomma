@@ -146,7 +146,7 @@ body.snowmode .mb[data-s]{display:grid}
   </div>
   <div class="routebar" id="routebar" role="img" aria-label="Reittiä jäljellä"><i id="routefill"></i></div>
   <div class="hint" id="hint"></div>
-  <div class="ver">v2.21 · 29.11.2026</div>
+  <div class="ver">v2.22 · 29.11.2026</div>
   <button class="reset menub" id="menubtn" aria-label="Valikko"><svg viewBox="0 0 10 10"><path d="M1 2H9V3.4H1ZM1 4.3H9V5.7H1ZM1 6.6H9V8H1Z"/></svg><i class="mk">M</i></button>
   <button class="reset" id="reset" aria-label="Aloita alusta"><svg viewBox="0 0 10 10"><path d="M5 1A4 4 0 1 0 9 5H7.4A2.4 2.4 0 1 1 5 2.6V4.2L7.6 1.8L5 -0.6Z"/></svg></button>
 </div>
@@ -676,7 +676,7 @@ function drive(m, dt, on) {
   if (snow) {                                              // buildings: a slight touch only slows the tractor, and it slides along the wall
     const r0 = m.rect, sm = [r0[0] + 0.3, r0[1] - 0.3, r0[2] - 0.25];
     const ot = m === tractor ? david : m === david ? tractor : null;   // the two tractors do not drive through each other
-    const blocked = (x, y, h) => { const q = { x, y, h, rect: sm }; for (const o of SNOW_OBST) { if ((m === tractor || m === david) && (o === BLW_OBST || o === TRL_OBST && (!TL.trailer.own || TL.trailer.own === m))) continue; if (hits(q, o)) return true; } if ((m === tractor || m === david) && trailerBlocked(m, x, y, h, prev)) return true; if (ot && hits(q, { x: ot.x, y: ot.y, h: ot.h, rect: [ot.rect[0] + 0.3, ot.rect[1] - 0.3, ot.rect[2] - 0.25] })) return true;
+    const blocked = (x, y, h) => { const q = { x, y, h, rect: sm }; for (const o of SNOW_OBST) { if ((m === tractor || m === david) && (o === BLW_OBST || o === TRL_OBST && (!TL.trailer.own || TL.trailer.own === m))) continue; if (hits(o === TRL_OBST && m === tractor && m.fr === 'bucket' && m.bl > 1.0 ? { x, y, h, rect: [sm[0], 1.45, sm[2]] } : q, o)) return true; } if ((m === tractor || m === david) && trailerBlocked(m, x, y, h, prev)) return true; if (ot && hits(q, { x: ot.x, y: ot.y, h: ot.h, rect: [ot.rect[0] + 0.3, ot.rect[1] - 0.3, ot.rect[2] - 0.25] })) return true;
       for (const b of BAGS) if (!b.held && b.z < 0.3) { const o = { x: b.x, y: b.y, h: 0, rect: [-0.5, 0.5, 0.5] }; if (hits(q, o) && !hits({ x: prev[0], y: prev[1], h: prev[2], rect: sm }, o)) return true; }   // wood bags on the ground are in the way (unless we already overlap one)
       if (m === david && armHits(x, y, h, m.swing) && !armHits(prev[0], prev[1], prev[2], m.swing)) return true;   // nosturi osuu seinään
       return false; };
