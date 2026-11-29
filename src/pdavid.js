@@ -48,10 +48,11 @@ function craneGeo(cz) {                                                 // kaksi
 const bagInSlot = (b, S) => !b.held && b.z < 0.05 && Math.abs(b.x - S.x) < S.hw && Math.abs(b.y - S.y) < S.hd;
 const bagDone = b => DSLOT.some(S => bagInSlot(b, S));
 
-function davidAction() { if (david.mode) return; david.mode = david.held ? 'drop' : 'pick'; david.cs = 1; }   // yksi nappi: poimi ylös / laske maahan
+function davidAction() { if (david.mode || david.rr) return; david.mode = david.held ? 'drop' : 'pick'; david.cs = 1; }   // yksi nappi: poimi ylös / laske maahan
 
 function updateDavid(dt) {
   const D = david, cz0 = D.cz;
+  if (D.rr) { D.cs = 0; D.mode = null; }                              // peräkärry tai linko kiinni: nosturi pois käytöstä
   D.duck = inDoorway(D.x, D.y, D.h, D.swing);                           // oviaukossa nosturi painuu itsestään matalaksi
   D.cz = approach(D.cz, D.duck ? 1 : D.cs, 0.8 * dt);
   D.grip = approach(D.grip, D.held ? 0 : 1, 3 * dt);

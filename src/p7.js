@@ -218,10 +218,11 @@ function render() {
 /* ---------- levels and the start menu ---------- */
 const hint = document.getElementById('hint');
 const HINT_SNOW = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> työkalu / vaihto · <b>pidä pohjassa</b> irrota · <b>Del PgDn</b> lingon suunta · <b class="num">1 2</b> traktori · <b>M</b> valikko';
+const HINT_DAVID_RR = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> kippaa · <b>pidä pohjassa</b> irrota · <b>Del PgDn</b> lingon suunta · <b class="num">1 2</b> traktori · <b>M</b> valikko';
 const HINT_DAVID = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> poimi / laske · <b>pidä pohjassa</b> irrota · <b>Del PgDn</b> kääntö · <b class="num">1 2</b> traktori · <b>M</b> valikko';
 const hintYard = m => '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (m === truck ? 'lava' : m === exc ? 'kaiva / tiputa' : 'kauha') + (m === exc ? ' · <b>Del PgDn</b> tornin kääntö' : '') + ' · <b class="num">1 2 3</b> vaihtaa konetta · <b>M</b> valikko';
 let hintKey = '';
-function hintStep() { const k = scene === 'snow' ? (active === david ? 'snowD' : 'snow') : String(machines.indexOf(active)); if (k === hintKey) return; hintKey = k; hint.innerHTML = scene === 'snow' ? (active === david ? HINT_DAVID : HINT_SNOW) : hintYard(active); }
+function hintStep() { const k = scene === 'snow' ? (active === david ? 'snowD' + (david.rr || '') : 'snow') : String(machines.indexOf(active)); if (k === hintKey) return; hintKey = k; hint.innerHTML = scene === 'snow' ? (active === david ? (david.rr ? HINT_DAVID_RR : HINT_DAVID) : HINT_SNOW) : hintYard(active); }
 hint.innerHTML = hintYard(active);
 let lastYard = null;
 function setScene(s) {

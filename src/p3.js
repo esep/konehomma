@@ -164,7 +164,7 @@ function drive(m, dt, on) {
   const sAx = on ? keys.steerAxis : 0, swD = keys.swl !== keys.swr ? (keys.swl ? 1 : -1) : -keys.swAxis;   // swD: turret direction/amount, 1 = full left
   const prev = [m.x, m.y, m.h, m.steer], s0 = m.steer;
   m.swung = false;
-  if (m.swingable && on && swD) {
+  if (m.swingable && on && swD && !m.rr) {
     const sw0 = m.swing; m.swing += swD * 0.9 * dt; m.swung = true;
     if (m === david && scene === 'snow' && armHits(m.x, m.y, m.h, m.swing) && !armHits(m.x, m.y, m.h, sw0)) { m.swing = sw0; m.swung = false; if (m === active) bump(1.2); }   // nosturi ei käänny seinän läpi   // turn the upper structure with its own buttons
   }

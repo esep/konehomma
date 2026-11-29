@@ -26,7 +26,7 @@ function toolsReset() {
   Object.assign(T, { fr: 'plate', rr: 'blower', bb: 0, load: 0, bclr: 0, dumpAcc: 0, still: 0 });
   Object.assign(TL.plate, { on: true });
   Object.assign(TL.bucket, { on: false, x: BUCKET_START.x, y: BUCKET_START.y, h: BUCKET_START.h, tx: BUCKET_START.x, ty: BUCKET_START.y });
-  Object.assign(david, { rr: null, rpm: 0, aug: 0, chute: Math.PI / 2, clr: 0, em: 0 });
+  Object.assign(david, { rr: null, tip: false, rpm: 0, aug: 0, chute: Math.PI / 2, clr: 0, em: 0 });
   Object.assign(TL.blower, { on: true, own: T, armed: true });
   Object.assign(TL.trailer, { on: false, own: null, x: TRAILER_START.x, y: TRAILER_START.y, h: TRAILER_START.h, roll: 0, tilt: 0, load: 0, armed: true, trk: 0, dumpAcc: 0 });
   AH.on = false; AH.bar = 0; rearLock = null; frontLock = false;
@@ -84,7 +84,7 @@ function toolTargets(dt) {
   T.bl = approach(T.bl, st.bl, (T.fr === 'bucket' ? 2.0 : 1.4) * dt);                           // etutyökalun nostovarret: 0 maassa
   T.bb = approach(T.bb, st.bb || 0, 1.4 * dt);                                                  // kauhan kallistus
   T.bw = approach(T.bw, st.bw || 0, 1.4 * dt);                                                  // linko: 1 alhaalla (työssä)
-  R.tilt = approach(R.tilt, T.rr === 'trailer' && st.tt ? 0.85 : 0, 0.55 * dt);                 // kärryn kippaus
+  R.tilt = approach(R.tilt, (R.own === tractor && st.tt) || (R.own === david && david.tip) ? 0.85 : 0, 0.55 * dt);                 // kärryn kippaus
   toolSnd('Tl', T.fr === 'bucket' ? 'kauha' : 'levy', T.bl !== bl0 || T.bb !== bb0, 0.5);
   toolSnd('Tw', 'linko', T.bw !== bw0 && T.rr === 'blower', 0.5);
   toolSnd('Tt', 'kauha', R.tilt !== tl0, 0.5);                                                  // kippaus kuulostaa samalta kuin kuorma-autossa
@@ -110,8 +110,9 @@ function holdStep(dt) {                                      // pito täyttää 
   if (AH.t >= HOLD_FULL) { detachRear(AH.m); AH.done = true; AH.bar = 0; }
 }
 function machineTap(M) {
-  for (const r of ringInfo(M)) if (r.ok) { if (r.n === 'plate' || r.n === 'bucket') swapFront(); else swapRear(M, r.n); return; }   // rengas vihreä: vaihto
-  if (M === david) davidAction(); else M.state = (M.state + 1) % cycle().length;
+  if (!(M === david && M.held)) for (const r of ringInfo(M)) if (r.ok) { if (r.n === 'plate' || r.n === 'bucket') swapFront(); else swapRear(M, r.n); return; }   // rengas vihreä: vaihto
+  if (M === david) { if (M.rr) { if (M.rr === 'trailer') M.tip = !M.tip; } else davidAction(); }   // perä kiinni: nosturi pois käytöstä, nappi kippaa kärryä
+  else M.state = (M.state + 1) % cycle().length;
 }
 const tractorTap = () => machineTap(tractor);
 const setOwn = (g, M) => { TL[g].own = M; TL[g].on = !!M; };
@@ -119,7 +120,7 @@ function detachRear(M) {                                     // takatyökalu jä
   const n = M.rr; if (!n) return;
   const O = TL[n], d = rd(M);
   if (n === 'blower') { O.x = M.x + Math.cos(M.h) * d.boff; O.y = M.y + Math.sin(M.h) * d.boff; O.h = M.h; M.rpm = 0; }
-  O.sl = false; O.tilt = 0; setOwn(n, null); M.rr = null;
+  O.sl = false; O.tilt = 0; setOwn(n, null); M.rr = null; M.tip = false;
   if (M === tractor) M.state = 0;
   rearLock = { n, m: M }; oneShot('kytke', 0.5); syncObst();
 }
@@ -137,7 +138,7 @@ function swapRear(M, g) {                                    // kytke maassa ole
     O.x = q[0]; O.y = q[1]; O.h = gh; if (old === 'blower') M.rpm = 0;
   }
   if (g === 'trailer') { const H = hitchPt(M); G.x = H[0] - Math.cos(M.h) * TRL_L; G.y = H[1] - Math.sin(M.h) * TRL_L; G.h = M.h; G.tilt = 0; }
-  rearLock = old ? { n: old, m: M } : null; M.rr = g; setOwn(g, M); G.sl = false; if (M === tractor) M.state = 0; oneShot('kytke', 0.5); syncObst();
+  rearLock = old ? { n: old, m: M } : null; M.tip = false; M.rr = g; setOwn(g, M); G.sl = false; if (M === tractor) M.state = 0; oneShot('kytke', 0.5); syncObst();
 }
 function swapFront() {
   const T = tractor, old = T.fr, nw = groundFront(), R = TL[nw], O = TL[old], c = Math.cos(T.h), s = Math.sin(T.h);
