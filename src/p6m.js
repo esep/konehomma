@@ -161,6 +161,16 @@ function buildHouse(h0) {
         if (!f.nohole && det) MINT.push({ ...tag('full'), k: -300, wp: true, c: [...pt(m, 1), 0], rad: 1.5, polys: [pw([pt(p, 0), pt(q, 0), pt(q, f.z1 - 0.14), pt(p, f.z1 - 0.14)], 'rgb(36,31,29)')] });
       } else {
         polys.push(pw([pt(p, 0), pt(q, 0), pt(q, top(q)), pt(p, top(p))], wc));
+        if (h.wall === MC.RED) {                          // punainen pystylaudoitus: lauta kerrallaan, sävy vaihtelee, tumma sauma laudan reunassa (ruudukko on seinällä yhtenäinen)
+          const BW = 0.34, i0 = Math.floor(p / BW + 1e-6), i1 = Math.ceil(q / BW - 1e-6);
+          for (let i = i0; i < i1; i++) {
+            const a0 = Math.max(p, i * BW), a1 = Math.min(q, (i + 1) * BW);
+            if (a1 - a0 < 0.01) continue;
+            const hs = Math.sin(i * 12.9898 + (wall === 'S' ? 1.7 : 4.3)) * 43758.5453, v = (hs - Math.floor(hs) - 0.5) * 0.14;
+            polys.push(pw([pt(a0, 0.22), pt(a1, 0.22), pt(a1, top(a1)), pt(a0, top(a0))], sh(h.wall, k * (1 + v))));
+            if (a0 <= i * BW + 1e-6) polys.push(pw([pt(a0, 0.22), pt(a0 + 0.045, 0.22), pt(a0 + 0.045, top(a0 + 0.045)), pt(a0, top(a0))], sh(h.wall, k * 0.72)));
+          }
+        }
         polys.push(pw([pt(p, 0), pt(q, 0), pt(q, 0.22), pt(p, 0.22)], sh(MC.PLINTH, k)));
         if ((h.gline && wall === 'S') || (h.glE && wall === 'E')) polys.push(pw([pt(p, E - 0.07), pt(q, E - 0.07), pt(q, E + 0.05), pt(p, E + 0.05)], wt));
         if (f && f.k === 'door' && det) {
