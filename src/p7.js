@@ -14,6 +14,7 @@ function render() {
     ctx.fillStyle = 'rgba(36,56,120,0.14)'; ctx.fillRect(0, 0, IW, IH);   // winter dusk, so the lights show
     ctx.fillStyle = 'rgba(30,44,90,0.2)';
     for (const s of SHAD) {                                 // building shadows: hull of the footprint and the footprint shifted away from the light
+      if (s.poly) { ctx.beginPath(); s.poly.forEach(([x, y, z], i) => { const q = P([x - 0.16 * z, y + 0.45 * z, 0]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); ctx.fill(); continue; }
       const [a0, b0, a1, b1] = s.u, dx = -0.16 * s.h, dy = 0.45 * s.h, pts = [];
       for (const [x, y] of [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]) { pts.push(P([x, y, 0]), P([x + dx, y + dy, 0])); }
       pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
@@ -26,6 +27,7 @@ function render() {
     // ambient occlusion: a soft dark rim on the ground around every building (nested rings, darkest at the wall)
     ctx.fillStyle = 'rgba(18,26,66,0.16)';
     for (const s of SHAD) {
+      if (s.poly || s.ao === false) continue;
       const [a0, b0, a1, b1] = s.u;
       for (let i = 0; i < 7; i++) {
         const d = 0.04 + (6 - i) * 0.09, rr = [[a0 - d, b0 - d], [a1 + d, b0 - d], [a1 + d, b1 + d], [a0 - d, b1 + d]], ii = [[a0, b0], [a0, b1], [a1, b1], [a1, b0]];

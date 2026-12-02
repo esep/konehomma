@@ -42,7 +42,7 @@ const HOUSES = [
     open: [{ w: 'E', a: [-85, -44], h: 3.5 }],
     win: [{ w: 'S', c: 686, u: 1.1, z: [2.0, 3.1] }, { w: 'S', c: 704, u: 1.1, z: [2.0, 3.1] }].concat([0, 1, 2, 3, 4].map(i => ({ w: 'N', c: 612 + 108 * (i + 0.5) / 5, u: 1.4, z: [2.0, 3.2] }))) },   // pohjoisseinällä (näkyy sisältä) 5 ikkunaa tasavälein
   { r: [629, -44, 670, -7], eave: 3.0, ridge: 4.2, ax: 'y', wall: MC.RED, roof: MC.RF_HALL,
-    door: [{ w: 'S', a: [635, 653], h: 2.4 }], win: [{ w: 'E', c: -25, u: 0.9, z: [1.3, 2.2] }] },
+    door: [{ w: 'S', a: [635, 653], h: 2.4 }], win: [{ w: 'E', c: -34.75, u: 0.9, z: [1.3, 2.2] }, { w: 'E', c: -16.25, u: 0.9, z: [1.3, 2.2] }] },   // peräkärryn takana: 2 ikkunaa tasavälein
   { r: [522, -21, 558, 28], eave: 3.6, ridge: 4.8, ax: 'x', wall: MC.RED, roof: MC.RF_KUIV, enter: true,                          // 6 Kuivaaja
     open: [{ w: 'E', a: [-15, 20], h: 3.3 }],
     door: [{ w: 'S', a: [524, 534], h: 2.3 }, { w: 'S', a: [546, 556], h: 2.3 }] },
@@ -350,6 +350,8 @@ for (const o of SNOW_OBST) if (o.rot) { o.h = Math.PI / 2; delete o.rot; }
     pw([[fx, fy + 0.5, 8.3], [fx, fy + 0.76, 8.3], [fx, fy + 0.76, 7.0], [fx, fy + 0.5, 7.0]], sh([44, 84, 170], FACE.E)),
     pw([[fx, fy, 7.78], [fx, fy + 1.8, 7.78], [fx, fy + 1.8, 7.52], [fx, fy, 7.52]], sh([44, 84, 170], FACE.E))] });
   SNOW_OBST.push({ x: fx, y: fy, h: 0, rect: [-0.2, 0.2, 0.2] });
+  SHAD.push({ u: [fx - 0.17, fy - 0.17, fx + 0.17, fy + 0.17], h: 8.4, ao: false });                       // lipputangon varjo: sama valon suunta kuin rakennuksilla (dx -0.16·z, dy 0.45·z)
+  SHAD.push({ poly: [[fx, fy, 8.3], [fx, fy + 1.8, 8.3], [fx, fy + 1.8, 7.0], [fx, fy, 7.0]] });       // ja lipun varjo
   // wooden terrace on the east side of the Talo
   {
     const xa = gX(145), xb = gX(203), ya = gY(510) + 0.05, yb = gY(527), zt = 0.5, WD = [158, 114, 72], n = Math.ceil(xb - xa), dx = (xb - xa) / n;
