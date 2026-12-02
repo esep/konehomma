@@ -1716,7 +1716,7 @@ function buildHouse(h0) {
         Q(f.a0, zc - 0.03, f.a1, zc + 0.03, wt);
       };
       if (f && f.k === 'open' && !low) {
-        if (top(p) > f.z1 + 0.01 || top(q) > f.z1 + 0.01) polys.push(pw([pt(p, f.z1), pt(q, f.z1), pt(q, top(q)), pt(p, top(p))], wc));
+        if (top(p) > f.z1 + 0.01 || top(q) > f.z1 + 0.01) polys.push(pw([pt(p, f.z1), pt(q, f.z1), pt(q, top(q)), pt(p, top(p))], far ? sh(MC.CONC, k * 1.35) : wc));
         polys.push(pw([pt(p, f.z1 - 0.14), pt(q, f.z1 - 0.14), pt(q, f.z1), pt(p, f.z1)], wt));
         if (det && h.enter) {                             // the door frame stays visible even when the near walls give way (tractor inside)
           const fp = [pw([pt(p, f.z1 - 0.16), pt(q, f.z1 - 0.16), pt(q, f.z1 + 0.06), pt(p, f.z1 + 0.06)], wt)];
