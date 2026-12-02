@@ -1648,8 +1648,8 @@ const HOUSES = [
 ];
 
 /* ---- Ladon sisäseinä: betoni renkaan korkeuteen, sen yllä pellitys + ruskeat pystypuut + vinolaudat + vaakapalkit; viipaleittain, ruudukko on seinällä yhtenäinen ---- */
-const FR = { ZC: 1.3, PS: 2.6, PW: 0.3, B: [2.9, 4.4] };
-function interiorFrame(pt, top, p, q, zlo, k, polys) {
+const FR = { ZC: 1.3, PS: 1.9, PW: 0.3, B: [2.9, 4.4] };
+function interiorFrame(pt, top, p, q, zlo, k, polys, upWithA) {   // upWithA: lauta nousee seinän a-koordinaatin kasvaessa (ruudulla aina oikealta alhaalta vasemmalle ylös)
   const zc = Math.max(zlo, FR.ZC), tp = top(p), tq = top(q), kk = k * 1.35;
   if (Math.max(tp, tq) <= zc + 0.01) return;
   polys.push(pw([pt(p, zc), pt(q, zc), pt(q, tq), pt(p, tp)], sh(MC.METAL, kk)));
@@ -1661,7 +1661,7 @@ function interiorFrame(pt, top, p, q, zlo, k, polys) {
     for (let b = 0; b < 3; b++) {
       const zs = lv[b] + 0.15, ze = b < 2 ? lv[b + 1] - 0.15 : Math.min(top(ba), top(bb)) - 0.3;
       if (zs < zlo || ze - zs < 0.4) continue;
-      const up = (i + b) % 2 === 0, z = a => up ? zs + (ze - zs) * (a - ba) / (bb - ba) : ze - (ze - zs) * (a - ba) / (bb - ba), t = 0.32;
+      const up = upWithA, z = a => up ? zs + (ze - zs) * (a - ba) / (bb - ba) : ze - (ze - zs) * (a - ba) / (bb - ba), t = 0.32;
       polys.push(pw([pt(a0, z(a0) - t / 2), pt(a1, z(a1) - t / 2), pt(a1, z(a1) + t / 2), pt(a0, z(a0) + t / 2)], woodD));
     }
   }
@@ -1742,7 +1742,7 @@ function buildHouse(h0) {
         Q(f.a0, zc - 0.03, f.a1, zc + 0.03, wt);
       };
       if (f && f.k === 'open' && !low) {
-        if (top(p) > f.z1 + 0.01 || top(q) > f.z1 + 0.01) if (far && h.frame) { polys.push(pw([pt(p, f.z1), pt(q, f.z1), pt(q, top(q)), pt(p, top(p))], sh(MC.CONC, k * 1.35))); interiorFrame(pt, top, p, q, f.z1, k, polys); }
+        if (top(p) > f.z1 + 0.01 || top(q) > f.z1 + 0.01) if (far && h.frame) { polys.push(pw([pt(p, f.z1), pt(q, f.z1), pt(q, top(q)), pt(p, top(p))], sh(MC.CONC, k * 1.35))); interiorFrame(pt, top, p, q, f.z1, k, polys, alongX); }
           else polys.push(pw([pt(p, f.z1), pt(q, f.z1), pt(q, top(q)), pt(p, top(p))], far ? sh(MC.CONC, k * 1.35) : wc));
         polys.push(pw([pt(p, f.z1 - 0.14), pt(q, f.z1 - 0.14), pt(q, f.z1), pt(p, f.z1)], wt));
         if (det && h.enter) {                             // the door frame stays visible even when the near walls give way (tractor inside)
@@ -1754,7 +1754,7 @@ function buildHouse(h0) {
         if (!f.nohole && det) MINT.push({ ...tag('full'), k: -300, wp: true, c: [...pt(m, 1), 0], rad: 1.5, polys: [pw([pt(p, 0), pt(q, 0), pt(q, f.z1 - 0.14), pt(p, f.z1 - 0.14)], 'rgb(36,31,29)')] });
       } else {
         polys.push(pw([pt(p, 0), pt(q, 0), pt(q, top(q)), pt(p, top(p))], far ? sh(MC.CONC, k * 1.35) : wc));   // sisäpuoli (kaukaiset seinät): tasainen betoni
-        if (far && h.frame) interiorFrame(pt, top, p, q, 0, k, polys);
+        if (far && h.frame) interiorFrame(pt, top, p, q, 0, k, polys, alongX);
         if (h.wall === MC.RED && !far) {                          // punainen pystylaudoitus: lauta kerrallaan, sävy vaihtelee, tumma sauma laudan reunassa (ruudukko on seinällä yhtenäinen)
           const BW = 0.34, i0 = Math.floor(p / BW + 1e-6), i1 = Math.ceil(q / BW - 1e-6);
           for (let i = i0; i < i1; i++) {
