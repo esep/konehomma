@@ -180,7 +180,9 @@ function render() {
   // excavator (drawn over the ground pile): with a loaded, raised bucket the next press dumps it - show where it will land
   if (!snowy && exc.state === 3 && (exc.rock || exc.slots.some(Boolean))) {
     const g4 = excGeo(Object.assign({}, exc, { j: EXP[4].slice() })), dp = g4.loc(0.3, 0.2, 0), R0 = 0.95;
-    ctx.save(); ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.lineDashOffset = -time * 14; ctx.strokeStyle = 'rgba(235,40,36,0.97)'; ctx.fillStyle = 'rgba(235,40,36,0.2)';
+    const okDrop = inHopper(dp[0], dp[1], 1.5) || HOLES.some(H => !H.done && Math.hypot(dp[0] - H.x, dp[1] - H.y) < H.r + 0.3);   // over a hole or the crusher hopper: green
+    const rc = okDrop ? '40,190,70' : '235,40,36';
+    ctx.save(); ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.lineDashOffset = -time * 14; ctx.strokeStyle = `rgba(${rc},0.97)`; ctx.fillStyle = `rgba(${rc},0.2)`;
     ctx.beginPath(); for (let i = 0; i <= 28; i++) { const an = i / 28 * 6.283, q = P([dp[0] + Math.cos(an) * R0, dp[1] + Math.sin(an) * R0, 0.02]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }
     ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
   }
@@ -370,5 +372,5 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { snowAt, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, HB, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, rocks, balls, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
+window.__game = { HOLES, ROADHOLES, excGeo, EXP, snowAt, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, HB, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, rocks, balls, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
 })();

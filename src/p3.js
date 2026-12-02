@@ -97,7 +97,7 @@ function reset() {
       const x = 8.4 + (Rk() + Rk() + Rk() - 1.5) / 1.5 * 1.1, y = 23.5 + (Rk() + Rk() + Rk() - 1.5) / 1.5 * 5.2;
       if (x < 7.2 || x > 9.8 || y < 17.5 || y > 29.5) continue;
       if (rocks.some(r => Math.hypot(r.x - x, r.y - y) < 1.0)) continue;
-      rocks.push({ x, y, z: RR, vx: 0, vy: 0, vz: 0, st: 'rest', s: rocks.length % 3, lt: 1 });
+      rocks.push({ x, y, rad: RR, z: RR, vx: 0, vy: 0, vz: 0, st: 'rest', s: rocks.length % 3, lt: 1 });
     }
   }
   setActive(loader);
@@ -280,19 +280,21 @@ function settle(b) {
 /* ---------- dirt on the truck bed (bed coordinates pu, pv, pw) ---------- */
 const BED_FLOOR = 0.05;
 function supBed(b, maxW) {
-  let h = BED_FLOOR + BR; SJ = null;
+  const rb = b.rad || BR;
+  let h = BED_FLOOR + rb; SJ = null;
   for (const o of truck.bed) {
     if (o === b || o.pw >= maxW) continue;
-    const du = b.pu - o.pu, dv = b.pv - o.pv, d2 = du * du + dv * dv;
-    if (d2 >= D2) continue;
-    const w = o.pw + Math.sqrt(D2 - d2);
+    const du = b.pu - o.pu, dv = b.pv - o.pv, d2 = du * du + dv * dv, dd = (rb + (o.rad || BR)) ** 2;
+    if (d2 >= dd) continue;
+    const w = o.pw + Math.sqrt(dd - d2);
     if (w > h) { h = w; SJ = o; }
   }
   return h;
 }
 function clampBed(b) {
-  b.pu = Math.max(0.08 + BR, Math.min(BED_LEN - 0.06 - BR, b.pu));
-  b.pv = Math.max(-BED_V + 0.04 + BR, Math.min(BED_V - 0.04 - BR, b.pv));
+  const rb = b.rad || BR;
+  b.pu = Math.max(0.08 + rb, Math.min(BED_LEN - 0.06 - rb, b.pu));
+  b.pv = Math.max(-BED_V + 0.04 + rb, Math.min(BED_V - 0.04 - rb, b.pv));
 }
 function settleBed(b) {
   clampBed(b);
@@ -315,7 +317,7 @@ function settleBed(b) {
     const pu = b.pu, pv = b.pv, pw = b.pw;
     let best = null, bh = pw - 0.005;
     for (const da of [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4]) {
-      b.pu = pu + Math.cos(a0 + da) * BR * 0.7; b.pv = pv + Math.sin(a0 + da) * BR * 0.7; clampBed(b);
+      b.pu = pu + Math.cos(a0 + da) * (b.rad || BR) * 0.7; b.pv = pv + Math.sin(a0 + da) * (b.rad || BR) * 0.7; clampBed(b);
       const h = supBed(b, pw + 0.01);
       if (h < bh) { bh = h; best = [b.pu, b.pv]; }
     }

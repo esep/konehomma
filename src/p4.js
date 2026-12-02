@@ -265,7 +265,7 @@ function update(dt) {
     const tc = Math.cos(T.h), ts = Math.sin(T.h);
     for (let i = T.bed.length - 1; i >= 0; i--) {
       const b = T.bed[i];
-      b.pu -= slide * (0.85 + (b.v * 0.1));
+      b.pu -= slide * (0.85 + ((b.v || 0) * 0.1));
       const p = bedToWorld(b.pu, b.pv, b.pw);
       b.x = p[0]; b.y = p[1]; b.z = p[2];
       if (b.pu < 0.02) {
@@ -336,6 +336,20 @@ function update(dt) {
     r.vz -= 9 * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt;
     r.x = Math.max(1, Math.min(M - 1, r.x)); r.y = Math.max(1, Math.min(M - 1, r.y));
     if (inHopper(r.x, r.y, r.z)) { r.dead = true; crushRock(); continue; }
+    if (truck.tilt < 0.12 && r.z > BED_HW + 0.05) {                 // a boulder dropped over the truck bed stays on it
+      const dx = r.x - truck.x, dy = r.y - truck.y, lu = dx * tc + dy * ts, lv = -dx * ts + dy * tc;
+      const pu = lu - BED_HU, pv = lv;
+      if (pu > 0.02 && pu < BED_LEN && Math.abs(pv) < BED_V + 0.12) {
+        r.pu = pu; r.pv = pv; r.pw = r.z - BED_HW;
+        clampBed(r);
+        if (r.pw <= supBed(r, r.pw + 0.1)) {
+          const imp = -r.vz; settleBed(r); r.st = 'bed'; r.vx = r.vy = r.vz = 0; truck.bed.push(r);
+          const p = bedToWorld(r.pu, r.pv, r.pw); r.x = p[0]; r.y = p[1]; r.z = p[2];
+          thud(Math.min(1, 0.4 + imp / 5));
+        }
+        continue;
+      }
+    }
     if (r.z <= RR) { const imp = -r.vz; r.z = RR; r.st = 'rest'; r.vx = r.vy = r.vz = 0; thud(Math.min(1, 0.4 + imp / 5)); }
   }
   if (rocks.some(r => r.dead)) rocks = rocks.filter(r => !r.dead);
