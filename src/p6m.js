@@ -21,7 +21,7 @@ const SAND = [[742, -171], [776, -181], [820, -123], [773, -66], [719, -12], [65
 const YARD_N = [[464, 51], [508, -90], [597, -95], [616, -209], [749, -220], [840, -100], [840, 60], [464, 60]];
 const YARD_S = [[466, 77], [720, 16], [833, 19], [818, 326], [561, 359], [552, 453], [441, 423]];
 
-const MC = { RED: [190, 48, 40], YEL: [222, 166, 44], WHT: [240, 236, 226], PLINTH: [112, 104, 96], BROWN: [104, 66, 44], GLASS: [112, 150, 176], GLASSW: [255, 222, 140],
+const MC = { RED: [190, 48, 40], YEL: [222, 166, 44], WHT: [240, 236, 226], PLINTH: [112, 104, 96], CONC: [178, 176, 170], BROWN: [104, 66, 44], GLASS: [112, 150, 176], GLASSW: [255, 222, 140],
   RF_HALL: [168, 182, 178], RF_KUIV: [186, 190, 194], RF_LATO: [108, 114, 122], RF_NAV: [138, 144, 152], RF_TILE: [78, 82, 92], RF_BLK: [46, 46, 52], BRICK: [150, 62, 44] };
 const snowMix = (c, k) => c.map((v, i) => v + ([232, 238, 248][i] - v) * k);
 const FACE = { E: 0.94, S: 0.76 };
@@ -46,9 +46,9 @@ const HOUSES = [
   { r: [522, -21, 558, 28], eave: 3.6, ridge: 4.8, ax: 'x', wall: MC.RED, roof: MC.RF_KUIV, enter: true,                          // 6 Kuivaaja
     open: [{ w: 'E', a: [-15, 20], h: 3.3 }],
     door: [{ w: 'S', a: [524, 534], h: 2.3 }, { w: 'S', a: [546, 556], h: 2.3 }] },
-  { r: [688, 77, 786, 124], eave: 4.4, ridge: 6.0, ax: 'y', wall: MC.YEL, roof: MC.RF_LATO, enter: true,                           // 2 Lato
+  { r: [688, 77, 786, 124], eave: 4.4, ridge: 6.0, ax: 'y', wall: MC.RED, roof: MC.RF_LATO, enter: true,                           // 2 Lato
     open: [{ w: 'N', a: [700, 740], h: 3.4 }, { w: 'S', a: [695, 745], h: 3.4, nohole: true }] },
-  { r: [695, 124, 745, 261], eave: 3.4, ridge: 4.5, ax: 'y', wall: MC.YEL, roof: MC.RF_NAV, enter: true, nowallN: true,                // 3 Navetta
+  { r: [695, 124, 745, 261], eave: 3.4, ridge: 4.5, ax: 'y', wall: MC.RED, roof: MC.RF_NAV, enter: true, nowallN: true,                // 3 Navetta
     open: [{ w: 'S', a: [700, 740], h: 3.3 }],
     win: [140, 158, 176, 238, 252].map(c => ({ w: 'E', c, u: 1.4, z: [1.7, 2.6], col: [58, 72, 88] })) },
   { r: [680, 196, 695, 224], eave: 2.7, ridge: 3.6, ax: 'x', wall: MC.YEL, roof: MC.RF_NAV,                                       // maitohuone, on the west side of the Navetta
@@ -160,8 +160,8 @@ function buildHouse(h0) {
         }
         if (!f.nohole && det) MINT.push({ ...tag('full'), k: -300, wp: true, c: [...pt(m, 1), 0], rad: 1.5, polys: [pw([pt(p, 0), pt(q, 0), pt(q, f.z1 - 0.14), pt(p, f.z1 - 0.14)], 'rgb(36,31,29)')] });
       } else {
-        polys.push(pw([pt(p, 0), pt(q, 0), pt(q, top(q)), pt(p, top(p))], wc));
-        if (h.wall === MC.RED) {                          // punainen pystylaudoitus: lauta kerrallaan, sävy vaihtelee, tumma sauma laudan reunassa (ruudukko on seinällä yhtenäinen)
+        polys.push(pw([pt(p, 0), pt(q, 0), pt(q, top(q)), pt(p, top(p))], far ? sh(MC.CONC, k * 1.35) : wc));   // sisäpuoli (kaukaiset seinät): tasainen betoni
+        if (h.wall === MC.RED && !far) {                          // punainen pystylaudoitus: lauta kerrallaan, sävy vaihtelee, tumma sauma laudan reunassa (ruudukko on seinällä yhtenäinen)
           const BW = 0.34, i0 = Math.floor(p / BW + 1e-6), i1 = Math.ceil(q / BW - 1e-6);
           for (let i = i0; i < i1; i++) {
             const a0 = Math.max(p, i * BW), a1 = Math.min(q, (i + 1) * BW);
@@ -171,7 +171,7 @@ function buildHouse(h0) {
             if (a0 <= i * BW + 1e-6) polys.push(pw([pt(a0, 0.22), pt(a0 + 0.045, 0.22), pt(a0 + 0.045, top(a0 + 0.045)), pt(a0, top(a0))], sh(h.wall, k * 0.72)));
           }
         }
-        polys.push(pw([pt(p, 0), pt(q, 0), pt(q, 0.22), pt(p, 0.22)], sh(MC.PLINTH, k)));
+        if (!far) polys.push(pw([pt(p, 0), pt(q, 0), pt(q, 0.22), pt(p, 0.22)], sh(MC.PLINTH, k)));
         if ((h.gline && wall === 'S') || (h.glE && wall === 'E')) polys.push(pw([pt(p, E - 0.07), pt(q, E - 0.07), pt(q, E + 0.05), pt(p, E + 0.05)], wt));
         if (f && f.k === 'door' && det) {
           const d = 0.07;
