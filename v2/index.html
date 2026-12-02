@@ -1756,13 +1756,16 @@ function buildHouse(h0) {
         polys.push(pw([pt(p, 0), pt(q, 0), pt(q, top(q)), pt(p, top(p))], far ? sh(MC.CONC, k * 1.35) : wc));   // sisäpuoli (kaukaiset seinät): tasainen betoni
         if (far && h.frame) interiorFrame(pt, top, p, q, 0, k, polys, alongX);
         if (h.wall === MC.RED && !far) {                          // punainen pystylaudoitus: lauta kerrallaan, sävy vaihtelee, tumma sauma laudan reunassa (ruudukko on seinällä yhtenäinen)
-          const BW = 0.34, i0 = Math.floor(p / BW + 1e-6), i1 = Math.ceil(q / BW - 1e-6);
-          for (let i = i0; i < i1; i++) {
+          const BW = 0.34, SW = 0.045, i0 = Math.floor(p / BW + 1e-6), i1 = Math.ceil(q / BW - 1e-6);
+          for (let i = i0; i < i1; i++) {                  // lauta: sävy vaihtelee
             const a0 = Math.max(p, i * BW), a1 = Math.min(q, (i + 1) * BW);
-            if (a1 - a0 < 0.01) continue;
+            if (a1 - a0 < 0.002) continue;
             const hs = Math.sin(i * 12.9898 + (wall === 'S' ? 1.7 : 4.3)) * 43758.5453, v = (hs - Math.floor(hs) - 0.5) * 0.14;
             polys.push(pw([pt(a0, 0.22), pt(a1, 0.22), pt(a1, top(a1)), pt(a0, top(a0))], sh(h.wall, k * (1 + v))));
-            if (a0 <= i * BW + 1e-6) polys.push(pw([pt(a0, 0.22), pt(a0 + 0.045, 0.22), pt(a0 + 0.045, top(a0 + 0.045)), pt(a0, top(a0))], sh(h.wall, k * 0.72)));
+          }
+          for (let i = Math.floor((p - SW) / BW); i < i1; i++) {   // sauma laudan alussa: piirretään aina, vaikka laudan pätkä viipaleessa olisi lyhyt tai sauma jatkuisi viereiseen viipaleeseen
+            const sa = Math.max(i * BW, p), sb = Math.min(i * BW + SW, q);
+            if (sb - sa > 1e-4) polys.push(pw([pt(sa, 0.22), pt(sb, 0.22), pt(sb, top(sb)), pt(sa, top(sa))], sh(h.wall, k * 0.72)));
           }
         }
         if (!far) polys.push(pw([pt(p, 0), pt(q, 0), pt(q, 0.22), pt(p, 0.22)], sh(MC.PLINTH, k)));
