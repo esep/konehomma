@@ -368,9 +368,10 @@ reset();
 let last = performance.now();
 function frame(t) {
   const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t;
-  gpPoll(); update(dt); render();
+  if (PF.active()) { const a = performance.now(); gpPoll(); update(dt); const b = performance.now(); render(); PF.frame(t, b - a, performance.now() - b); }
+  else { gpPoll(); update(dt); render(); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { HOLES, ROADHOLES, excGeo, EXP, snowAt, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, HB, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, rocks, balls, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
+window.__game = { crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, HB, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, rocks, balls, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
 })();
