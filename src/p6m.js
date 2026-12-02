@@ -21,7 +21,7 @@ const SAND = [[742, -171], [776, -181], [820, -123], [773, -66], [719, -12], [65
 const YARD_N = [[464, 51], [508, -90], [597, -95], [616, -209], [749, -220], [840, -100], [840, 60], [464, 60]];
 const YARD_S = [[466, 77], [720, 16], [833, 19], [818, 326], [561, 359], [552, 453], [441, 423]];
 
-const MC = { RED: [190, 48, 40], YEL: [222, 166, 44], WHT: [240, 236, 226], PLINTH: [112, 104, 96], CONC: [178, 176, 170], BROWN: [104, 66, 44], GLASS: [112, 150, 176], GLASSW: [255, 222, 140],
+const MC = { RED: [190, 48, 40], YEL: [222, 166, 44], WHT: [240, 236, 226], PLINTH: [112, 104, 96], CONC: [178, 176, 170], METAL: [150, 152, 150], WOOD: [112, 80, 54], BROWN: [104, 66, 44], GLASS: [112, 150, 176], GLASSW: [255, 222, 140],
   RF_HALL: [168, 182, 178], RF_KUIV: [186, 190, 194], RF_LATO: [108, 114, 122], RF_NAV: [138, 144, 152], RF_TILE: [78, 82, 92], RF_BLK: [46, 46, 52], BRICK: [150, 62, 44] };
 const snowMix = (c, k) => c.map((v, i) => v + ([232, 238, 248][i] - v) * k);
 const FACE = { E: 0.94, S: 0.76 };
@@ -46,7 +46,7 @@ const HOUSES = [
   { r: [522, -21, 558, 28], eave: 3.6, ridge: 4.8, ax: 'x', wall: MC.RED, roof: MC.RF_KUIV, enter: true,                          // 6 Kuivaaja
     open: [{ w: 'E', a: [-15, 20], h: 3.3 }],
     door: [{ w: 'S', a: [524, 534], h: 2.3 }, { w: 'S', a: [546, 556], h: 2.3 }] },
-  { r: [688, 77, 786, 124], eave: 4.4, ridge: 6.0, ax: 'y', wall: MC.RED, roof: MC.RF_LATO, enter: true,                           // 2 Lato
+  { r: [688, 77, 786, 124], eave: 4.4, ridge: 6.0, ax: 'y', wall: MC.RED, roof: MC.RF_LATO, enter: true, frame: true,                           // 2 Lato
     open: [{ w: 'N', a: [700, 740], h: 3.4 }, { w: 'S', a: [695, 745], h: 3.4, nohole: true }] },
   { r: [695, 124, 745, 261], eave: 3.4, ridge: 4.5, ax: 'y', wall: MC.RED, roof: MC.RF_NAV, enter: true, nowallN: true,                // 3 Navetta
     open: [{ w: 'S', a: [700, 740], h: 3.3 }],
@@ -80,6 +80,32 @@ const HOUSES = [
     door: [{ w: 'E', a: [163, 173], h: 2.2 }],
     win: [{ w: 'E', c: 153, u: 1.1, z: [1.3, 2.5], col: MC.GLASSW }, { w: 'E', c: 179.8, u: 1.5, z: [1.1, 2.6], col: MC.GLASSW }, { w: 'E', c: 188.6, u: 0.85, z: [1.4, 2.5] }, { w: 'E', c: 195.7, u: 0.85, z: [1.4, 2.5] }] }
 ];
+
+/* ---- Ladon sisäseinä: betoni renkaan korkeuteen, sen yllä pellitys + ruskeat pystypuut + vinolaudat + vaakapalkit; viipaleittain, ruudukko on seinällä yhtenäinen ---- */
+const FR = { ZC: 1.3, PS: 2.6, PW: 0.3, B: [2.9, 4.4] };
+function interiorFrame(pt, top, p, q, zlo, k, polys) {
+  const zc = Math.max(zlo, FR.ZC), tp = top(p), tq = top(q), kk = k * 1.35;
+  if (Math.max(tp, tq) <= zc + 0.01) return;
+  polys.push(pw([pt(p, zc), pt(q, zc), pt(q, tq), pt(p, tp)], sh(MC.METAL, kk)));
+  if (zlo <= FR.ZC) polys.push(pw([pt(p, FR.ZC - 0.1), pt(q, FR.ZC - 0.1), pt(q, FR.ZC + 0.08), pt(p, FR.ZC + 0.08)], sh([70, 58, 48], kk)));   // betonin yläreunan listä
+  const wood = sh(MC.WOOD, kk), woodD = sh(MC.WOOD, kk * 0.82), lv = [FR.ZC, FR.B[0], FR.B[1], 99], i0 = Math.floor(p / FR.PS), i1 = Math.ceil(q / FR.PS);
+  for (let i = i0; i < i1; i++) {                                        // vinolaudat pystypuiden väleissä, suunta vuorottelee
+    const ba = i * FR.PS + FR.PW / 2, bb = (i + 1) * FR.PS - FR.PW / 2, a0 = Math.max(p, ba), a1 = Math.min(q, bb);
+    if (a1 - a0 < 0.01) continue;
+    for (let b = 0; b < 3; b++) {
+      const zs = lv[b] + 0.15, ze = b < 2 ? lv[b + 1] - 0.15 : Math.min(top(ba), top(bb)) - 0.3;
+      if (zs < zlo || ze - zs < 0.4) continue;
+      const up = (i + b) % 2 === 0, z = a => up ? zs + (ze - zs) * (a - ba) / (bb - ba) : ze - (ze - zs) * (a - ba) / (bb - ba), t = 0.32;
+      polys.push(pw([pt(a0, z(a0) - t / 2), pt(a1, z(a1) - t / 2), pt(a1, z(a1) + t / 2), pt(a0, z(a0) + t / 2)], woodD));
+    }
+  }
+  for (const zb of FR.B) if (zb - 0.15 > zlo && zb + 0.15 < Math.min(tp, tq)) polys.push(pw([pt(p, zb - 0.15), pt(q, zb - 0.15), pt(q, zb + 0.15), pt(p, zb + 0.15)], wood));   // vaakapalkit
+  for (let i = i0; i <= i1; i++) {                                       // pystypuut ylös asti
+    const c = i * FR.PS, a0 = Math.max(p, c - FR.PW / 2), a1 = Math.min(q, c + FR.PW / 2);
+    if (a1 - a0 < 0.01) continue;
+    polys.push(pw([pt(a0, zc), pt(a1, zc), pt(a1, top(a1)), pt(a0, top(a0))], wood));
+  }
+}
 
 const WALLMAP = { S: 'E', E: 'S', N: 'W', W: 'N' };       // map-frame wall names -> game-frame names
 function buildHouse(h0) {
@@ -150,7 +176,8 @@ function buildHouse(h0) {
         Q(f.a0, zc - 0.03, f.a1, zc + 0.03, wt);
       };
       if (f && f.k === 'open' && !low) {
-        if (top(p) > f.z1 + 0.01 || top(q) > f.z1 + 0.01) polys.push(pw([pt(p, f.z1), pt(q, f.z1), pt(q, top(q)), pt(p, top(p))], far ? sh(MC.CONC, k * 1.35) : wc));
+        if (top(p) > f.z1 + 0.01 || top(q) > f.z1 + 0.01) if (far && h.frame) { polys.push(pw([pt(p, f.z1), pt(q, f.z1), pt(q, top(q)), pt(p, top(p))], sh(MC.CONC, k * 1.35))); interiorFrame(pt, top, p, q, f.z1, k, polys); }
+          else polys.push(pw([pt(p, f.z1), pt(q, f.z1), pt(q, top(q)), pt(p, top(p))], far ? sh(MC.CONC, k * 1.35) : wc));
         polys.push(pw([pt(p, f.z1 - 0.14), pt(q, f.z1 - 0.14), pt(q, f.z1), pt(p, f.z1)], wt));
         if (det && h.enter) {                             // the door frame stays visible even when the near walls give way (tractor inside)
           const fp = [pw([pt(p, f.z1 - 0.16), pt(q, f.z1 - 0.16), pt(q, f.z1 + 0.06), pt(p, f.z1 + 0.06)], wt)];
@@ -161,6 +188,7 @@ function buildHouse(h0) {
         if (!f.nohole && det) MINT.push({ ...tag('full'), k: -300, wp: true, c: [...pt(m, 1), 0], rad: 1.5, polys: [pw([pt(p, 0), pt(q, 0), pt(q, f.z1 - 0.14), pt(p, f.z1 - 0.14)], 'rgb(36,31,29)')] });
       } else {
         polys.push(pw([pt(p, 0), pt(q, 0), pt(q, top(q)), pt(p, top(p))], far ? sh(MC.CONC, k * 1.35) : wc));   // sisäpuoli (kaukaiset seinät): tasainen betoni
+        if (far && h.frame) interiorFrame(pt, top, p, q, 0, k, polys);
         if (h.wall === MC.RED && !far) {                          // punainen pystylaudoitus: lauta kerrallaan, sävy vaihtelee, tumma sauma laudan reunassa (ruudukko on seinällä yhtenäinen)
           const BW = 0.34, i0 = Math.floor(p / BW + 1e-6), i1 = Math.ceil(q / BW - 1e-6);
           for (let i = i0; i < i1; i++) {
