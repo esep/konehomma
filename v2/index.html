@@ -1606,7 +1606,7 @@ function wbox(x0, y0, z0, x1, y1, z1, col, key, rad = 1) {
 const HOUSES = [
   { r: [612, -97, 720, -44], eave: 4.3, ridge: 5.7, ax: 'x', wall: MC.RED, roof: MC.RF_HALL, enter: true,                          // 1 Halli
     open: [{ w: 'E', a: [-85, -44], h: 3.5 }],
-    win: [{ w: 'S', c: 686, u: 1.1, z: [2.0, 3.1] }, { w: 'S', c: 704, u: 1.1, z: [2.0, 3.1] }] },
+    win: [{ w: 'S', c: 686, u: 1.1, z: [2.0, 3.1] }, { w: 'S', c: 704, u: 1.1, z: [2.0, 3.1] }].concat([0, 1, 2, 3, 4].map(i => ({ w: 'N', c: 612 + 108 * (i + 0.5) / 5, u: 1.4, z: [2.0, 3.2] }))) },   // pohjoisseinällä (näkyy sisältä) 5 ikkunaa tasavälein
   { r: [629, -44, 670, -7], eave: 3.0, ridge: 4.2, ax: 'y', wall: MC.RED, roof: MC.RF_HALL,
     door: [{ w: 'S', a: [635, 653], h: 2.4 }], win: [{ w: 'E', c: -25, u: 0.9, z: [1.3, 2.2] }] },
   { r: [522, -21, 558, 28], eave: 3.6, ridge: 4.8, ax: 'x', wall: MC.RED, roof: MC.RF_KUIV, enter: true,                          // 6 Kuivaaja
@@ -1773,7 +1773,7 @@ function buildHouse(h0) {
           polys.push(pw([pt(f.a0, 0), pt(f.a1, 0), pt(f.a1, f.z1), pt(f.a0, f.z1)], sh(f.col, k)));
           polys.push(pw([pt(m - 0.015, 0), pt(m + 0.015, 0), pt(m + 0.015, f.z1), pt(m - 0.015, f.z1)], 'rgba(30,20,14,0.55)'));
           const g2 = fl.find(g => g.k === 'win' && m >= g.a0 && m <= g.a1); if (g2) drawWin(g2);
-        } else if (f && f.k === 'win' && det) {
+        } else if (f && f.k === 'win' && (det || far)) {
           drawWin(f);
         }
       }
