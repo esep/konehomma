@@ -1612,9 +1612,9 @@ const HOUSES = [
   { r: [522, -21, 558, 28], eave: 3.6, ridge: 4.8, ax: 'x', wall: MC.RED, roof: MC.RF_KUIV, enter: true,                          // 6 Kuivaaja
     open: [{ w: 'E', a: [-15, 20], h: 3.3 }],
     door: [{ w: 'S', a: [524, 534], h: 2.3 }, { w: 'S', a: [546, 556], h: 2.3 }] },
-  { r: [688, 77, 786, 124], eave: 4.4, ridge: 6.0, ax: 'y', wall: MC.RED, roof: MC.RF_LATO, enter: true, frame: true,                           // 2 Lato
+  { r: [688, 77, 786, 124], eave: 4.4, ridge: 6.0, ax: 'y', wall: MC.YEL, roof: MC.RF_LATO, enter: true, frame: true,                           // 2 Lato
     open: [{ w: 'N', a: [700, 740], h: 3.4 }, { w: 'S', a: [695, 745], h: 3.4, nohole: true }] },
-  { r: [695, 124, 745, 261], eave: 3.4, ridge: 4.5, ax: 'y', wall: MC.RED, roof: MC.RF_NAV, enter: true, nowallN: true,                // 3 Navetta
+  { r: [695, 124, 745, 261], eave: 3.4, ridge: 4.5, ax: 'y', wall: MC.YEL, roof: MC.RF_NAV, enter: true, nowallN: true,                // 3 Navetta
     open: [{ w: 'S', a: [700, 740], h: 3.3 }],
     win: [140, 158, 176, 238, 252].map(c => ({ w: 'E', c, u: 1.4, z: [1.7, 2.6], col: [58, 72, 88] })) },
   { r: [680, 196, 695, 224], eave: 2.7, ridge: 3.6, ax: 'x', wall: MC.YEL, roof: MC.RF_NAV,                                       // maitohuone, on the west side of the Navetta
@@ -1755,7 +1755,7 @@ function buildHouse(h0) {
       } else {
         polys.push(pw([pt(p, 0), pt(q, 0), pt(q, top(q)), pt(p, top(p))], far ? sh(MC.CONC, k * 1.35) : wc));   // sisäpuoli (kaukaiset seinät): tasainen betoni
         if (far && h.frame) interiorFrame(pt, top, p, q, 0, k, polys, alongX);
-        if (h.wall === MC.RED && !far) {                          // punainen pystylaudoitus: lauta kerrallaan, sävy vaihtelee, tumma sauma laudan reunassa (ruudukko on seinällä yhtenäinen)
+        if ((h.wall === MC.RED || h.wall === MC.YEL) && !far) {                          // punainen pystylaudoitus: lauta kerrallaan, sävy vaihtelee, tumma sauma laudan reunassa (ruudukko on seinällä yhtenäinen)
           const BW = 0.34, SW = 0.045, i0 = Math.floor(p / BW + 1e-6), i1 = Math.ceil(q / BW - 1e-6);
           for (let i = i0; i < i1; i++) {                  // lauta: sävy vaihtelee
             const a0 = Math.max(p, i * BW), a1 = Math.min(q, (i + 1) * BW);
