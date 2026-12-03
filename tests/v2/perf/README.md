@@ -1,0 +1,34 @@
+# Konehomma: 2D-piirron suorituskyky S21:llä (lähtötaso ennen WebGL-refaktoria)
+
+Mitattu 2026-12-03, haara `exp/webgl`, versio v2.25-gl0s (piirto vielä Canvas 2D). Laite: Samsung Galaxy S21 (SM-G991B), Chrome, canvas 540×1004 (dpr 3), 60 Hz.
+Ajo: `?go=yard|snow&rec=1&auto=1&stop=14&perf=1` + stressiparametrit. Autopilotti ajaa ympyrää, vaihtaa konetta 8 s välein ja murskaa Tietyössä lohkareen 3 s välein. Raakalokit tässä kansiossa (`*.txt`), taulukko: `python3 tests/v2/perfsum.py tests/v2/perf/2d_s21_2026-12-03`.
+Vakaa tila = sekunnit ≥ 4 (ensimmäisen sekunnin latauspiikki ~0,5 s jää pois; se on joka ajossa).
+
+## Tulokset
+| ajo | fps ka | fps min | upd ka ms | upd max | rnd ka ms | rnd max | p95 max ms | kiviä max | hitaita kehyksiä (>25 ms, t>=4 s) |
+|---|---|---|---|---|---|---|---|---|---|
+| snow_baseline | 59.9 | 59.9 | 1.2 | 1.6 | 4.0 | 4.6 | 17 | 431 | 0 |
+| snow_smoke300 | 35.4 | 32.0 | 1.7 | 2.2 | 10.1 | 11.6 | 50 | 431 | 235 |
+| yard_all | 35.9 | 21.3 | 8.0 | 11.5 | 13.6 | 19.3 | 67 | 1431 | 188 |
+| yard_baseline | 59.8 | 59.6 | 2.7 | 4.6 | 3.5 | 4.8 | 17 | 802 | 0 |
+| yard_smoke300 | 52.1 | 36.9 | 2.9 | 4.4 | 6.6 | 10.1 | 34 | 616 | 92 |
+| yard_smoke800 | 40.5 | 31.0 | 3.1 | 3.6 | 11.2 | 13.5 | 50 | 628 | 168 |
+| yard_snow3000 | 50.1 | 34.2 | 3.2 | 4.1 | 7.2 | 9.9 | 34 | 624 | 115 |
+| yard_stone1500 | 43.1 | 21.3 | 10.3 | 14.0 | 10.8 | 18.6 | 67 | 1931 | 127 |
+
+(upd = pelilogiikka/fysiikka ms, rnd = piirto ms JS-puolella; GPU-aika ei näy näissä, mutta FPS kertoo kokonaisuuden. 16,7 ms = 60 FPS.)
+
+## Stressiparametrit (mitä "kuormat" tarkoittavat)
+- `smoke=N`: N pehmeää alpha-savuhiukkasta (pikselidither-sprite, skaalattu 24–140 px, globalAlpha 0,1–0,45), jotka leijuvat ylös. Esikuva tulevalle pehmeälle savulle/pölylle.
+- `snow=N`: N lumihiutaletta (1–2 px fillRect alpha 0,8).
+- `stone=N`: N ylimääräistä kiveä soraläjän ympärille (oikea fysiikka ja piirto).
+
+## Havainnot
+- Nykyinen peli (ei stressiä) pyörii S21:llä 60 FPS:llä molemmilla kentillä: update 1–5 ms, piirto 3,5–5 ms, ~800 kiveä.
+- Pehmeä alpha-savu on kallein: 300 hiukkasta Tietyössä pudottaa ~52 FPS:ään (min 37) ja 800 hiukkasta ~40 FPS:ään; Mikkolan talvella 300 savua + 2000 lunta antaa ~35 FPS. Kehykset hyppäävät 33 ms:iin (vsync-portaat 16,7 → 33), eli GPU/rasterointi on ratkaiseva, ei JS.
+- 3000 lumihiutaletta: ~50 FPS, +3,7 ms piirtoa.
+- 1500 ylimääräistä kiveä: update 10 ms + piirto 11 ms → ~43 FPS (min 21). Tässä puolet on fysiikkaa, jota WebGL ei nopeuta.
+- Kaikki yhdessä (600 savua + 2000 lunta + 1000 kiveä): ~36 FPS, min 21.
+
+## Mitä WebGL:llä tavoitellaan
+Tavoite: sama tai parempi taso kuin yllä stressiajoissa → esim. 300–800 savuhiukkasta ja 3000 lumihiutaletta 60 FPS:llä. Vertaa uuden version lukuja tähän taulukkoon samalla `perfsum.py`:llä ja samoilla parametreilla (`yard_smoke300`, `yard_smoke800`, `yard_snow3000`, `yard_stone1500`, `yard_all`, `snow_smoke300`).

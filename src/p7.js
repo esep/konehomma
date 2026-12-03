@@ -368,7 +368,7 @@ reset();
 let last = performance.now();
 function frame(t) {
   const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t;
-  if (PF.active()) { const a = performance.now(); gpPoll(); update(dt); const b = performance.now(); render(); PF.frame(t, b - a, performance.now() - b); }
+  if (PF.active()) { const a = performance.now(); gpPoll(); update(dt); const b = performance.now(); render(); PF.fx(); PF.frame(t, b - a, performance.now() - b); }
   else { gpPoll(); update(dt); render(); }
   requestAnimationFrame(frame);
 }

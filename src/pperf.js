@@ -4,10 +4,11 @@
    ?rec=1         loki: rivi joka sekunti, hitaat kehykset (SPIKE), lopussa TOTAL -> ladataan tiedostona
    ?auto=1        autopilotti: ajaa konetta ympyrää, vaihtaa konetta, Tietyössä murskaa lohkareen 3 s välein (kivet ~800)
    &stop=N        lopettaa lokin N sekunnin kuluttua (oletus 30)
+   Stressi (tulevien efektien kustannus 2D:llä): &smoke=N pehmeitä alpha-savuhiukkasia, &snow=N lumihiutaleita, &stone=N ylimääräisiä kiviä (Tietyö)
    Tarkistus: python3 tests/v2/perfrun.py (headless) tai puhelimella: adb pull /sdcard/Download/konehomma_run_*.txt */
 const PF = (() => {
   const q = new URLSearchParams(location.search);
-  const o = { on: false, rec: q.has('rec'), auto: +(q.get('auto') || 0), stop: +(q.get('stop') || 30), go: q.get('go'), el: null, log: [], fr: [], t0: 0, last: 0, sec: 0, secF: [], upd: 0, rnd: 0, n: 0, tot: [], spikes: 0, done: false };
+  const o = { fx: null, on: false, rec: q.has('rec'), auto: +(q.get('auto') || 0), stop: +(q.get('stop') || 30), go: q.get('go'), el: null, log: [], fr: [], t0: 0, last: 0, sec: 0, secF: [], upd: 0, rnd: 0, n: 0, tot: [], spikes: 0, done: false };
   window.__perfLog = o.log;
   const pr = (s) => { o.log.push(s); try { console.log('LOGR ' + s); } catch (_) {} };
   o.pr = pr;
@@ -16,6 +17,40 @@ const PF = (() => {
     d.style.cssText = 'position:fixed;left:4px;top:4px;z-index:99;background:rgba(0,0,0,.72);color:#9f9;font:11px/1.25 monospace;padding:3px 5px;pointer-events:none;white-space:pre';
     document.body.appendChild(d); return d;
   }
+  // --- stressitesti: piirtää tulevien efektien kaltaista kuormaa render()in jälkeen ---
+  const NS = +(q.get('smoke') || 0), NF = +(q.get('snow') || 0), NK = +(q.get('stone') || 0);
+  o.stress = NS + NF + NK > 0;
+  let puffs = null, sprites = null, flk = null, rs = 7, stoned = false;
+  const rnd = () => { rs = (rs * 1664525 + 1013904223) >>> 0; return rs / 4294967296; };
+  function mkSprites() {                       // pehmeä pikselisavu: 3 kokoa, 4 alpha-tasoa + 2x2-dither
+    return [24, 40, 64].map(n => {
+      const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n), D = im.data;
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        const d = Math.hypot(x - n / 2 + 0.5, y - n / 2 + 0.5) / (n / 2); if (d >= 1) continue;
+        let a = Math.pow(1 - d, 1.4) * 4 + ((x & 1) + (y & 1) * 2) / 4 - 0.5; a = Math.max(0, Math.min(3, Math.floor(a))) / 3;
+        const i = (y * n + x) * 4; D[i] = D[i + 1] = D[i + 2] = 210; D[i + 3] = a * 255;
+      }
+      g.putImageData(im, 0, 0); return c;
+    });
+  }
+  o.fx = () => {
+    if (!o.stress || !started) return;
+    if (NK && !stoned && scene !== 'snow') {   // ylimääräiset kivet soraläjän ympärille
+      stoned = true; for (let i = 0; i < NK; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 3.2, b = { x: PILE.x + Math.cos(a) * r, y: PILE.y + Math.sin(a) * r, z: 6, st: 'rest', v: i % 3, vx: 0, vy: 0, vz: 0 }; settle(b); balls.push(b); gridAdd(b); }
+    }
+    if (NS) {
+      if (!puffs) { sprites = mkSprites(); puffs = []; for (let i = 0; i < NS; i++) puffs.push({ x: rnd() * IW, y: rnd() * IH, k: Math.floor(rnd() * 3), sc: 0.6 + rnd() * 1.2, a: 0.1 + rnd() * 0.35, v: 0.15 + rnd() * 0.5 }); }
+      const prev = ctx.globalAlpha;
+      for (const p of puffs) { p.y -= p.v; p.sc += 0.002; if (p.y < -70 || p.sc > 2.2) { p.y = IH + 20; p.x = rnd() * IW; p.sc = 0.6 + rnd() * 0.6; }
+        const sp = sprites[p.k], w = sp.width * p.sc; ctx.globalAlpha = p.a; ctx.drawImage(sp, Math.round(p.x - w / 2), Math.round(p.y - w / 2), Math.round(w), Math.round(w)); }
+      ctx.globalAlpha = prev;
+    }
+    if (NF) {
+      if (!flk) { flk = []; for (let i = 0; i < NF; i++) flk.push({ x: rnd() * IW, y: rnd() * IH, v: 0.4 + rnd() * 1.2, d: rnd() * 6.283, b: rnd() < 0.3 ? 2 : 1 }); }
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      for (const f of flk) { f.y += f.v; f.x += Math.sin(f.d += 0.03) * 0.4; if (f.y > IH) { f.y = -2; f.x = rnd() * IW; } ctx.fillRect(f.x | 0, f.y | 0, f.b, f.b); }
+    }
+  };
   o.active = () => o.vis || o.rec || o.auto > 0;
   o.show = v => { if (v && !o.el) o.el = mkEl(); if (o.el) o.el.hidden = !v; o.vis = v; };
   const pct = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : 0; };

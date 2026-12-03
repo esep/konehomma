@@ -1,0 +1,133 @@
+START v2.25-gl0s · 03.12.2026 2D 540x1004 dpr3 yard auto=1 ua=Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML
+SPIKE t=0.5 iv=450 upd=4.9 rnd=4.0 balls=430
+SPIKE t=0.7 iv=184 upd=1.8 rnd=7.4 balls=431
+SPIKE t=0.8 iv=25 upd=2.3 rnd=4.8 balls=431
+s=1 fps=22.8 iv=43.9 p95=184 max=450 upd=2.2 rnd=5.6 balls=437
+s=2 fps=59.9 iv=16.7 p95=17 max=17 upd=1.6 rnd=4.8 balls=455
+s=3 fps=59.9 iv=16.7 p95=17 max=17 upd=1.5 rnd=4.1 balls=476
+s=4 fps=59.9 iv=16.7 p95=17 max=17 upd=3.1 rnd=5.2 balls=489
+s=5 fps=59.9 iv=16.7 p95=17 max=17 upd=2.5 rnd=5.4 balls=507
+s=6 fps=59.9 iv=16.7 p95=17 max=17 upd=2.6 rnd=5.4 balls=525
+s=7 fps=59.9 iv=16.7 p95=17 max=17 upd=2.7 rnd=5.5 balls=531
+s=8 fps=59.9 iv=16.7 p95=17 max=17 upd=3.0 rnd=5.4 balls=552
+SPIKE t=8.9 iv=33 upd=3.1 rnd=10.6 balls=570
+SPIKE t=9.0 iv=33 upd=3.1 rnd=9.6 balls=570
+s=9 fps=57.9 iv=17.3 p95=17 max=33 upd=3.2 rnd=6.3 balls=570
+SPIKE t=9.1 iv=33 upd=3.0 rnd=9.5 balls=570
+SPIKE t=9.1 iv=33 upd=4.8 rnd=9.4 balls=570
+SPIKE t=9.2 iv=33 upd=2.9 rnd=9.5 balls=570
+SPIKE t=9.2 iv=34 upd=2.7 rnd=9.3 balls=570
+SPIKE t=9.3 iv=33 upd=3.3 rnd=9.2 balls=570
+SPIKE t=9.3 iv=33 upd=2.7 rnd=9.6 balls=570
+SPIKE t=9.4 iv=33 upd=3.2 rnd=9.1 balls=570
+SPIKE t=9.4 iv=33 upd=2.9 rnd=9.3 balls=570
+SPIKE t=9.4 iv=33 upd=2.9 rnd=9.2 balls=570
+SPIKE t=9.5 iv=33 upd=4.4 rnd=9.3 balls=570
+SPIKE t=9.5 iv=33 upd=2.9 rnd=9.3 balls=570
+SPIKE t=9.6 iv=33 upd=3.2 rnd=9.2 balls=570
+SPIKE t=9.6 iv=33 upd=2.8 rnd=9.4 balls=570
+SPIKE t=9.6 iv=33 upd=2.7 rnd=9.9 balls=570
+SPIKE t=9.7 iv=33 upd=4.3 rnd=9.1 balls=570
+SPIKE t=9.7 iv=33 upd=4.4 rnd=9.4 balls=570
+SPIKE t=9.7 iv=33 upd=4.1 rnd=9.7 balls=570
+SPIKE t=9.8 iv=33 upd=4.6 rnd=9.2 balls=570
+SPIKE t=9.8 iv=33 upd=4.5 rnd=9.3 balls=573
+SPIKE t=9.9 iv=33 upd=4.2 rnd=9.3 balls=573
+SPIKE t=9.9 iv=34 upd=4.2 rnd=9.3 balls=573
+SPIKE t=9.9 iv=33 upd=4.6 rnd=8.7 balls=573
+SPIKE t=10.0 iv=33 upd=4.5 rnd=9.2 balls=576
+SPIKE t=10.0 iv=33 upd=19.6 rnd=24.9 balls=576
+SPIKE t=10.1 iv=67 upd=8.7 rnd=9.4 balls=576
+s=10 fps=34.2 iv=29.2 p95=34 max=67 upd=4.1 rnd=9.7 balls=576
+SPIKE t=10.2 iv=33 upd=13.3 rnd=22.9 balls=579
+SPIKE t=10.2 iv=50 upd=3.4 rnd=9.2 balls=579
+SPIKE t=10.3 iv=33 upd=3.4 rnd=9.3 balls=579
+SPIKE t=10.4 iv=33 upd=3.9 rnd=9.5 balls=582
+SPIKE t=10.4 iv=33 upd=3.5 rnd=9.0 balls=582
+SPIKE t=10.4 iv=33 upd=3.8 rnd=9.5 balls=582
+SPIKE t=10.5 iv=34 upd=3.3 rnd=9.4 balls=582
+SPIKE t=10.5 iv=33 upd=4.2 rnd=9.0 balls=585
+SPIKE t=10.6 iv=33 upd=3.8 rnd=9.5 balls=585
+SPIKE t=10.6 iv=34 upd=4.0 rnd=9.5 balls=585
+SPIKE t=10.6 iv=33 upd=3.7 rnd=9.3 balls=585
+SPIKE t=10.7 iv=33 upd=3.7 rnd=9.4 balls=588
+SPIKE t=10.7 iv=33 upd=4.1 rnd=9.3 balls=588
+SPIKE t=10.8 iv=33 upd=3.9 rnd=9.5 balls=588
+SPIKE t=10.8 iv=33 upd=4.2 rnd=9.6 balls=588
+SPIKE t=10.8 iv=33 upd=3.7 rnd=9.3 balls=591
+SPIKE t=10.9 iv=33 upd=4.0 rnd=9.2 balls=591
+SPIKE t=10.9 iv=33 upd=3.8 rnd=9.8 balls=591
+SPIKE t=11.0 iv=34 upd=3.8 rnd=9.2 balls=591
+SPIKE t=11.0 iv=33 upd=4.4 rnd=9.3 balls=594
+SPIKE t=11.1 iv=33 upd=3.9 rnd=9.7 balls=594
+SPIKE t=11.1 iv=33 upd=4.1 rnd=9.6 balls=594
+s=11 fps=37.3 iv=26.8 p95=34 max=50 upd=4.0 rnd=9.7 balls=594
+SPIKE t=11.1 iv=33 upd=4.2 rnd=9.4 balls=594
+SPIKE t=11.2 iv=33 upd=3.6 rnd=9.4 balls=597
+SPIKE t=11.2 iv=33 upd=3.8 rnd=9.6 balls=597
+SPIKE t=11.2 iv=33 upd=3.5 rnd=9.5 balls=597
+SPIKE t=11.3 iv=33 upd=3.5 rnd=9.4 balls=597
+SPIKE t=11.3 iv=33 upd=3.9 rnd=9.2 balls=600
+SPIKE t=11.4 iv=33 upd=3.9 rnd=9.5 balls=600
+SPIKE t=11.4 iv=33 upd=4.0 rnd=9.5 balls=600
+SPIKE t=11.4 iv=33 upd=3.9 rnd=9.5 balls=600
+SPIKE t=11.5 iv=33 upd=3.6 rnd=9.6 balls=603
+SPIKE t=11.5 iv=33 upd=3.6 rnd=9.3 balls=603
+SPIKE t=11.6 iv=33 upd=3.6 rnd=9.7 balls=603
+SPIKE t=11.6 iv=33 upd=3.6 rnd=9.7 balls=603
+SPIKE t=11.6 iv=33 upd=4.2 rnd=10.0 balls=606
+SPIKE t=11.7 iv=34 upd=3.8 rnd=13.1 balls=606
+SPIKE t=11.7 iv=33 upd=4.0 rnd=11.9 balls=606
+SPIKE t=11.8 iv=33 upd=3.5 rnd=10.1 balls=606
+SPIKE t=11.8 iv=33 upd=3.9 rnd=11.0 balls=609
+SPIKE t=11.8 iv=33 upd=3.4 rnd=10.5 balls=609
+SPIKE t=11.9 iv=33 upd=3.4 rnd=9.8 balls=609
+SPIKE t=11.9 iv=33 upd=3.7 rnd=10.1 balls=609
+SPIKE t=12.0 iv=34 upd=3.3 rnd=9.8 balls=612
+SPIKE t=12.0 iv=33 upd=3.5 rnd=9.9 balls=612
+SPIKE t=12.0 iv=33 upd=3.4 rnd=9.9 balls=612
+SPIKE t=12.1 iv=33 upd=3.4 rnd=9.7 balls=612
+s=12 fps=35.0 iv=28.6 p95=34 max=34 upd=3.8 rnd=9.9 balls=612
+SPIKE t=12.1 iv=33 upd=3.2 rnd=10.2 balls=615
+SPIKE t=12.2 iv=33 upd=3.2 rnd=9.6 balls=615
+SPIKE t=12.2 iv=33 upd=4.0 rnd=9.5 balls=615
+SPIKE t=12.2 iv=33 upd=3.3 rnd=9.8 balls=615
+SPIKE t=12.3 iv=33 upd=3.5 rnd=10.0 balls=615
+SPIKE t=12.3 iv=33 upd=3.3 rnd=9.8 balls=615
+SPIKE t=12.4 iv=33 upd=3.2 rnd=10.0 balls=615
+SPIKE t=12.4 iv=33 upd=3.6 rnd=9.7 balls=615
+SPIKE t=12.5 iv=33 upd=3.4 rnd=9.8 balls=615
+SPIKE t=12.5 iv=33 upd=3.4 rnd=9.9 balls=615
+SPIKE t=12.5 iv=33 upd=4.0 rnd=11.2 balls=615
+SPIKE t=12.6 iv=33 upd=3.5 rnd=9.5 balls=615
+SPIKE t=12.6 iv=33 upd=3.8 rnd=9.8 balls=615
+SPIKE t=12.7 iv=34 upd=3.4 rnd=10.0 balls=615
+SPIKE t=12.7 iv=34 upd=3.6 rnd=9.5 balls=615
+SPIKE t=12.8 iv=33 upd=3.6 rnd=9.5 balls=615
+SPIKE t=12.8 iv=34 upd=3.3 rnd=9.9 balls=618
+SPIKE t=12.9 iv=33 upd=3.4 rnd=9.6 balls=618
+SPIKE t=12.9 iv=33 upd=3.0 rnd=9.6 balls=618
+SPIKE t=13.0 iv=33 upd=3.2 rnd=9.5 balls=621
+SPIKE t=13.0 iv=33 upd=3.1 rnd=9.6 balls=621
+SPIKE t=13.0 iv=33 upd=4.1 rnd=9.8 balls=621
+SPIKE t=13.1 iv=33 upd=3.4 rnd=9.7 balls=624
+s=13 fps=37.0 iv=27.1 p95=34 max=34 upd=3.4 rnd=9.8 balls=624
+SPIKE t=13.1 iv=33 upd=3.4 rnd=9.8 balls=624
+SPIKE t=13.2 iv=33 upd=3.4 rnd=8.8 balls=624
+SPIKE t=13.2 iv=33 upd=3.6 rnd=11.3 balls=624
+SPIKE t=13.2 iv=34 upd=3.4 rnd=13.0 balls=627
+SPIKE t=13.3 iv=33 upd=3.4 rnd=10.6 balls=627
+SPIKE t=13.3 iv=33 upd=3.1 rnd=9.5 balls=627
+SPIKE t=13.3 iv=33 upd=3.2 rnd=9.4 balls=627
+SPIKE t=13.4 iv=33 upd=3.1 rnd=9.4 balls=630
+SPIKE t=13.4 iv=33 upd=3.6 rnd=9.6 balls=630
+SPIKE t=13.5 iv=33 upd=3.4 rnd=9.3 balls=630
+SPIKE t=13.6 iv=33 upd=3.2 rnd=9.4 balls=633
+SPIKE t=13.6 iv=33 upd=3.0 rnd=9.5 balls=633
+SPIKE t=13.7 iv=33 upd=4.2 rnd=9.5 balls=636
+SPIKE t=13.7 iv=33 upd=3.5 rnd=9.5 balls=636
+SPIKE t=13.8 iv=34 upd=3.7 rnd=9.5 balls=636
+SPIKE t=13.9 iv=33 upd=3.6 rnd=9.5 balls=639
+SPIKE t=13.9 iv=33 upd=3.7 rnd=9.8 balls=639
+SPIKE t=14.0 iv=33 upd=4.4 rnd=9.2 balls=642
+TOTAL frames=684 avg=20.5 p50=16.7 p95=33.4 p99=33.5 max=450 slow>20ms=120 spikes>25ms=118 scene=yard 2D

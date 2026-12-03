@@ -1,0 +1,34 @@
+START v2.25-gl0 · 02.12.2026 2D 540x1004 dpr3 yard auto=1 ua=Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML
+SPIKE t=0.6 iv=561 upd=4.6 rnd=3.0 balls=430
+SPIKE t=0.7 iv=168 upd=1.9 rnd=3.5 balls=430
+SPIKE t=0.8 iv=50 upd=1.5 rnd=5.1 balls=431
+s=1 fps=16.8 iv=59.6 p95=561 max=561 upd=2.3 rnd=4.0 balls=434
+s=2 fps=59.7 iv=16.8 p95=17 max=17 upd=1.6 rnd=4.4 balls=455
+s=3 fps=60.7 iv=16.5 p95=17 max=25 upd=1.5 rnd=3.7 balls=473
+s=4 fps=59.6 iv=16.8 p95=17 max=18 upd=2.5 rnd=3.0 balls=484
+s=5 fps=59.7 iv=16.7 p95=17 max=17 upd=1.9 rnd=3.0 balls=505
+s=6 fps=59.7 iv=16.7 p95=17 max=17 upd=1.9 rnd=3.0 balls=523
+s=7 fps=59.7 iv=16.7 p95=17 max=17 upd=2.1 rnd=3.0 balls=529
+s=8 fps=59.8 iv=16.7 p95=17 max=17 upd=2.2 rnd=2.9 balls=550
+s=9 fps=59.8 iv=16.7 p95=17 max=17 upd=2.2 rnd=3.3 balls=568
+s=10 fps=59.8 iv=16.7 p95=17 max=17 upd=1.7 rnd=4.2 balls=574
+s=11 fps=59.8 iv=16.7 p95=17 max=17 upd=2.0 rnd=4.1 balls=595
+s=12 fps=59.8 iv=16.7 p95=17 max=17 upd=2.0 rnd=4.1 balls=613
+s=13 fps=59.9 iv=16.7 p95=17 max=17 upd=2.1 rnd=4.3 balls=619
+s=14 fps=59.9 iv=16.7 p95=17 max=17 upd=2.1 rnd=4.8 balls=640
+s=15 fps=59.9 iv=16.7 p95=17 max=17 upd=2.1 rnd=4.7 balls=658
+s=16 fps=59.9 iv=16.7 p95=17 max=17 upd=2.2 rnd=4.6 balls=664
+s=17 fps=59.9 iv=16.7 p95=17 max=17 upd=2.4 rnd=4.6 balls=685
+s=18 fps=59.9 iv=16.7 p95=17 max=17 upd=2.5 rnd=3.0 balls=703
+s=19 fps=59.9 iv=16.7 p95=17 max=17 upd=2.7 rnd=2.9 balls=712
+s=20 fps=59.9 iv=16.7 p95=17 max=17 upd=3.2 rnd=2.8 balls=733
+s=21 fps=59.9 iv=16.7 p95=17 max=17 upd=3.4 rnd=2.8 balls=751
+s=22 fps=59.9 iv=16.7 p95=17 max=17 upd=2.8 rnd=2.7 balls=757
+s=23 fps=59.9 iv=16.7 p95=17 max=17 upd=2.9 rnd=3.2 balls=778
+s=24 fps=59.9 iv=16.7 p95=17 max=17 upd=3.1 rnd=4.3 balls=796
+s=25 fps=59.9 iv=16.7 p95=17 max=17 upd=3.0 rnd=4.6 balls=802
+s=26 fps=59.9 iv=16.7 p95=17 max=17 upd=4.4 rnd=3.0 balls=802
+s=27 fps=59.9 iv=16.7 p95=17 max=17 upd=4.6 rnd=2.8 balls=802
+s=28 fps=59.9 iv=16.7 p95=17 max=17 upd=3.9 rnd=3.0 balls=802
+s=29 fps=59.9 iv=16.7 p95=17 max=17 upd=3.7 rnd=2.7 balls=802
+TOTAL frames=1753 avg=17.1 p50=16.7 p95=16.8 p99=16.9 max=561 slow>20ms=4 spikes>25ms=3 scene=yard 2D
