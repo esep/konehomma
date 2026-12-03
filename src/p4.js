@@ -33,6 +33,17 @@ function oneShot(name, vol) {                        // nosturin tartunta (kiinn
   if (!AC || !TB[name]) return; const s = AC.createBufferSource(); s.buffer = TB[name]; const g = AC.createGain(); g.gain.value = vol;
   s.connect(g).connect(master); s.start(AC.currentTime);
 }
+let lastRock = -9, lastPebble = -9;
+function rockSnd(kind, v) {                          // kivi putoaa lavalle tai maahan: lohkare = yksittäinen kolahdus, pienet kivet = kivien rahina (Pixabay, freesound_community)
+  if (!AC || !TB.kivi1) { thud(v); return; }
+  const t = AC.currentTime, big = kind === 'big'; if (t - (big ? lastRock : lastPebble) < (big ? 0.08 : 0.14)) return; if (big) lastRock = t; else lastPebble = t;
+  const s = AC.createBufferSource(), g = AC.createGain();
+  if (big) { s.buffer = TB['kivi' + (1 + Math.floor(Math.random() * 4))]; s.playbackRate.value = 0.92 + Math.random() * 0.16; g.gain.value = 0.3 + 0.45 * v; s.connect(g).connect(master); s.start(t); }
+  else {
+    s.buffer = TB.kivit; s.playbackRate.value = 1.05 + Math.random() * 0.3; g.gain.setValueAtTime(0.12 + 0.28 * v, t); g.gain.linearRampToValueAtTime(0.0001, t + 0.34);
+    s.connect(g).connect(master); s.start(t, Math.random() * 0.8, 0.35);
+  }
+}
 function bump(sp) {                                  // törmäys: kone pysähtyi esteeseen
   if (!AC || !TB.hit || sp < 0.6) return; const t = AC.currentTime; if (t - lastBump < 1.2) return; lastBump = t; bumpN++;
   const s = AC.createBufferSource(); s.buffer = TB.hit; const g = AC.createGain(); g.gain.value = 0.4 + 0.45 * Math.min(1, sp / 3);
@@ -112,6 +123,29 @@ function soundStep(dt, moving, blow) {
 }
 
 /* ---------- update ---------- */
+const dustP = [], DUSTN = 260;               // pehmeät pölyt/lumipöllyt: kind 0 = hiekka, 1 = lumi
+function puff(x, y, z, vx, vy, vz, sz, life, a, kind) {
+  if (dustP.length >= DUSTN) return;
+  dustP.push({ x, y, z, vx, vy, vz, age: 0, life, sz, a, kind });
+}
+function wheelDust(m, snow) {                // pyöristä nousee pölyä: hiekalla hiekan, lumella lumen väristä; ei tiellä eikä nurmella
+  const sp = Math.abs(m.speed); if (sp < 0.4 || dustP.length > DUSTN - 16) return;
+  const c = Math.cos(m.h), s = Math.sin(m.h), dr = m.speed > 0 ? -1 : 1;
+  for (const w of m.wheels) {
+    if (Math.random() > Math.min(0.85, sp * 0.3)) continue;
+    const wx = m.x + w[0] * c - w[1] * s, wy = m.y + w[0] * s + w[1] * c;
+    if (snow) { if (!snowAt(wx, wy)) continue; }
+    else { roadAt(wx, wy); if (RD < HW + 0.05 || gEdge(wx, wy) < 0.2) continue; }
+    puff(wx, wy, 0.12, dr * c * sp * 0.12 + (Math.random() - 0.5) * 0.3, dr * s * sp * 0.12 + (Math.random() - 0.5) * 0.3, 0.25 + Math.random() * 0.3,
+      2 + Math.random() * 1.5, 0.8 + Math.random() * 0.6, snow ? 0.7 : 0.75, snow ? 1 : 0);
+  }
+}
+function dustStep(dt) {
+  for (let i = dustP.length - 1; i >= 0; i--) {
+    const k = dustP[i]; k.age += dt; k.x += k.vx * dt; k.y += k.vy * dt; k.z += k.vz * dt; k.vz *= 1 - 1.5 * dt;
+    if (k.age >= k.life) { dustP[i] = dustP[dustP.length - 1]; dustP.pop(); }
+  }
+}
 let camX = 0, camY = 0, camInit = false, time = 0, holeTimer = 0, sparks = [], smoke = [];
 function followCam(dt) {
   const tx = GW / 2 + (active.y - active.x) * TW / 2, ty = (active.x + active.y) * TH / 2 - 18 + (isTouch ? IH * 0.1 : 0);
@@ -119,7 +153,7 @@ function followCam(dt) {
   const k = Math.min(1, dt * 3.5); camX += (tx - camX) * k; camY += (ty - camY) * k;
 }
 function update(dt) {
-  riverStep(dt);
+  riverStep(dt); dustStep(dt);
   if (scene === 'snow') { updateSnow(dt); return; }
   time += dt;
   gridBuild();
@@ -345,12 +379,12 @@ function update(dt) {
         if (r.pw <= supBed(r, r.pw + 0.1)) {
           const imp = -r.vz; settleBed(r); r.st = 'bed'; r.vx = r.vy = r.vz = 0; truck.bed.push(r);
           const p = bedToWorld(r.pu, r.pv, r.pw); r.x = p[0]; r.y = p[1]; r.z = p[2];
-          thud(Math.min(1, 0.4 + imp / 5));
+          rockSnd('big', Math.min(1, 0.4 + imp / 5));
         }
         continue;
       }
     }
-    if (r.z <= RR) { const imp = -r.vz; r.z = RR; r.st = 'rest'; r.vx = r.vy = r.vz = 0; thud(Math.min(1, 0.4 + imp / 5)); }
+    if (r.z <= RR) { const imp = -r.vz; r.z = RR; r.st = 'rest'; r.vx = r.vy = r.vz = 0; rockSnd('big', Math.min(1, 0.4 + imp / 5)); }
   }
   if (rocks.some(r => r.dead)) rocks = rocks.filter(r => !r.dead);
   for (let i = 0; i < rocks.length; i++) {           // resting boulders keep clear of open holes and of each other
@@ -380,13 +414,13 @@ function update(dt) {
           const h = supBed(b, b.pw + 0.1);
           if (b.pw <= h) {
             const imp = -b.vz; settleBed(b); b.st = 'bed'; b.vx = b.vy = b.vz = 0; truck.bed.push(b);
-            if (imp > 1.5) thud(Math.min(1, imp / 5));
+            if (imp > 1.5) rockSnd('small', Math.min(1, imp / 5));
           }
           continue;
         }
       }
       const h = sup(b, b.z + 0.1);
-      if (b.z <= h) { const imp = -b.vz; settle(b); b.st = 'rest'; gridAdd(b); b.vx = b.vy = b.vz = 0; if (imp > 2) thud(Math.min(1, imp / 6)); }
+      if (b.z <= h) { const imp = -b.vz; settle(b); b.st = 'rest'; gridAdd(b); b.vx = b.vy = b.vz = 0; if (imp > 2) rockSnd('small', Math.min(1, imp / 6)); }
     } else if (b.st === 'rest') {
       if (sup(b, b.z - 0.02) < b.z - 0.03) { b.st = 'fall'; b.vz = 0; }
     }

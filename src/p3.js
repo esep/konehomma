@@ -76,7 +76,7 @@ function reset() {
   Object.assign(exc, { rock: null, swing: 0, swung: false, state: 0, j: EXP[0].slice(), slots: EXSLOTS.map(() => null), wait: 0, tm: 0 });
   tctx.clearRect(0, 0, GW, GH); glDirty(tracks);
   for (const H of HOLES) { H.done = false; H.t = -99; }
-  sparks = []; smoke = [];
+  sparks = []; smoke = []; dustP.length = 0;
   balls = [];
   grid.clear();
   const R = rng(11);
@@ -207,7 +207,7 @@ function drive(m, dt, on) {
   if (snow && (m === tractor || m === david)) pushLoose(m, prev, dt);
   m.roll += m.speed * dt / m.R;
   m.trackAcc += Math.abs(m.speed) * dt;
-  while (m.trackAcc >= 0.12) { m.trackAcc -= 0.12; if (snow) stampSnowTracks(m); else stampTracks(m); }
+  while (m.trackAcc >= 0.12) { m.trackAcc -= 0.12; if (snow) stampSnowTracks(m); else stampTracks(m); wheelDust(m, snow); }
 }
 function stampTracks(m) {
   tctx.fillStyle = 'rgba(70,52,34,0.36)';
