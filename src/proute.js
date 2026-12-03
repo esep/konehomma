@@ -61,7 +61,7 @@ function routeStep(dt) {
 function drawRoute() {
   document.body.classList.toggle('davidmode', active === david);   // reitti ja palkki kuuluvat lumilinkotraktorille: piilossa kun David valittuna
   if (active === david) return;
-  const o = new Path2D(), r = new Path2D(), g = new Path2D();
+  const o = newPath(), r = newPath(), g = newPath();
   for (const s of RT.lines) {
     let prev = -2, pc = null;                       // edellinen piirretty pätkä ja sen väri: uusi alku aina kun jatkuvuus katkeaa (ruudun ulkopuolella olevat pisteet ohitetaan)
     for (let i = 0; i + 1 < s.length; i++) {

@@ -15,7 +15,8 @@ let scene = 'yard';
 
 const stage = document.getElementById('stage');
 const cv = document.getElementById('cv');
-const ctx = cv.getContext('2d');
+const ctx = glMake(cv) || cv.getContext('2d');   // GL-shim (pgl.js) tai varapolku Canvas 2D
+const glDirty = (c, x, y, w, h) => { if (ctx.glDirty) ctx.glDirty(c, x, y, w, h); };   // 2D-canvasiin piirretty muutos -> GL-tekstuuri
 let IW = 0, IH = 0, SC = 2, ZOOM = 1;      // ZOOM < 1: kamera kauempaa (Mikkolan talvi)
 
 const isTouch = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints || 0) > 0;

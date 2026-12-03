@@ -55,7 +55,7 @@ function initSnow() {
 function resetSnow(first) {
   if (!first) bakeSnow(null);
   topX.putImageData(snowTop, 0, 0); sideX.putImageData(snowSide, 0, 0);
-  bctx.clearRect(0, 0, SCW, SCH); bankN.fill(0);
+  bctx.clearRect(0, 0, SCW, SCH); bankN.fill(0); glDirty(topC); glDirty(sideC); glDirty(banksC);
   flakes.length = 0; smoke.length = 0;
   resetMachine(tractor, START_S);
   Object.assign(tractor, { state: 0, bl: 1, bw: 1, rpm: 0, aug: 0, chute: Math.PI / 2, clr: 0, pclr: 0, pile: 0, em: 0, smk: 0 });
@@ -86,8 +86,8 @@ function snowCut(cx, cy, h, u0, u1, v0, v1, mode) {
     else if (T[i + 3]) { T[i] = T[i] * 0.55 + 146 * 0.45; T[i + 1] = T[i + 1] * 0.55 + 162 * 0.45; T[i + 2] = T[i + 2] * 0.55 + 192 * 0.45; }
   }
   const w = x1 - x0 + 1, hgt = y1 - y0 + 1;
-  topX.putImageData(snowTop, 0, 0, x0, y0, w, hgt);
-  if (mode === 0) sideX.putImageData(snowSide, 0, 0, x0, y0, w, hgt);
+  topX.putImageData(snowTop, 0, 0, x0, y0, w, hgt); glDirty(topC, x0, y0, w, hgt);
+  if (mode === 0) { sideX.putImageData(snowSide, 0, 0, x0, y0, w, hgt); glDirty(sideC, x0, y0, w, hgt); }
 }
 function stampSnowTracks(m) {
   const c = Math.cos(m.h), s = Math.sin(m.h);
@@ -103,6 +103,7 @@ function clearBanks(cx, cy, h, u0, u1, v0, v1) {
     bctx.closePath(); bctx.fill();
   }
   bctx.restore();
+  { const gp2 = q.map(([x, y]) => gpr(x, y)), bx = gp2.map(p => p[0]), by = gp2.map(p => p[1]), gx0 = Math.min(...bx) - 1, gy0 = Math.min(...by) - 7; glDirty(banksC, gx0, gy0, Math.max(...bx) - gx0 + 2, Math.max(...by) - gy0 + 2); }
   const xs = q.map(p => p[0]), ys = q.map(p => p[1]);
   for (let gy = Math.floor(Math.min(...ys) / BKC); gy <= Math.floor(Math.max(...ys) / BKC); gy++)
     for (let gx = Math.floor(Math.min(...xs) / BKC); gx <= Math.floor(Math.max(...xs) / BKC); gx++) {
@@ -117,7 +118,7 @@ function addBank(x, y) {                       // a lump of thrown snow lands: t
   const k = gy * BKN + gx, n = bankN[k] = Math.min(255, bankN[k] + 1), lift = Math.min(12, Math.floor(n * 0.4));
   const [sx, sy] = gpr(x + (Math.random() - 0.5) * 0.14, y + (Math.random() - 0.5) * 0.14), px = Math.round(sx), py = Math.round(sy), lf = Math.round(lift * SRS);
   if (lift > 1) { bctx.fillStyle = 'rgba(86,108,150,0.55)'; bctx.fillRect(px - 2, py - 1, 4, 2); }
-  bctx.drawImage(SNOWB, px - 2, py - 3 - lf, 5, 4);
+  bctx.drawImage(SNOWB, px - 2, py - 3 - lf, 5, 4); glDirty(banksC, px - 2, py - 4 - lf, 5, lf + 7);
 }
 function snowAt(x, y) {
   if (!inPlot(x, y)) return false;

@@ -9,7 +9,7 @@ EXTRA = ('&' + sys.argv[3]) if len(sys.argv) > 3 else ''
 PATH = '/home/claude/konehomma/v2/index.html'
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
         ctx = await b.new_context(viewport={'width': 853, 'height': 664}, accept_downloads=True)
         pg = await ctx.new_page()
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))

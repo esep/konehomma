@@ -14,7 +14,7 @@ INIT = """
 """
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
         pg = await (await b.new_context(viewport={'width': 853, 'height': 664}, device_scale_factor=1)).new_page()
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.add_init_script(INIT)
@@ -41,6 +41,6 @@ async def main():
         await pg.evaluate("__game.keys.up=1; __game.keys.left=1"); await shot('s1_drive', 90)
         await pg.evaluate("__game.keys.up=0; __game.keys.left=0; __game.setActive(__game.david)"); await shot('s2_david', 30)
         await pg.evaluate("__game.setActive(__game.tractor)"); await shot('s3_tractor', 30)
-        print('shots in', OUT, 'errors', errs)
+        print('shots in', OUT, 'GL:', await pg.evaluate('!!window.__gl'), 'errors', errs)
         await b.close()
 asyncio.run(main())

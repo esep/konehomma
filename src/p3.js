@@ -74,7 +74,7 @@ function reset() {
   Object.assign(truck, { tilt: 0, state: 0, bed: [] });
   resetMachine(exc, START_E);
   Object.assign(exc, { rock: null, swing: 0, swung: false, state: 0, j: EXP[0].slice(), slots: EXSLOTS.map(() => null), wait: 0, tm: 0 });
-  tctx.clearRect(0, 0, GW, GH);
+  tctx.clearRect(0, 0, GW, GH); glDirty(tracks);
   for (const H of HOLES) { H.done = false; H.t = -99; }
   sparks = []; smoke = [];
   balls = [];
@@ -219,6 +219,7 @@ function stampTracks(m) {
     tctx.beginPath(); tctx.moveTo(q[0][0], q[0][1]);
     for (let i = 1; i < 4; i++) tctx.lineTo(q[i][0], q[i][1]);
     tctx.closePath(); tctx.fill();
+    const bx = q.map(p => p[0]), by = q.map(p => p[1]), tx0 = Math.min(...bx) - 1, ty0 = Math.min(...by) - 1; glDirty(tracks, tx0, ty0, Math.max(...bx) - tx0 + 2, Math.max(...by) - ty0 + 2);
   }
 }
 
