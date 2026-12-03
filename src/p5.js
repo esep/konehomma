@@ -143,11 +143,12 @@ function buildLoader(parts) {
 }
 
 function buildTruck(parts) {
-  const T = truck, { W, Dv, addBox, box, beam, wheel, beacon, lamp } = kit(T, parts);
+  const T = truck, { W, Dv, addBox, box, beam, wheel, beacon, lamp } = kit(T, parts), tw0 = parts.length;
   for (const [u, v, st] of T.wheels) wheel(u, v, st ? T.steer : 0, v > 0 ? 1 : -1, T.R, COL.CYL);
-  box(-2.05, 1.2, -0.5, 0.5, 0.42, 0.88, COL.CH);               // chassis
+  box(-2.05, 0.86, -0.5, 0.5, 0.42, 0.88, COL.CH);              // chassis (päättyy lavan etuun, ei pistä lavan sisään)
+  box(0.86, 1.2, -0.5, 0.5, 0.42, 0.68, COL.CH);                 // chassis hytin alla, matalampi
   box(-2.15, -2.05, -0.8, 0.8, 0.4, 0.55, COL.CH);              // rear bumper
-  box(-2.38, -2.12, 0.56, 0.68, 0.3, 0.42, COL.DK);             // tailpipe
+  for (let i = tw0; i < parts.length; i++) parts[i].chw = true;       // renkaat ja alusta: aina lavan pohjan alla
   box(1.15, 2.15, -0.9, 0.9, 0.5, 1.35, COL.CAB);               // cab
   box(1.25, 2.02, -0.86, 0.86, 1.35, 1.88, COL.GL);
   box(1.15, 2.08, -0.92, 0.92, 1.88, 2.0, COL.CAB);
@@ -155,19 +156,24 @@ function buildTruck(parts) {
   lamp(2.18, 0.62, 0.8); lamp(2.18, -0.62, 0.8);               // headlights
   box(1.95, 2.15, -0.2, 0.2, 0.62, 1.2, COL.DK, 0.01);          // grille
   beacon(1.63, 0, 2.0);
+  const sk0 = parts.length;
   box(1.0, 1.12, 0.62, 0.72, 0.9, 2.05, COL.DK);                // exhaust stack
+  if (parts[sk0]) parts[sk0].stk = true;
 
   // tipping bed, rotated around the rear hinge
   const ct = Math.cos(T.tilt), st = Math.sin(T.tilt);
   const BW = (pu, pv, pw) => W(BED_HU + pu * ct - pw * st, pv, BED_HW + pu * st + pw * ct);
   const U = Dv(ct, 0, st), V = Dv(0, 1, 0), Wd = Dv(-st, 0, ct);
   const bbox = (pu, pv, pw, hu, hv, hw, col, bias) => addBox(BW(pu, pv, pw), U.map(x => x * hu), V.map(x => x * hv), Wd.map(x => x * hw), col, bias);
+  const fl0 = parts.length;
   bbox(BED_LEN / 2, 0, 0.025, BED_LEN / 2, BED_V + 0.02, 0.025, COL.BED, -0.05);   // floor
+  if (parts[fl0]) parts[fl0].bedFl = true;                                          // lavan pohja piirretään aina lavalla olevien kivien alle
   bbox(BED_LEN / 2, BED_V, 0.3, BED_LEN / 2, 0.03, 0.27, COL.BED);                // side walls
   bbox(BED_LEN / 2, -BED_V, 0.3, BED_LEN / 2, 0.03, 0.27, COL.BED);
   bbox(BED_LEN - 0.04, 0, 0.42, 0.04, BED_V + 0.02, 0.4, COL.BED);               // headboard
   bbox(BED_LEN + 0.1, 0, 0.8, 0.14, 0.7, 0.025, COL.BED);                         // cab guard
   bbox(0.04, 0, 0.12, 0.04, BED_V + 0.02, 0.1, COL.BED, 0.02);                    // low tail lip
+  for (let i = fl0; i < parts.length; i++) parts[i].bedP = true;                    // lavan osat (pohja, laidat, etulauta)
   if (T.tilt > 0.02) {                                                             // lift ram
     const top = [BED_HU + 2.3 * ct - 0.0 * st, 0, BED_HW + 2.3 * st];
     beam([0.7, 0, 0.8], top, 0.08, 0.08, COL.CYL);

@@ -7,6 +7,7 @@ const FOXC = { WALK: 1.8, TROT: 3.2, ENTER: 2.4, SHY: 8, NEAR: 12, FAR: 24, STEP
 const FOX = { st: 'wait', x: 0, y: 0, h: 0, face: 1, ph: 0, t: 0, wi: 0, wp: [], stride: 0, side: 1, mv: 0, pause: 0, waitT: 0, flee: false, idle: 0, nextAt: 30, fleeT: 0, sniff: 0, stuck: 0, sx: 0, sy: 0 };
 const FOXPR = [];                                           // jalanjäljet: { x, y, h, a (ikä, s) }
 
+function foxPreload() { const ks = Object.keys(FOXPK); let i = 0; const next = () => { if (i < ks.length) { foxFrames(ks[i++]); setTimeout(next, 120); } }; setTimeout(next, 2500); }
 function foxReset() { FOX.st = 'wait'; FOXPR.length = 0; }
 function foxPath() {                                        // Hallin koillisnurkka -> Talo; viimeinen luku = tauko pisteessä (s)
   const H = HB[0];
@@ -106,7 +107,7 @@ function foxStep(dt) {
     const su = Math.sin(F.h) - Math.cos(F.h); if (Math.abs(su) > 0.2) F.face = su > 0 ? 1 : -1;
     while (F.stride >= FOXC.STEP) {                         // jalanjälki: vuorotellen vasen ja oikea
       F.stride -= FOXC.STEP; F.side = -F.side;
-      FOXPR.push({ x: F.x - Math.cos(F.h) * 0.5 - Math.sin(F.h) * 0.16 * F.side, y: F.y - Math.sin(F.h) * 0.5 + Math.cos(F.h) * 0.16 * F.side, h: F.h, a: 0 });
+      FOXPR.push({ x: F.x - Math.cos(F.h) * 0.5 - Math.sin(F.h) * 0.04 * F.side, y: F.y - Math.sin(F.h) * 0.5 + Math.cos(F.h) * 0.04 * F.side, h: F.h, a: 0 });
     }
     F.stuck += dt;                                          // jumissa: ohita piste tai poistu
     if (Math.hypot(F.x - F.sx, F.y - F.sy) > 0.8) { F.sx = F.x; F.sy = F.y; F.stuck = 0; }
@@ -115,49 +116,63 @@ function foxStep(dt) {
   if (lv) { const q = P([F.x, F.y, 0]); if (q[0] < -70 || q[0] > IW + 70 || q[1] < -70 || q[1] > IH + 90) F.st = 'done'; }   // poissa ruudulta
 }
 
-/* ---- pikselikettu: 28x18, katsoo oikealle; vasen on peilikuva. Jalat: 4 kävelykuvaa, seisova ja nuuskiva ---- */
-const FOXK = 1.5;                                           // pikselikoko suhteessa kuvasuunnitteluun (28x18)
-const FOXS = (() => {
-  const OR = '#e2792b', OL = '#f2983f', OD = '#b05519', WH = '#f8f2ea', BK = '#2a211d', GR = '#8a8f9c';
-  function frame(ph, mode) {
-    const K = FOXK, c = document.createElement('canvas'); c.width = Math.ceil(28 * K); c.height = Math.ceil(18 * K); const g = c.getContext('2d');
-    const R = (x, y, w, h, col) => { const x0 = Math.round(x * K), y0 = Math.round(y * K); g.fillStyle = col; g.fillRect(x0, y0, Math.max(1, Math.round((x + w) * K) - x0), Math.max(1, Math.round((y + h) * K) - y0)); };
-    const walk = mode === 'walk', hy = mode === 'sniff' ? 3 : (walk && ph % 2 ? 1 : 0), hx = mode === 'sniff' ? 1 : 0, ty = mode === 'idle' || mode === 'sniff' ? 1 : (walk && ph % 2 ? 1 : 0);
-    const leg = (bx, p, col, sock) => {
-      const s = walk ? Math.round(Math.sin(p * 6.283) * 2) : 0, lift = walk && Math.cos(p * 6.283) > 0.5 ? 1 : 0, x = bx + s;
-      R(x, 11, 2, 2, col); R(x + (s > 0 ? 0 : 0), 13, 2, 4 - lift, sock);
-      R(x, 16 - lift, 2, 1, BK);
-    };
-    const q = ph / 4;
-    // hännän taakse, kauempi jalkapari, vartalo, lähempi jalkapari, rinta, pää
-    R(4, 2 + ty, 3, 1, OL); R(2, 3 + ty, 6, 1, OR); R(1, 4 + ty, 7, 1, OR); R(0, 5 + ty, 8, 3, OR); R(1, 8 + ty, 6, 1, OD); R(3, 9 + ty, 4, 1, OD); R(0, 4 + ty, 3, 4, WH); R(1, 8 + ty, 2, 1, WH); R(3, 3 + ty, 1, 1, OL);
-    leg(14, q + 0.5, OD, BK); leg(10, q, OD, BK);
-    R(6, 6, 13, 5, OR); R(5, 7, 15, 3, OR); R(8, 6, 9, 1, OL); R(7, 10, 11, 1, OD); R(6, 7, 3, 1, OL);
-    leg(7, q + 0.5, OR, BK); leg(17, q, OR, BK);
-    R(17, 8, 3, 4, WH);
-    R(18, 5 + hy, 2, 5 - hy, OR);
-    R(19 + hx, 4 + hy, 6, 6, OR); R(21 + hx, 8 + hy, 4, 2, WH); R(25 + hx, 6 + hy, 3, 3, OR); R(25 + hx, 8 + hy, 2, 1, WH); R(27 + hx, 6 + hy, 1, 1, BK); R(22 + hx, 6 + hy, 1, 1, BK);
-    R(19 + hx, 1 + hy, 2, 3, OR); R(23 + hx, 1 + hy, 2, 3, OR); R(19 + hx, 1 + hy, 2, 1, BK); R(23 + hx, 1 + hy, 2, 1, BK);
-    return c;
+/* ---- kettu: Forest Animals -paketin (mmorwynn, Quaternius CC0 -mallit) spritet, 8 suuntaa; data pfoxpack.js ----
+   Kuvat suurennetaan Scale2x:llä (pyöristää vinot reunat), pienennetään pehmeästi 1,5-kertaiseksi ja sävytetään oranssimmaksi. */
+const FOXZ = 1.5, FOXSET = {};                              // FOXZ = lopullinen koko suhteessa pakin isoon kokoon
+function foxEPX(c) {                                        // Scale2x (32-bittiset vertailut, ei väliaikaisia taulukoita: nopea myös puhelimella)
+  const w = c.width, h = c.height, o = document.createElement('canvas'); o.width = w * 2; o.height = h * 2;
+  const sd = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h), S = new Uint32Array(sd.data.buffer);
+  const og = o.getContext('2d', { willReadFrequently: true }), out = og.createImageData(w * 2, h * 2), D = new Uint32Array(out.data.buffer), W2 = w * 2;
+  for (let y = 0; y < h; y++) {
+    const ya = y > 0 ? y - 1 : 0, yb = y < h - 1 ? y + 1 : h - 1;
+    for (let x = 0; x < w; x++) {
+      const xl = x > 0 ? x - 1 : 0, xr = x < w - 1 ? x + 1 : w - 1;
+      const P0 = S[y * w + x], A = S[ya * w + x], B = S[y * w + xr], C = S[y * w + xl], Dn = S[yb * w + x], i = y * 2 * W2 + x * 2;
+      D[i] = C === A && C !== Dn && A !== B ? A : P0;
+      D[i + 1] = A === B && A !== C && B !== Dn ? B : P0;
+      D[i + W2] = Dn === C && Dn !== B && C !== A ? C : P0;
+      D[i + W2 + 1] = B === Dn && B !== A && Dn !== C ? Dn : P0;
+    }
   }
-  const flip = c => { const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const g = o.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0); return o; };
-  const R = [frame(0, 'walk'), frame(1, 'walk'), frame(2, 'walk'), frame(3, 'walk'), frame(0, 'idle'), frame(0, 'sniff')];
-  return [R.map(flip), R];                                  // [0] vasen, [1] oikea
-})();
-function foxSprite() {
-  const F = FOX, side = FOXS[F.face > 0 ? 1 : 0];
-  if (F.mv > 0.05) return side[Math.floor(F.ph) % 4 | 0];
-  return side[Math.floor(F.sniff * 1.1) % 2 ? 5 : 4];
+  og.putImageData(out, 0, 0); return o;
+}
+function foxFrames(key) {                                   // kuvasarja (suunta + animaatio), valmistetaan kun tarvitaan ensimmäisen kerran
+  let set = FOXSET[key]; if (set) return set.ready ? set : null;
+  const d = FOXPK[key]; set = FOXSET[key] = { ready: false, d, f: [] };
+  const img = new Image();
+  img.onload = () => {
+    for (let i = 0; i < d.n; i++) {
+      const c = document.createElement('canvas'); c.width = d.w; c.height = d.h; c.getContext('2d', { willReadFrequently: true }).drawImage(img, i * d.w, 0, d.w, d.h, 0, 0, d.w, d.h);
+      const e = foxEPX(c), o = document.createElement('canvas'); o.width = Math.round(d.w * FOXZ); o.height = Math.round(d.h * FOXZ);
+      const g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.filter = 'saturate(1.5) hue-rotate(-8deg) brightness(1.12)';
+      g.drawImage(e, 0, 0, o.width, o.height); set.f[i] = o;
+    }
+    set.ready = true;
+  };
+  img.src = d.src; return null;
+}
+function foxDirName() {                                     // näkyvä kulkusuunta ruudulla, 8 sektoria
+  const F = FOX, vx = Math.sin(F.h) - Math.cos(F.h), vy = (Math.cos(F.h) + Math.sin(F.h)) * 0.5;
+  return ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'][((Math.round(Math.atan2(vy, vx) / (Math.PI / 4)) % 8) + 8) % 8];
+}
+function foxSprite() {                                      // { c: kuva, ax, ay } tai null jos kuvat latautuvat vielä
+  const F = FOX, dn = foxDirName();
+  let an = 'idle', i;
+  if (F.mv > 0.05) an = F.flee ? 'run' : 'walk'; else if (F.st === 'sniff' || F.st === 'loiter') an = 'eat';
+  const set = foxFrames(an + '_' + dn); if (!set) return F.last || null;
+  const n = set.d.n;
+  if (an === 'walk' || an === 'run') i = Math.floor(F.ph / 2.9 * n) % n; else i = Math.floor(F.sniff * 10) % n;   // kävely/juoksu liikkeen mukaan, muut 10 kuvaa/s
+  return F.last = { c: set.f[i], ax: Math.round(set.d.px * FOXZ), ay: Math.round(set.d.py * FOXZ) };
 }
 function foxParts(parts) {                                  // kettu lajiteltuna rakennusten ja puiden kanssa
   const F = FOX; if (F.st === 'wait' || F.st === 'done') return;
   const q = P([F.x, F.y, 0]); if (q[0] < -40 || q[0] > IW + 40 || q[1] < -40 || q[1] > IH + 60) return;
-  parts.push({ k: depth([F.x, F.y, 0.3]), deco: { p: [F.x, F.y], spr: foxSprite(), ax: Math.round(14 * FOXK), ay: Math.round(17 * FOXK), sc: 1 } });
+  const s = foxSprite(); if (s) parts.push({ k: depth([F.x, F.y, 0.3]), deco: { p: [F.x, F.y], spr: s.c, ax: s.ax, ay: s.ay, sc: 1 } });
 }
 function foxGhost() {                                      // rakennuksen takana: kettu näkyy läpi himmeänä (kuten traktori)
   const F = FOX; if (F.st === 'wait' || F.st === 'done') return;
   if (!HB.some(b => occByB(b, F.x, F.y, 0.5) || occByB(b, F.x, F.y, 1.3))) return;      // (ei a-ehtoa: Hallin taka-seinä on aina paikallaan)
-  const q = P([F.x, F.y, 0]); ctx.globalAlpha = 0.7; ctx.drawImage(foxSprite(), q[0] - Math.round(14 * FOXK), q[1] - Math.round(17 * FOXK)); ctx.globalAlpha = 1;
+  const s = foxSprite(); if (!s) return; const q = P([F.x, F.y, 0]); ctx.globalAlpha = 0.7; ctx.drawImage(s.c, q[0] - s.ax, q[1] - s.ay); ctx.globalAlpha = 1;
 }
 /* tassunjälki 5x4 pikseliä: varpaat edellä; kuvasta neljä suuntaa (ylös, alas, oikealle, vasemmalle) näkyvän kulkusuunnan mukaan */
 const PAWS = (() => {
@@ -176,8 +191,4 @@ function drawFoxGround() {                                  // jalanjäljet ja v
     ctx.globalAlpha = 0.9 * f; ctx.drawImage(PAWS.dent[k], q[0] - (w >> 1), q[1] - (h >> 1));
   }
   ctx.globalAlpha = 1;
-  const F = FOX;
-  if (F.st !== 'wait' && F.st !== 'done') {
-    const q = P([F.x, F.y, 0]); ctx.fillStyle = 'rgba(30,44,90,0.28)'; ctx.beginPath(); ctx.ellipse(q[0], q[1] + 1, 11 * FOXK, 4 * FOXK, 0, 0, 6.283); ctx.fill();
-  }
 }

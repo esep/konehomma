@@ -1,3 +1,62 @@
+/* valokeila: kirkas kärki (lamppu) häipyy sileästi kaukaiseen reunaan. GL: kärkikohtaiset värit; 2D: lineaarigradientti */
+function lightTri(a, b, c, css) {
+  const m = /rgba?\(([^)]+)\)/.exec(css)[1].split(','), al = +m[3], rgb = m.slice(0, 3).join(','), s0 = `rgba(${rgb},${Math.min(1, al * 2.6)})`, s1 = `rgba(${rgb},0)`;
+  if (ctx.fillTriGrad) { ctx.fillTriGrad([a[0], a[1], b[0], b[1], c[0], c[1]], [s0, s1, s1]); return; }
+  const g = ctx.createLinearGradient(a[0], a[1], (b[0] + c[0]) / 2, (b[1] + c[1]) / 2); g.addColorStop(0, s0); g.addColorStop(1, s1);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.closePath(); ctx.fill();
+}
+/* varjo maahan: pohjan ja valonsuuntaan (dx -0.16·z, dy 0.45·z) siirretyn pohjan kupera kuori; z0..z1 = esineen alareuna ja yläreuna */
+function hullShadow(a0, b0, a1, b1, z0, z1) {
+  const pts = [];
+  for (const [x, y] of [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]) for (const z of [z0, z1]) pts.push(P([x - 0.16 * z, y + 0.45 * z, 0]));
+  pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+  for (const p of pts) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  const h = lo.slice(0, -1).concat(up.slice(0, -1));
+  ctx.beginPath(); h.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill();
+}
+/* staattiset varjot (rakennukset, puut, lippu) piirretään kerran omaan canvasiin: ei laskentaa joka kehyksessä */
+let shadC = null;
+function bakeShadows() {
+  shadC = mkCanvas(); const ctx = shadC.getContext('2d'), ox = OX, oy = OY; OX = 0; OY = 0; ctx.scale(SRS, SRS);
+    ctx.fillStyle = 'rgba(30,44,90,0.2)';
+    for (const s of SHAD) {                                 // building shadows: hull of the footprint and the footprint shifted away from the light
+      if (s.rings) {                                       // puun varjo: kehät eri korkeuksilla ja latvan kärki, näiden ympäri vedetty kupera kuori
+        const q0 = P([s.x, s.y, 0]); if (q0[0] < -260 || q0[0] > IW + 260 || q0[1] < -200 || q0[1] > IH + 200) continue;
+        const pts = []; for (const [z, r] of s.rings) for (let k = 0; k < 10; k++) { const t = k / 10 * 6.283; pts.push(P([s.x + Math.cos(t) * r - 0.16 * z, s.y + Math.sin(t) * r + 0.45 * z, 0])); }
+        if (s.tip != null) pts.push(P([s.x - 0.16 * s.tip, s.y + 0.45 * s.tip, 0]));
+        pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+        const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+        for (const p of pts) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+        for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+        const hull = lo.slice(0, -1).concat(up.slice(0, -1));
+        ctx.globalAlpha = s.al || 1; ctx.beginPath(); hull.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; continue;
+      }
+      if (s.poly) { if (s.al) ctx.globalAlpha = s.al; ctx.beginPath(); s.poly.forEach(([x, y, z], i) => { const q = P([x - 0.16 * z, y + 0.45 * z, 0]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; continue; }
+      const [a0, b0, a1, b1] = s.u, dx = -0.16 * s.h, dy = 0.45 * s.h, pts = [];
+      for (const [x, y] of [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]) { pts.push(P([x, y, 0]), P([x + dx, y + dy, 0])); }
+      pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+      const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+      for (const p of pts) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+      for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+      const hull = lo.slice(0, -1).concat(up.slice(0, -1));
+      ctx.beginPath(); hull.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill();
+    }
+    // ambient occlusion: a soft dark rim on the ground around every building (nested rings, darkest at the wall)
+    ctx.fillStyle = 'rgba(18,26,66,0.16)';
+    for (const s of SHAD) {
+      if (s.poly || s.rings || s.ao === false) continue;
+      const [a0, b0, a1, b1] = s.u;
+      for (let i = 0; i < 7; i++) {
+        const d = 0.04 + (6 - i) * 0.09, rr = [[a0 - d, b0 - d], [a1 + d, b0 - d], [a1 + d, b1 + d], [a0 - d, b1 + d]], ii = [[a0, b0], [a0, b1], [a1, b1], [a1, b0]];
+        ctx.beginPath(); rr.forEach(([x, y], k) => { const q = P([x, y, 0]); k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath();
+        ii.forEach(([x, y], k) => { const q = P([x, y, 0]); k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath();
+        ctx.fill('evenodd');
+      }
+    }
+  OX = ox; OY = oy;
+}
 let bktBump = 0, LKC = -1e9, EKC = -1e9;
 function render() {
   hintStep();
@@ -12,34 +71,12 @@ function render() {
     ctx.drawImage(topC, OX, OY, GW, GH);
     ctx.drawImage(banksC, OX, OY, GW, GH);
     ctx.fillStyle = 'rgba(36,56,120,0.14)'; ctx.fillRect(0, 0, IW, IH);   // winter dusk, so the lights show
-    ctx.fillStyle = 'rgba(30,44,90,0.2)';
-    for (const s of SHAD) {                                 // building shadows: hull of the footprint and the footprint shifted away from the light
-      if (s.poly) { ctx.beginPath(); s.poly.forEach(([x, y, z], i) => { const q = P([x - 0.16 * z, y + 0.45 * z, 0]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); ctx.fill(); continue; }
-      const [a0, b0, a1, b1] = s.u, dx = -0.16 * s.h, dy = 0.45 * s.h, pts = [];
-      for (const [x, y] of [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]) { pts.push(P([x, y, 0]), P([x + dx, y + dy, 0])); }
-      pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
-      const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
-      for (const p of pts) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
-      for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
-      const hull = lo.slice(0, -1).concat(up.slice(0, -1));
-      ctx.beginPath(); hull.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill();
-    }
-    // ambient occlusion: a soft dark rim on the ground around every building (nested rings, darkest at the wall)
-    ctx.fillStyle = 'rgba(18,26,66,0.16)';
-    for (const s of SHAD) {
-      if (s.poly || s.ao === false) continue;
-      const [a0, b0, a1, b1] = s.u;
-      for (let i = 0; i < 7; i++) {
-        const d = 0.04 + (6 - i) * 0.09, rr = [[a0 - d, b0 - d], [a1 + d, b0 - d], [a1 + d, b1 + d], [a0 - d, b1 + d]], ii = [[a0, b0], [a0, b1], [a1, b1], [a1, b0]];
-        ctx.beginPath(); rr.forEach(([x, y], k) => { const q = P([x, y, 0]); k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath();
-        ii.forEach(([x, y], k) => { const q = P([x, y, 0]); k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath();
-        ctx.fill('evenodd');
-      }
-    }
+    if (!shadC) bakeShadows();
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(shadC, OX, OY, GW, GH); ctx.imageSmoothingEnabled = false;   // rakennusten ja puiden varjot: paistettu kerran
     ctx.fillStyle = 'rgba(30,44,90,0.3)';
     drawToolsGround();                                      // traktori, työkalut, peräkärry: varjot ja oranssit/vihreät renkaat
     drawShadow(david, david.rect[0], david.rect[1], 1.2);
-    drawFoxGround();
+    drawFoxGround(); drawStagGround();
     drawRoute();
     drawDavidGround();
   } else {
@@ -74,11 +111,11 @@ function render() {
   let tp = null, dp = null;
   if (snowy) {
     buildTractor(parts); tp = parts.slice();
-    buildDavid(parts); dp = parts.slice(tp.length); bagParts(parts); foxParts(parts); toolParts(parts);
+    buildDavid(parts); dp = parts.slice(tp.length); bagParts(parts); foxParts(parts); stagParts(parts); toolParts(parts);
     for (const t of TREES) {
       const q = P([t.x, t.y, 0]); if (q[0] < -50 || q[0] > IW + 50 || q[1] < -10 || q[1] > IH + 300) continue;
       const b = t.t === 'b';
-      { const spr = b ? BARE_L : SPRUCE_L, sc = t.s * (b ? 1.0 : 1.05); parts.push({ k: depth([t.x, t.y, 0.2]), deco: { p: [t.x, t.y], spr, ax: spr.width * sc / 2, ay: (spr.height - 4) * sc, sc } }); }
+      { const spr = b ? BARE_L : spruceFor(t), sc = t.s * (b ? 1.0 : 1.05); parts.push({ k: depth([t.x, t.y, 0.2]), deco: { p: [t.x, t.y], spr, ax: spr.width * sc / 2, ay: (spr.height - 4) * sc, sc } }); }
     }
     for (const st of STONES) { const q = P([st.x, st.y, 0]); if (q[0] < -40 || q[0] > IW + 40 || q[1] < -40 || q[1] > IH + 60) continue; const spr = ROCKSPR[st.s]; parts.push({ k: depth([st.x, st.y, 0.2 + st.lift]), deco: { p: [st.x, st.y], spr, ax: spr.width * st.sc / 2, ay: spr.height * st.sc * 0.8 + st.lift * ZH, sc: st.sc } }); }
     for (const list of [MINT, MPARTS]) for (const mp of list) {
@@ -120,14 +157,21 @@ function render() {
   // headlight pools on the ground, under everything standing
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (const l of lamps) {
-    ctx.fillStyle = l.col || (snowy ? 'rgba(255,236,170,0.17)' : 'rgba(255,236,170,0.07)');
-    const a = P(l.g0), b = P(l.g1), c2 = P(l.g2);
-    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c2[0], c2[1]); ctx.closePath(); ctx.fill();
+    lightTri(P(l.g0), P(l.g1), P(l.g2), l.col || (snowy ? 'rgba(255,236,170,0.17)' : 'rgba(255,236,170,0.07)'));
   }
   ctx.restore();
   if (!snowy) {
     for (const b of balls) parts.push({ k: b.st === 'bkt' && LKC > -1e8 ? LKC : b.st === 'ebkt' && EKC > -1e8 ? EKC : depth([b.x, b.y, b.z]) + 0.05, ball: b });
     for (const r of rocks) parts.push({ k: r.st === 'lbkt' && LKC > -1e8 ? LKC : r.st === 'ebkt' && EKC > -1e8 ? EKC : depth([r.x, r.y, r.z]) + (r.st === 'lbkt' || r.st === 'ebkt' ? 0.45 : 0.05), rock: r });
+    { const bp = parts.filter(q => q.bedP), fl = parts.find(q => q.bedFl), sk = parts.find(q => q.stk);    // lavan pohja, kivet ja piippu oikeaan järjestykseen
+      if (fl) {
+        const k0 = fl.k; let wk = -Infinity; for (const q of parts) if (q.chw) wk = Math.max(wk, q.k);
+        const F = Math.max(k0, wk + 0.01); fl.k = F;                          // pohja piirtyy renkaiden ja alustan päälle (niiden yläpinta ei näy lavalla)
+        let ik = -Infinity;
+        for (const q of parts) if ((q.rock && q.rock.st === 'bed') || (q.ball && q.ball.st === 'bed')) { q.k = Math.max(q.k, F + 0.02); ik = Math.max(ik, q.k); }
+        for (const q of bp) if (q !== fl && q.k > k0) q.k = Math.max(q.k, F + 0.01, ik + 0.01);   // lähempi laita ja päätylauta piirtyvät kivien päälle
+        if (sk && sk.k < k0) { let mk = Infinity; for (const q of bp) mk = Math.min(mk, q.k); sk.k = Math.min(sk.k, mk - 0.01); }   // piippu on lavan takana
+      } }
     for (const d of DECO) parts.push({ k: depth([d.p[0], d.p[1], 0.2]), deco: d });
   }
   for (const k of dustP) parts.push({ k: k.x + k.y + 0.3 * k.z + 0.2, puff: k });
@@ -178,7 +222,7 @@ function render() {
     }
     ctx.globalAlpha = 1;
   }
-  if (snowy) foxGhost();
+  if (snowy) { foxGhost(); stagGhost(); }
   // excavator (drawn over the ground pile): with a loaded, raised bucket the next press dumps it - show where it will land
   if (!snowy && exc.state === 3 && (exc.rock || exc.slots.some(Boolean))) {
     const g4 = excGeo(Object.assign({}, exc, { j: EXP[4].slice() })), dp = g4.loc(0.3, 0.2, 0), R0 = 0.95;
@@ -201,8 +245,7 @@ function render() {
     if (bc.mode === 'flash') { if (bc.on) { glow(q, 9, 0.25); glow(q, 5, 0.45); } continue; }
     const a = bc.ang, Lr = 1.9, sp = 0.24, e1 = P([bc.p[0] + Math.cos(a - sp) * Lr, bc.p[1] + Math.sin(a - sp) * Lr, bc.p[2]]),
       e2 = P([bc.p[0] + Math.cos(a + sp) * Lr, bc.p[1] + Math.sin(a + sp) * Lr, bc.p[2]]);
-    ctx.fillStyle = 'rgba(255,150,30,0.2)';
-    ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(e1[0], e1[1]); ctx.lineTo(e2[0], e2[1]); ctx.closePath(); ctx.fill();
+    lightTri(q, e1, e2, 'rgba(255,150,30,0.2)');
     glow(P([bc.p[0] + Math.cos(a) * 0.08, bc.p[1] + Math.sin(a) * 0.08, bc.p[2]]), 3, 0.6);
   }
   for (const l of lamps) {
@@ -380,12 +423,31 @@ addEventListener('blur', () => { gpHeld = {}; });
 /* ---------- loop ---------- */
 reset();
 let last = performance.now();
+/* peliaika: kertyy kun peli on käynnissä ja välilehti näkyvissä; ei nollaudu kentän vaihdossa */
+let playT = 0, playShown = -1; const ptEl = document.getElementById('ptime');
+function playTick(real) {
+  if (started && !document.hidden) playT += Math.min(1, real);
+  const s = Math.floor(playT); if (s === playShown) return; playShown = s;
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, c = s % 60, z = n => (n < 10 ? '0' : '') + n;
+  ptEl.textContent = 'Peliaika ' + (h ? h + ':' + z(m) : z(m)) + ':' + z(c);
+}
+/* koko näyttö */
+{
+  const fb = document.getElementById('fsbtn'), de = document.documentElement, rq = de.requestFullscreen || de.webkitRequestFullscreen;
+  if (rq) {
+    fb.hidden = false;
+    const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+    fb.addEventListener('click', e => { e.currentTarget.blur(); try { if (isFs()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else rq.call(de, { navigationUI: 'hide' }); } catch (_) {} });
+    const upd = () => { document.getElementById('fsicon').setAttribute('d', isFs() ? 'M2.6 1H3.8V3.8H1V2.6H2.6ZM6.2 1H7.4V2.6H9V3.8H6.2ZM1 6.2H3.8V9H2.6V7.4H1ZM6.2 6.2H9V7.4H7.4V9H6.2Z' : 'M1 1H4V2.2H2.2V4H1ZM6 1H9V4H7.8V2.2H6ZM1 6H2.2V7.8H4V9H1ZM7.8 6H9V9H6V7.8H7.8Z'); };
+    document.addEventListener('fullscreenchange', upd); document.addEventListener('webkitfullscreenchange', upd);
+  }
+}
 function frame(t) {
-  const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t;
+  const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); playTick((t - last) / 1000); last = t; ptEl.hidden = !started;
   if (PF.active()) { const a = performance.now(); gpPoll(); update(dt); const b = performance.now(); render(); PF.fx(); if (ctx.glFlush) ctx.glFlush(); PF.frame(t, b - a, performance.now() - b); }
   else { gpPoll(); update(dt); render(); if (ctx.glFlush) ctx.glFlush(); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, HB, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, rocks, balls, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
+window.__game = { crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, HB, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, rocks, balls, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
 })();

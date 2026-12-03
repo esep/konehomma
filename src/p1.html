@@ -103,6 +103,8 @@ body.snowmode .mb[data-s]{display:grid}
 .card:focus-visible{outline:4px solid var(--paper);outline-offset:6px}
 .card.load{opacity:.7}
 .menub{right:calc(max(12px,env(safe-area-inset-right,0px)) + 50px)}
+.fsb{right:calc(max(12px,env(safe-area-inset-right,0px)) + 100px);z-index:6}.fsb[hidden]{display:none}
+.ptime{position:absolute;top:58px;right:max(12px,env(safe-area-inset-right,0px));padding:3px 8px;border:3px solid var(--ink);border-radius:6px;background:rgba(255,244,214,.75);color:var(--ink);font:700 13px/1.2 ui-monospace,"Courier New",monospace;pointer-events:none;z-index:6;white-space:nowrap}.ptime[hidden]{display:none}
 .menub{position:absolute}.menub .mk{position:absolute;left:3px;bottom:1px;font:700 10px/1 ui-monospace,'Courier New',monospace;font-style:normal;color:var(--ink);opacity:.7;pointer-events:none}
 @keyframes pulse{0%,100%{scale:1}50%{scale:1.06}}
 @media (prefers-reduced-motion: reduce){.hint{transition:none}.startbtn{animation:none}}
@@ -147,6 +149,8 @@ body.snowmode .mb[data-s]{display:grid}
   <div class="routebar" id="routebar" role="img" aria-label="Reittiä jäljellä"><i id="routefill"></i></div>
   <div class="hint" id="hint"></div>
   <div class="ver">__VERSION__</div>
+  <button class="reset fsb" id="fsbtn" aria-label="Koko näyttö" hidden><svg viewBox="0 0 10 10"><path id="fsicon" d="M1 1H4V2.2H2.2V4H1ZM6 1H9V4H7.8V2.2H6ZM1 6H2.2V7.8H4V9H1ZM7.8 6H9V9H6V7.8H7.8Z"/></svg></button>
+  <div class="ptime" id="ptime" hidden>Peliaika 00:00</div>
   <button class="reset menub" id="menubtn" aria-label="Valikko"><svg viewBox="0 0 10 10"><path d="M1 2H9V3.4H1ZM1 4.3H9V5.7H1ZM1 6.6H9V8H1Z"/></svg><i class="mk">M</i></button>
   <button class="reset" id="reset" aria-label="Aloita alusta"><svg viewBox="0 0 10 10"><path d="M5 1A4 4 0 1 0 9 5H7.4A2.4 2.4 0 1 1 5 2.6V4.2L7.6 1.8L5 -0.6Z"/></svg></button>
 </div>

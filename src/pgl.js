@@ -75,12 +75,20 @@ function glMake(cv) {
     }
     IM.set(img, r); return r;
   };
-  let scratch = null, sg = null;
+  let scratch = null, sg = null, rawBuf = null;
+  const GSKIP = (/[?&]gskip=([\w,]+)/.exec(location.search) || [0, 0])[1]; const GSK = GSKIP ? new RegExp('^(' + GSKIP.replace(/,/g, '|') + ')$') : null;
   const NODIRTY = /[?&]gldirty=0\b/.test(location.search);
   const applyDirty = r => {                                              // muuttunut alue isoon tekstuuriin
-    const d = r.dr; r.dr = null; if (!d || NODIRTY) return;
+    const d = r.dr; r.dr = null; if (!d || NODIRTY || (GSK && GSK.test(r.img.id || ''))) return;
     const w = d.x1 - d.x0 + 1, h = d.y1 - d.y0 + 1; if (w <= 0 || h <= 0) return;
     flush();
+    if (r.raw) {                                                 // CPU-puolen pikselit suoraan tekstuuriin (ei canvas-kierrosta); esikerrottu alfa
+      const A = r.raw.data, st = r.raw.stride, ox = d.x0, oy = d.y0, n4 = w * h * 4; if (!rawBuf || rawBuf.length < n4) rawBuf = new Uint8Array(n4);
+      for (let y = 0, o = 0; y < h; y++) { let s = ((oy + y) * st + ox) * 4; for (let x = 0; x < w; x++, s += 4, o += 4) { const a = A[s + 3]; if (a === 255) { rawBuf[o] = A[s]; rawBuf[o + 1] = A[s + 1]; rawBuf[o + 2] = A[s + 2]; rawBuf[o + 3] = 255; } else { const k = a / 255; rawBuf[o] = A[s] * k + 0.5; rawBuf[o + 1] = A[s + 1] * k + 0.5; rawBuf[o + 2] = A[s + 2] * k + 0.5; rawBuf[o + 3] = a; } } }
+      gl.bindTexture(gl.TEXTURE_2D, r.t); bound = r.t;
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, r.ax + d.x0, r.ay + d.y0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, rawBuf.subarray(0, n4));
+      stat.uploads++; stat.upBytes += n4; return;
+    }
     if (!scratch) { scratch = document.createElement('canvas'); sg = scratch.getContext('2d'); }
     if (scratch.width < w || scratch.height < h) { scratch.width = Math.max(scratch.width, w); scratch.height = Math.max(scratch.height, h); }
     sg.clearRect(0, 0, scratch.width, scratch.height); sg.drawImage(r.img, d.x0, d.y0, w, h, 0, 0, w, h);
@@ -148,10 +156,15 @@ function glMake(cv) {
     if (e === undefined) { dx = a; dy = b; dw = c === undefined ? sw : c; dh = d === undefined ? sh : d; }
     else { sx = a; sy = b; sw = c; sh = d; dx = e; dy = f; dw = g; dh = h; }
     if (!sw || !sh) return;
-    const r = info(img); if (r.dr) applyDirty(r);
+    const r = info(img);
+    if (r.dr) applyDirty(r);
     const al = S.globalAlpha, col = pack([255, 255, 255, 1], al);
     const u0 = (r.ax + sx) / r.aw, v0 = (r.ay + sy) / r.ah, u1 = (r.ax + sx + sw) / r.aw, v1 = (r.ay + sy + sh) / r.ah, x1 = dx + dw, y1 = dy + dh;
     quad(r.t, u0, v0, u1, v1, TX(dx, dy), TY(dx, dy), TX(x1, dy), TY(x1, dy), TX(x1, y1), TY(x1, y1), TX(dx, y1), TY(dx, y1), col);
+  };
+  S.glRaw = (img, data, stride, x, y, w, h) => {                         // sama kuin glDirty, mutta pikselit tulevat RGBA-taulukosta
+    const r = IM.get(img); if (!r || !r.big) { S.glDirty(img, x, y, w, h); return; }
+    r.raw = { data, stride }; S.glDirty(img, x, y, w, h);
   };
   S.glDirty = (img, x, y, w, h) => {                                    // piirretty 2D-canvasiin: isot tekstuurit päivitetään vain muuttuneelta osalta
     const r = IM.get(img); if (!r) return;
@@ -278,6 +291,10 @@ function glMake(cv) {
     gl.colorMask(true, true, true, true); const ref = clipOn ? 3 : 2; gl.stencilFunc(gl.EQUAL, ref, ref); gl.stencilOp(gl.ZERO, gl.ZERO, gl.ZERO);
     use(WH.t, bl()); room(6); vtx(x0, y0, WH.u, WH.v, c); vtx(x1, y0, WH.u, WH.v, c); vtx(x0, y1, WH.u, WH.v, c); vtx(x1, y0, WH.u, WH.v, c); vtx(x1, y1, WH.u, WH.v, c); vtx(x0, y1, WH.u, WH.v, c); flush();
     stencilNormal();
+  };
+  S.fillTriGrad = (p, cs) => {                                          // kolmio kärkikohtaisilla väreillä (valokeilojen sileä häivytys); 2D-varapolku tekee saman lineaarigradientilla
+    use(WH.t, bl()); room(3);
+    for (let i = 0; i < 3; i++) vtx(TX(p[i * 2], p[i * 2 + 1]), TY(p[i * 2], p[i * 2 + 1]), WH.u, WH.v, pack(parseCol(cs[i]), S.globalAlpha));
   };
   S.fill = rule => {
     const c = pack(parseCol(S.fillStyle), S.globalAlpha), ps = sub.filter(p => p.length >= 6);

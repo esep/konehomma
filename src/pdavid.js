@@ -200,11 +200,8 @@ function bagParts(parts) {
 
 // maahan piirrettävät: säkkien varjot, nosturin osumarengas, Kuivaajan paikat (vain kun David on valittuna)
 function drawDavidGround() {
-  ctx.fillStyle = 'rgba(30,44,90,0.3)';
-  for (const b of BAGS) {
-    const q = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([dx, dy]) => P([b.x + dx + 0.1 + b.z * 0.12, b.y + dy - 0.14 - b.z * 0.1, 0]));
-    ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < 4; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath(); ctx.fill();
-  }
+  ctx.fillStyle = 'rgba(30,44,90,0.26)';
+  for (const b of BAGS) hullShadow(b.x - DC.BW / 2, b.y - DC.BW / 2, b.x + DC.BW / 2, b.y + DC.BW / 2, b.z, b.z + DC.BH + 0.26);
   if (active !== david) return;
   const D = david, G = craneTip(D);
   ctx.save(); ctx.lineJoin = 'round';

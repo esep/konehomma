@@ -456,7 +456,7 @@ function update(dt) {
   const exhaust = [
     [loader, (u, v) => { const c = Math.cos(L.h), s = Math.sin(L.h); return [L.x + u * c - v * s, L.y + u * s + v * c]; }, -1.29, 0.28, 1.42,
       Math.abs(L.alpha - ARM[L.state]) > 0.02 || Math.abs(L.beta - BKT[L.state]) > 0.02],
-    [truck, (u, v) => { const c = Math.cos(truck.h), s = Math.sin(truck.h); return [truck.x + u * c - v * s, truck.y + u * s + v * c]; }, -2.4, 0.62, 0.38,
+    [truck, (u, v) => { const c = Math.cos(truck.h), s = Math.sin(truck.h); return [truck.x + u * c - v * s, truck.y + u * s + v * c]; }, 1.06, 0.67, 2.08,
       Math.abs(truck.tilt - TILT[truck.state]) > 0.02],
     [exc, (u, v) => { const a = exc.h + exc.swing, c = Math.cos(a), s = Math.sin(a); return [exc.x + u * c - v * s, exc.y + u * s + v * c]; }, -0.94, -0.54, 2.04,
       exc.tm > 1e-3 || exc.swung],

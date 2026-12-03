@@ -45,7 +45,8 @@ function bakeSnow(under) {
 }
 function initSnow() {
   groundS = mkCanvas(); topC = mkCanvas(); sideC = mkCanvas(); banksC = mkCanvas();
-  topX = topC.getContext('2d'); sideX = sideC.getContext('2d'); bctx = banksC.getContext('2d');
+  topC.id = 'top'; sideC.id = 'side'; banksC.id = 'banks'; groundS.id = 'gs';
+  topX = topC.getContext('2d'); sideX = sideC.getContext('2d'); bctx = banksC.getContext('2d', { willReadFrequently: true });
   const gx = groundS.getContext('2d'), under = gx.createImageData(SCW, SCH);
   snowTop = topX.createImageData(SCW, SCH); snowSide = sideX.createImageData(SCW, SCH);
   bakeSnow(under); gx.putImageData(under, 0, 0);
@@ -62,7 +63,7 @@ function resetSnow(first) {
   toolsReset();
   davidReset();
   camInit = false;
-  routeReset(); foxReset();
+  routeReset(); foxReset(); stagReset();
 }
 
 /* cut a rectangle (in the frame of centre cx,cy and heading h) out of the snow (mode 0), or press a tyre track into it (mode 1) */
@@ -86,8 +87,11 @@ function snowCut(cx, cy, h, u0, u1, v0, v1, mode) {
     else if (T[i + 3]) { T[i] = T[i] * 0.55 + 146 * 0.45; T[i + 1] = T[i + 1] * 0.55 + 162 * 0.45; T[i + 2] = T[i + 2] * 0.55 + 192 * 0.45; }
   }
   const w = x1 - x0 + 1, hgt = y1 - y0 + 1;
+  if (ctx.glRaw && !/[?&]glraw=0\b/.test(location.search)) { ctx.glRaw(topC, snowTop.data, SCW, x0, y0, w, hgt); if (mode === 0) ctx.glRaw(sideC, snowSide.data, SCW, x0, y0, w, hgt); }   // GL: suoraan taulukosta tekstuuriin
+  else {
   topX.putImageData(snowTop, 0, 0, x0, y0, w, hgt); glDirty(topC, x0, y0, w, hgt);
   if (mode === 0) { sideX.putImageData(snowSide, 0, 0, x0, y0, w, hgt); glDirty(sideC, x0, y0, w, hgt); }
+  }
 }
 function stampSnowTracks(m) {
   const c = Math.cos(m.h), s = Math.sin(m.h);
@@ -96,6 +100,10 @@ function stampSnowTracks(m) {
 function clearBanks(cx, cy, h, u0, u1, v0, v1) {
   const c = Math.cos(h), s = Math.sin(h);
   const q = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => [cx + u * c - v * s, cy + u * s + v * c]);
+  { const xs0 = q.map(p => p[0]), ys0 = q.map(p => p[1]); let any = false;          // ei penkkaa alueella (eikä naapurisoluissa): ei piirretä eikä päivitetä tekstuuria
+    for (let gy = Math.floor(Math.min(...ys0) / BKC) - 1, ey = Math.floor(Math.max(...ys0) / BKC) + 1; gy <= ey && !any; gy++)
+      for (let gx = Math.floor(Math.min(...xs0) / BKC) - 1, ex = Math.floor(Math.max(...xs0) / BKC) + 1; gx <= ex; gx++) if (gx >= 0 && gy >= 0 && gx < BKN && gy < BKN && bankN[gy * BKN + gx]) { any = true; break; }
+    if (!any) return; }
   bctx.save(); bctx.globalCompositeOperation = 'destination-out'; bctx.fillStyle = '#000';
   for (const dy of [0, -2, -4, -6]) {
     bctx.beginPath();
@@ -202,7 +210,7 @@ function updateSnow(dt) {
     b.fa = approach(b.fa || 0, Math.hypot(dx, dy) < 20 ? 1 : 0, 4 * dt); }
   drive(T, dt, TA); drive(D, dt, !TA);
   routeStep(dt);
-  foxStep(dt);
+  foxStep(dt); stagStep(dt);
   const ch0 = T.chute;
   toolStep(dt);                                                  // peräkärry seuraa, kytkentä, välilyönnin pito
   const tm = toolTargets(dt);                                    // etutyökalun varret (1 = levy ylhäällä), kauhan kallistus, linko (1 = alhaalla), kärryn kippaus

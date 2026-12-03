@@ -175,9 +175,24 @@ function buildHouse(h0) {
         Q(c0 - 0.03, f.z0, c0 + 0.03, f.z1, wt);
         Q(f.a0, zc - 0.03, f.a1, zc + 0.03, wt);
       };
+      const boards = zb => {                                // punainen pystylaudoitus: lauta kerrallaan, sävy vaihtelee, tumma sauma laudan reunassa (ruudukko on seinällä yhtenäinen); zb = laudoituksen alareuna
+        const BW = 0.34, SW = 0.045, i0 = Math.floor(p / BW + 1e-6), i1 = Math.ceil(q / BW - 1e-6), tp = a => Math.max(top(a), zb);
+        for (let i = i0; i < i1; i++) {                    // lauta: sävy vaihtelee
+          const a0 = Math.max(p, i * BW), a1 = Math.min(q, (i + 1) * BW);
+          if (a1 - a0 < 0.002) continue;
+          const hs = Math.sin(i * 12.9898 + (wall === 'S' ? 1.7 : 4.3)) * 43758.5453, v = (hs - Math.floor(hs) - 0.5) * 0.14;
+          polys.push(pw([pt(a0, zb), pt(a1, zb), pt(a1, tp(a1)), pt(a0, tp(a0))], sh(h.wall, k * (1 + v))));
+        }
+        for (let i = Math.floor((p - SW) / BW); i < i1; i++) {   // sauma laudan alussa: piirretään aina, vaikka laudan pätkä viipaleessa olisi lyhyt tai sauma jatkuisi viereiseen viipaleeseen
+          const sa = Math.max(i * BW, p), sb = Math.min(i * BW + SW, q);
+          if (sb - sa > 1e-4) polys.push(pw([pt(sa, zb), pt(sb, zb), pt(sb, tp(sb)), pt(sa, tp(sa))], sh(h.wall, k * 0.72)));
+        }
+      };
+      const boarded = (h.wall === MC.RED || h.wall === MC.YEL) && !far;
       if (f && f.k === 'open' && !low) {
         if (top(p) > f.z1 + 0.01 || top(q) > f.z1 + 0.01) if (far && h.frame) { polys.push(pw([pt(p, f.z1), pt(q, f.z1), pt(q, top(q)), pt(p, top(p))], sh(MC.CONC, k * 1.35))); interiorFrame(pt, top, p, q, f.z1, k, polys, alongX); }
           else polys.push(pw([pt(p, f.z1), pt(q, f.z1), pt(q, top(q)), pt(p, top(p))], far ? sh(MC.CONC, k * 1.35) : wc));
+        if (boarded && (top(p) > f.z1 + 0.01 || top(q) > f.z1 + 0.01)) boards(f.z1);   // pystylaudat myös oviaukon (Halli, Kuivaaja) ja päätykolmion yläpuolella
         polys.push(pw([pt(p, f.z1 - 0.14), pt(q, f.z1 - 0.14), pt(q, f.z1), pt(p, f.z1)], wt));
         if (det && h.enter) {                             // the door frame stays visible even when the near walls give way (tractor inside)
           const fp = [pw([pt(p, f.z1 - 0.16), pt(q, f.z1 - 0.16), pt(q, f.z1 + 0.06), pt(p, f.z1 + 0.06)], wt)];
@@ -189,19 +204,7 @@ function buildHouse(h0) {
       } else {
         polys.push(pw([pt(p, 0), pt(q, 0), pt(q, top(q)), pt(p, top(p))], far ? sh(MC.CONC, k * 1.35) : wc));   // sisäpuoli (kaukaiset seinät): tasainen betoni
         if (far && h.frame) interiorFrame(pt, top, p, q, 0, k, polys, alongX);
-        if ((h.wall === MC.RED || h.wall === MC.YEL) && !far) {                          // punainen pystylaudoitus: lauta kerrallaan, sävy vaihtelee, tumma sauma laudan reunassa (ruudukko on seinällä yhtenäinen)
-          const BW = 0.34, SW = 0.045, i0 = Math.floor(p / BW + 1e-6), i1 = Math.ceil(q / BW - 1e-6);
-          for (let i = i0; i < i1; i++) {                  // lauta: sävy vaihtelee
-            const a0 = Math.max(p, i * BW), a1 = Math.min(q, (i + 1) * BW);
-            if (a1 - a0 < 0.002) continue;
-            const hs = Math.sin(i * 12.9898 + (wall === 'S' ? 1.7 : 4.3)) * 43758.5453, v = (hs - Math.floor(hs) - 0.5) * 0.14;
-            polys.push(pw([pt(a0, 0.22), pt(a1, 0.22), pt(a1, top(a1)), pt(a0, top(a0))], sh(h.wall, k * (1 + v))));
-          }
-          for (let i = Math.floor((p - SW) / BW); i < i1; i++) {   // sauma laudan alussa: piirretään aina, vaikka laudan pätkä viipaleessa olisi lyhyt tai sauma jatkuisi viereiseen viipaleeseen
-            const sa = Math.max(i * BW, p), sb = Math.min(i * BW + SW, q);
-            if (sb - sa > 1e-4) polys.push(pw([pt(sa, 0.22), pt(sb, 0.22), pt(sb, top(sb)), pt(sa, top(sa))], sh(h.wall, k * 0.72)));
-          }
-        }
+        if (boarded) boards(0.22);
         if (!far) polys.push(pw([pt(p, 0), pt(q, 0), pt(q, 0.22), pt(p, 0.22)], sh(MC.PLINTH, k)));
         if ((h.gline && wall === 'S') || (h.glE && wall === 'E')) polys.push(pw([pt(p, E - 0.07), pt(q, E - 0.07), pt(q, E + 0.05), pt(p, E + 0.05)], wt));
         if (f && f.k === 'door' && det) {
@@ -336,7 +339,7 @@ for (const o of SNOW_OBST) if (o.rot) { o.h = Math.PI / 2; delete o.rot; }
     wbox(x0, y0, 0, x1, y0 + 0.28, 0.22, DK, kb - 0.04, 3); wbox(x0, y1 - 0.28, 0, x1, y1, 0.22, DK, kb - 0.04, 3);   // bearers
     for (const yy of [y0 + 0.5, (y0 + y1) / 2, y1 - 0.5]) wbox(x0 - 0.05, yy - 0.06, 1.96, x1 + 0.05, yy + 0.06, 2.04, DK, kb + 0.02, 3);   // top sticks
     wbox(x0 + 0.05, y0 + 0.05, 2.04, x1 - 0.05, y1 - 0.05, 2.18, [240, 244, 250], kb + 0.03, 3);   // snow cap
-    footU.push([x0, y0, x1, y1]);
+    footU.push([x0, y0, x1, y1]); SHAD.push({ u: [x0, y0, x1, y1], h: 2.4 }, { u: [x0, y0, x1, y1], h: 2.4, ao: false });   // varjo kaksinkertaisena: näkyy lumella yhtä selvästi kuin kärryn varjo
     SNOW_OBST.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, h: 0, rect: [-(x1 - x0) / 2, (x1 - x0) / 2, (y1 - y0) / 2] });
   }
   // (2) the orange two-wheel trailer is a movable machine now (ptool.js): start pose here, drawbar towards +y
@@ -442,7 +445,11 @@ const STONES = [];
 }
 const TREES = [];
 {
-  const R = rng(11), add = (X, Y, t, obst) => { TREES.push({ x: X, y: Y, t, s: 0.8 + R() * 0.45 }); if (obst) SNOW_OBST.push({ x: X, y: Y, h: 0, rect: [-0.45, 0.45, 0.45] }); };
+  const R = rng(11), add = (X, Y, t, obst) => {
+    const sc = 0.8 + R() * 0.45; TREES.push({ x: X, y: Y, t, s: sc }); if (obst) SNOW_OBST.push({ x: X, y: Y, h: 0, rect: [-0.45, 0.45, 0.45] });
+    if (t === 'b') { const H = 9 * sc; SHAD.push({ poly: [[X - 0.3, Y, 0], [X + 0.3, Y, 0], [X + 0.18, Y, H * 0.62], [X - 0.18, Y, H * 0.62]], al: 1 }); SHAD.push({ x: X, y: Y, rings: [[H * 0.5, 0.9 * sc], [H * 0.78, 1.5 * sc], [H, 0.8 * sc]], ao: false, al: 0.6 }); }
+    else { const H = 9.4 * 1.05 * sc, k = 1.05 * sc; SHAD.push({ x: X, y: Y, rings: [[0, 1.9 * k], [H * 0.3, 1.35 * k], [H * 0.62, 0.7 * k]], tip: H, ao: false }); }
+  };
   for (const [wx, wy, t] of [[485, 112, 'b'], [772, 190, 'b'], [806, 150, 'b'], ])
     add(gX(wy), gY(wx), t, true);
   // two bare trees west of the Talo, on the line between field and lawn
@@ -471,37 +478,54 @@ const BARE = (() => {
 })();
 
 /* ---- large tree sprites (the world is twice as wide, so the trees have to be taller too) ---- */
-const SPRUCE_L = (() => {
-  const c = document.createElement('canvas'); c.width = 100; c.height = 210; const g = c.getContext('2d'), R = rng(5);
-  g.lineCap = 'round';
-  g.fillStyle = '#4a3220'; g.fillRect(45, 188, 10, 20); g.fillStyle = '#5f4430'; g.fillRect(45, 188, 4, 20); g.fillStyle = '#e8eff8'; g.fillRect(44, 205, 12, 3);
-  const N = 9;
-  for (let i = N - 1; i >= 0; i--) {                       // lowest tier first, so the upper tiers overlap it
-    const top = 6 + i * 20.5, bot = top + 46, w = 11 + i * 5.4, rows = 5 + (i > 5 ? 1 : 0);
-    g.fillStyle = '#183326'; g.beginPath(); g.moveTo(50, top); g.lineTo(50 + w * 0.8, bot - 4); g.lineTo(50 - w * 0.8, bot - 4); g.closePath(); g.fill();   // dark core, seen between the branches
-    for (let r = 0; r < rows; r++) {
-      const f = (r + 1) / rows, y0 = top + 4 + f * (bot - top - 12), L = w * (0.3 + 0.78 * f);
-      for (const sg of [-1, 1]) {
-        const sh = sg < 0 ? 0 : 1, cols = [['#3f7d4e', '#2f6340', '#24503a'], ['#2a5a3a', '#1f4731', '#173626']][sh];
-        for (let k = 0; k < 3; k++) {                      // three twigs per branch, the lower ones droop more
-          const l = L * (1 - k * 0.14) + R() * 2, dr = 6 + k * 3 + f * 3, x1 = 50 + sg * l, y1 = y0 + dr;
-          g.strokeStyle = cols[k]; g.lineWidth = 5.5 - k * 0.9;
-          g.beginPath(); g.moveTo(50 + sg * 3, y0 - 2 + k * 2); g.quadraticCurveTo(50 + sg * l * 0.55, y0 + k * 1.5, x1, y1); g.stroke();
-          g.lineWidth = 2.2; g.strokeStyle = cols[2]; g.beginPath(); g.moveTo(x1 - sg * 3, y1 - 1); g.lineTo(x1 + sg * 0.5, y1 + 3); g.stroke();   // drooping tip
+const SPRUCE_V = (() => {                                // kuusi: ensin runko, sitten kaartuvat havuoksat kiehkuroina alhaalta ylös, taakse osoittavat ensin; neljä varianttia
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), mix = (h, k) => 'rgb(' + hex(h).map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join() + ')';
+  const make = seed => {
+    const c = document.createElement('canvas'); c.width = 100; c.height = 210; const g = c.getContext('2d'), R = rng(seed);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    // runko: kapenee ylöspäin, valoisa vasen puoli, lumi tyvellä
+    const tw = y => 1.0 + (y - 6) / 200 * 4.4;
+    g.fillStyle = '#4a3220'; g.beginPath(); g.moveTo(50 - tw(6), 6); g.lineTo(50 + tw(6), 6); g.lineTo(50 + tw(207), 207); g.lineTo(50 - tw(207), 207); g.closePath(); g.fill();
+    g.fillStyle = '#6a4d36'; g.beginPath(); g.moveTo(50 - tw(6), 6); g.lineTo(50, 6); g.lineTo(50, 207); g.lineTo(50 - tw(207), 207); g.closePath(); g.fill();
+    g.fillStyle = '#e8eff8'; g.fillRect(50 - 7, 204, 14, 3); g.fillStyle = '#cfdcec'; g.fillRect(50 - 5, 206, 10, 2);
+    // tumma ydin, ettei oksien väleistä näy lunta (vain latvasta ensimmäiseen kiehkuraan asti)
+    const N = 17 + (seed % 3), yb = 176 + (R() * 6 - 3), yt = 14 + R() * 4, lean = (R() - 0.5) * 3;
+    g.fillStyle = '#173626'; g.beginPath(); g.moveTo(50 + lean * 0.3, yt - 4); g.lineTo(50 + 22, yb - 4); g.lineTo(50 - 22, yb - 4); g.closePath(); g.fill();
+    const GREENS = ['#2f6340', '#2c5f3d', '#346a44', '#2a5c3c'];
+    for (let j = 0; j < N; j++) {                          // alin kiehkura ensin: ylemmät oksat peittävät alempia
+      const f = j / (N - 1), y = yb - f * (yb - yt) + (R() - 0.5) * 3, Lmax = 47 * Math.pow(1 - f, 0.82) * (0.92 + R() * 0.16) + 5;
+      const nb = f > 0.88 ? 4 : 6 + (R() < 0.45 ? 1 : 0), a0 = R() * 6.283, bs = [];
+      for (let b = 0; b < nb; b++) bs.push({ a: a0 + b / nb * 6.283 + (R() - 0.5) * 0.8, L: Lmax * (0.78 + R() * 0.32), dr: 0.75 + R() * 0.6, g: GREENS[(R() * 4) | 0], sn: R() < 0.55 + f * 0.3 });
+      bs.sort((p, q) => Math.sin(p.a) - Math.sin(q.a));    // sin<0: kauempana (piirretään ensin), sin>0: lähempänä katsojaa
+      for (const o of bs) {
+        const depth = (Math.sin(o.a) + 1) / 2, shade = 0.72 + depth * 0.3, lx = Math.cos(o.a) * o.L, ly = Math.sin(o.a) * o.L * 0.3;
+        const drp = (5 + o.L * 0.17) * o.dr, tx = 50 + lean * f + lx, ty = y + ly + drp, cx = 50 + lean * f + lx * 0.5, cy = y + ly * 0.45 - 3;
+        const Wd = 4.2 + o.L * 0.15, pts = [];
+        for (let k = 0; k <= 10; k++) {                    // keskilinja: kaareva oksa, kärki roikkuu
+          const t = k / 10, x0 = 50 + lean * f, y0 = y, x = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cx + t * t * tx, yy = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * cy + t * t * ty;
+          pts.push([x, yy + t * t * 1.5, Wd * Math.pow(1 - t, 0.55) + 0.8]);
         }
-        if (R() < 0.5) {                                  // snow on top of the branch, with a clump at the tip
-          const l = L * 0.9, sx = 50 + sg * l * (0.25 + R() * 0.15), ex = 50 + sg * l * (0.7 + R() * 0.25);
-          g.strokeStyle = '#f2f7fd'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(sx, y0 - 3); g.quadraticCurveTo((sx + ex) / 2, y0 - 1, ex, y0 + 4); g.stroke();
-          g.fillStyle = '#dfe9f6'; g.fillRect(ex - 1, y0 + 4, 3, 2);
+        const poly = (up, dn, col) => { g.fillStyle = col; g.beginPath(); pts.forEach(([x, yy, w], i) => { const Y = yy - w * up; i ? g.lineTo(x, Y) : g.moveTo(x, Y); }); for (let i = pts.length - 1; i >= 0; i--) g.lineTo(pts[i][0], pts[i][1] + pts[i][2] * dn); g.closePath(); g.fill(); };
+        poly(0.5, 0.55, mix(o.g, shade));                                  // oksa
+        poly(0.5, -0.05, mix('#3f7d4e', shade * 0.98));                    // valoisa yläreuna
+        poly(-0.2, 0.55, mix('#173626', shade * 1.15));                    // varjoisa alareuna
+        g.strokeStyle = mix('#173626', shade * 1.1); g.lineWidth = 1.5;     // roikkuvat havut alapuolella
+        for (const t of [0.3, 0.5, 0.7, 0.9]) { const q = pts[Math.round(t * 10)]; g.beginPath(); g.moveTo(q[0], q[1] + q[2] * 0.5); g.lineTo(q[0] + (R() - 0.5) * 2, q[1] + q[2] * 0.5 + 2.5 + R() * 3); g.stroke(); }
+        if (o.sn && depth > 0.2) {                                         // lunta oksan päällä, kasautuu kärkeen
+          g.strokeStyle = '#f2f7fd'; g.lineWidth = 2; g.beginPath(); const s0 = 2 + ((R() * 2) | 0), s1 = 7 + ((R() * 2) | 0);
+          for (let k = s0; k <= s1; k++) { const q = pts[k]; k === s0 ? g.moveTo(q[0], q[1] - q[2] * 0.5 - 0.5) : g.lineTo(q[0], q[1] - q[2] * 0.5 - 0.5); } g.stroke();
+          g.fillStyle = '#dfe9f6'; const q = pts[s1]; g.fillRect(Math.round(q[0]) - 1, Math.round(q[1] - q[2] * 0.4), 3, 2);
         }
       }
     }
-    g.fillStyle = '#f2f7fd'; g.beginPath(); g.moveTo(50, top - 1); g.lineTo(50 + w * 0.34, top + 17); g.lineTo(50 + w * 0.12, top + 14); g.lineTo(50 - w * 0.05, top + 19); g.lineTo(50 - w * 0.22, top + 14); g.lineTo(50 - w * 0.34, top + 17); g.closePath(); g.fill();   // snow cap
-    g.fillStyle = 'rgba(12,30,22,0.5)'; g.fillRect(50 - w * 0.7, bot - 1, w * 1.4, 2);   // shadow under the tier
-  }
-  g.fillStyle = '#183326'; g.fillRect(49, 2, 2, 8);                                                 // leader
-  return c;
+    g.strokeStyle = '#2a5a3a'; g.lineWidth = 3; g.beginPath(); g.moveTo(50 + lean, yt + 6); g.lineTo(50 + lean * 1.1, yt - 6); g.stroke();   // latvan kärki
+    g.strokeStyle = '#173626'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(50 + lean * 1.1, yt - 6); g.lineTo(50 + lean * 1.1, yt - 11); g.stroke();
+    return c;
+  };
+  return [5, 17, 29, 41].map(make);
 })();
+const SPRUCE_L = SPRUCE_V[0];
+const spruceFor = t => SPRUCE_V[(Math.abs(Math.floor(t.x * 13.7 + t.y * 7.3)) % 4)];
 const BARE_L = (() => {
   const c = document.createElement('canvas'); c.width = 130; c.height = 200; const g = c.getContext('2d'), R = rng(8);
   const br = (x, y, a, l, w, d) => {
