@@ -46,8 +46,8 @@ sh src/build.sh            # kokoaa src/ -> v2/index.html (lisää versiotekstin
 - Muutokset testataan Playwrightilla ennen julkaisua; kuvakaappaukset tarkistetaan silmällä.
 - Älä lisää monimutkaisuutta (valikoita, pisteitä, häviötiloja).
 
-## Haara exp/webgl: mittaus ja kuvavertailu (EI mainiin ennen kuin Esko sanoo)
-- Haara `exp/webgl` on WebGL-piirron kokeilua varten (esikuva: esep/lone-operator, `src/js/012-gl.js` shim). Älä yhdistä `main`iin: main-push julkaisee itch.io:hon.
+## WebGL-piirto (main, v2.30) ja mittaus/kuvavertailu
+- Piirto kulkee WebGL-shimin (`src/pgl.js`, esikuva esep/lone-operator `012-gl.js`) kautta; `?gl=0` = pelkkä Canvas 2D (myös automaattinen varajärjestelmä). Yhdistetty `main`iin v2.30:ssä (Esko hyväksyi); haara `exp/webgl` säilytetään. S21: 60 fps myös stressiajoissa, tulokset `tests/v2/perf/README.md`. Muista: main-push julkaisee itch.io:hon.
 - `src/pperf.js` (build liimaa ennen p7:ää): `?perf=1` FPS-overlay (näppäin I), `?go=yard|snow` aloittaa kentän itse, `?rec=1&auto=1&stop=30` lokiajo (rivi/s, SPIKE >25 ms, TOTAL) joka tallentuu lataustiedostoksi `konehomma_run_*.txt` (puhelin: `adb pull /sdcard/Download/konehomma_run_*.txt`). Autopilotti ajaa ympyrää, vaihtaa konetta 8 s välein ja murskaa Tietyössä lohkareen 3 s välein (kivet ~800). `window.__gl = true` -lippu näkyy overlayssä (GL/2D) kun GL-piirto tulee.
 - `python3 tests/v2/perfrun.py yard|snow [s]` ajaa lokiajon headlessinä (vain toimivuus, FPS ei kerro mitään).
 - `python3 tests/v2/shots.py <kansio> [gl=3]` ottaa deterministiset kuvat (siemennetty Math.random + käsin ajettu rAF) kentistä ja koneista; `python3 tests/v2/shotdiff.py A B` vertaa kansioita pikseleittäin ja kirjoittaa `diff_*.png`. Kaksi ajoa samalla koodilla = identtiset kuvat. GL-vaiheessa verrataan GL-kuvia 2D-kuviin.
