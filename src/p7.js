@@ -208,10 +208,10 @@ function render() {
     ctx.fillStyle = l.dot || 'rgba(255,240,190,0.35)'; ctx.beginPath(); ctx.arc(q[0], q[1], l.r || 3, 0, 6.283); ctx.fill();
   }
   ctx.restore();
-  for (const k of smoke) {
-    const q = P([k.x, k.y, k.z]), f = k.age / k.life, sz = Math.round(k.sz + f * 9);
-    ctx.globalAlpha = k.a * (1 - f) * Math.min(1, k.age * 6); ctx.fillStyle = f < 0.5 ? '#16161a' : '#34343a';
-    ctx.fillRect(q[0] - (sz >> 1), q[1] - (sz >> 1), sz, sz);
+  for (const k of smoke) {                       // pehmeä pakokaasu: säteisgradienttisprite, kasvaa ja haalenee
+    const q = P([k.x, k.y, k.z]), f = k.age / k.life, r = k.sz * 1.7 + f * 10, spr = smokeSpr[Math.min(SMK_N - 1, (f * SMK_N) | 0)];
+    ctx.globalAlpha = Math.min(1, k.a * 1.05) * (1 - f * f) * Math.min(1, k.age * 5);
+    ctx.drawImage(spr, q[0] - r, q[1] - r, r * 2, r * 2);
   }
   ctx.globalAlpha = 1;
   if (snowy) drawHoldBar();                    // irroitus-palkki
@@ -219,6 +219,13 @@ function render() {
   if (snowy) { drawDavidGuide(); drawCelebration(); }
 }
 
+const SMK_N = 5, smokeSpr = [];
+for (let i = 0; i < SMK_N; i++) {              // tumma -> vaaleampi harmaa, reunat pehmeät
+  const c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d');
+  const t = i / (SMK_N - 1), v = Math.round(24 + t * 56), gr = g.createRadialGradient(24, 24, 0, 24, 24, 24);
+  gr.addColorStop(0, `rgba(${v},${v},${v + 6},0.95)`); gr.addColorStop(0.45, `rgba(${v},${v},${v + 6},0.55)`); gr.addColorStop(1, `rgba(${v},${v},${v + 6},0)`);
+  g.fillStyle = gr; g.fillRect(0, 0, 48, 48); smokeSpr.push(c);
+}
 /* ---------- levels and the start menu ---------- */
 const hint = document.getElementById('hint');
 const HINT_SNOW = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> työkalu / vaihto · <b>pidä pohjassa</b> irrota · <b>Del PgDn</b> lingon suunta · <b class="num">1 2</b> traktori · <b>M</b> valikko';
@@ -373,5 +380,5 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, HB, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, rocks, balls, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
+window.__game = { smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, HB, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, rocks, balls, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
 })();
