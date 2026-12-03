@@ -65,7 +65,8 @@ const PF = (() => {
     if (t - o.sec >= 1000) {
       const n = o.n || 1, avg = o.fr.reduce((a, b) => a + b, 0) / (o.fr.length || 1);
       const line = `s=${Math.round((t - o.t0) / 1000)} fps=${(1000 / avg).toFixed(1)} iv=${avg.toFixed(1)} p95=${pct(o.fr, 0.95).toFixed(0)} max=${Math.max(...o.fr).toFixed(0)} upd=${(o.upd / n).toFixed(1)} rnd=${(o.rnd / n).toFixed(1)} balls=${balls.length}`;
-      if (o.rec) pr(line);
+      let gs = ''; if (ctx.glStat) { const g = ctx.glStat; gs = ` fl=${(g.flushes / (o.fr.length || 1)).toFixed(1)} vt=${Math.round(g.verts / (o.fr.length || 1))} up=${g.uploads} st=${(g.fsten/(o.fr.length||1)).toFixed(0)} cl=${(g.fclip/(o.fr.length||1)).toFixed(0)} tx=${(g.ftex/(o.fr.length||1)).toFixed(0)} cp=${(g.fcap/(o.fr.length||1)).toFixed(0)} upMB=${(g.upBytes / 1048576).toFixed(1)}`; g.flushes = g.verts = g.uploads = g.upBytes = g.fsten = g.fclip = g.ftex = g.fbig = g.fcap = 0; }
+      if (o.rec) pr(line + gs);
       if (o.el && o.vis) o.el.textContent = info() + '\n' + line.replace(/ /g, '  ');
       o.fr = []; o.upd = o.rnd = 0; o.n = 0; o.sec = t;
     }

@@ -28,7 +28,7 @@ function glMake(cv) {
     const pc = document.createElement('canvas'), pg = pc.getContext('webgl', { stencil: true });
     if (!pg || pg.getParameter(pg.MAX_TEXTURE_SIZE) < 2600) return null;
     build(pg);
-    gl = cv.getContext('webgl', { alpha: false, antialias: true, stencil: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+    gl = cv.getContext('webgl', { alpha: false, antialias: !/[?&]glaa=0\b/.test(location.search), stencil: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
     if (!gl) return null;
   } catch (e) { return null; }
   const prog = build(gl); gl.useProgram(prog);
@@ -40,7 +40,7 @@ function glMake(cv) {
   gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 8);
   gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 20, 16);
   let n = 0, curTex = null, bound = null, curBlend = 0, lastW = 0, lastH = 0, clipOn = false;
-  const stat = { flushes: 0, verts: 0, uploads: 0, upBytes: 0 };
+  const stat = { fsten: 0, fclip: 0, ftex: 0, fbig: 0, fcap: 0, flushes: 0, verts: 0, uploads: 0, upBytes: 0 };
 
   /* ----- tekstuurit: pienet spritet jaetaan atlakseen, isot (maa, jäljet, lumikerrokset) saavat oman ----- */
   const newTex = (w, h) => {
@@ -76,8 +76,9 @@ function glMake(cv) {
     IM.set(img, r); return r;
   };
   let scratch = null, sg = null;
+  const NODIRTY = /[?&]gldirty=0\b/.test(location.search);
   const applyDirty = r => {                                              // muuttunut alue isoon tekstuuriin
-    const d = r.dr; r.dr = null; if (!d) return;
+    const d = r.dr; r.dr = null; if (!d || NODIRTY) return;
     const w = d.x1 - d.x0 + 1, h = d.y1 - d.y0 + 1; if (w <= 0 || h <= 0) return;
     flush();
     if (!scratch) { scratch = document.createElement('canvas'); sg = scratch.getContext('2d'); }
@@ -98,9 +99,9 @@ function glMake(cv) {
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, F.subarray(0, n * 5)); gl.drawArrays(gl.TRIANGLES, 0, n);
     stat.flushes++; stat.verts += n; n = 0;
   };
-  const use = (t, bl) => { if ((t !== curTex || bl !== curBlend) && n) flush(); curTex = t; curBlend = bl; };
+  const use = (t, bl) => { if ((t !== curTex || bl !== curBlend) && n) { stat.ftex++; flush(); } curTex = t; curBlend = bl; };
   const vtx = (x, y, u, v, c) => { const o = n * 5; F[o] = x; F[o + 1] = y; F[o + 2] = u; F[o + 3] = v; U[o + 4] = c; n++; };
-  const room = k => { if (n + k > CAP) flush(); };
+  const room = k => { if (n + k > CAP) { stat.fcap++; flush(); } };
 
   /* ----- väri ----- */
   const CC = new Map(); let cx2 = null;
@@ -157,7 +158,7 @@ function glMake(cv) {
     if (x === undefined) { x = 0; y = 0; w = img.width; h = img.height; }
     const x0 = Math.max(0, Math.floor(x)), y0 = Math.max(0, Math.floor(y)), x1 = Math.min(img.width - 1, Math.ceil(x + w)), y1 = Math.min(img.height - 1, Math.ceil(y + h));
     if (x1 < x0 || y1 < y0) return;
-    if (!r.big) { flush(); gl.bindTexture(gl.TEXTURE_2D, r.t); bound = r.t; gl.texSubImage2D(gl.TEXTURE_2D, 0, r.ax, r.ay, gl.RGBA, gl.UNSIGNED_BYTE, img); return; }
+    if (!r.big) { stat.fbig++; flush(); gl.bindTexture(gl.TEXTURE_2D, r.t); bound = r.t; gl.texSubImage2D(gl.TEXTURE_2D, 0, r.ax, r.ay, gl.RGBA, gl.UNSIGNED_BYTE, img); return; }
     if (r.dr) { r.dr.x0 = Math.min(r.dr.x0, x0); r.dr.y0 = Math.min(r.dr.y0, y0); r.dr.x1 = Math.max(r.dr.x1, x1); r.dr.y1 = Math.max(r.dr.y1, y1); } else r.dr = { x0, y0, x1, y1 };
   };
 
@@ -190,9 +191,86 @@ function glMake(cv) {
     const m = p.length / 2; room((m - 2) * 3);
     for (let i = 1; i < m - 1; i++) { vtx(p[0], p[1], tu, tv, c); vtx(p[i * 2], p[i * 2 + 1], tu, tv, c); vtx(p[i * 2 + 2], p[i * 2 + 3], tu, tv, c); }
   };
+  const earTris = p => {                                                 // yksinkertainen monikulmio -> kolmiot (korvaleikkaus), null jos ei onnistu
+    let m = p.length / 2; if (m < 3 || m > 80) return null;
+    const X = [], Y = [];
+    for (let i = 0; i < m; i++) { const x = p[i * 2], y = p[i * 2 + 1]; if (X.length && Math.abs(x - X[X.length - 1]) < 1e-6 && Math.abs(y - Y[Y.length - 1]) < 1e-6) continue; X.push(x); Y.push(y); }
+    while (X.length > 1 && Math.abs(X[0] - X[X.length - 1]) < 1e-6 && Math.abs(Y[0] - Y[Y.length - 1]) < 1e-6) { X.pop(); Y.pop(); }
+    m = X.length; if (m < 3) return null;
+    let ar = 0; for (let i = 0; i < m; i++) { const j = (i + 1) % m; ar += X[i] * Y[j] - X[j] * Y[i]; }
+    if (Math.abs(ar) < 1e-9) return null;
+    const sg = ar > 0 ? 1 : -1, idx = []; for (let i = 0; i < m; i++) idx.push(i);
+    const out = []; let guard = m * m + 10;
+    while (idx.length > 3 && guard-- > 0) {
+      let found = false;
+      for (let q = 0; q < idx.length; q++) {
+        const a = idx[(q + idx.length - 1) % idx.length], b = idx[q], c = idx[(q + 1) % idx.length];
+        const cr = ((X[b] - X[a]) * (Y[c] - Y[b]) - (Y[b] - Y[a]) * (X[c] - X[b])) * sg;
+        if (cr <= 1e-9) continue;
+        let ok = true;
+        for (const k of idx) {
+          if (k === a || k === b || k === c) continue;
+          const d1 = ((X[b] - X[a]) * (Y[k] - Y[a]) - (Y[b] - Y[a]) * (X[k] - X[a])) * sg, d2 = ((X[c] - X[b]) * (Y[k] - Y[b]) - (Y[c] - Y[b]) * (X[k] - X[b])) * sg, d3 = ((X[a] - X[c]) * (Y[k] - Y[c]) - (Y[a] - Y[c]) * (X[k] - X[c])) * sg;
+          if (d1 >= -1e-9 && d2 >= -1e-9 && d3 >= -1e-9) { ok = false; break; }
+        }
+        if (!ok) continue;
+        out.push(X[a], Y[a], X[b], Y[b], X[c], Y[c]); idx.splice(q, 1); found = true; break;
+      }
+      if (!found) return null;
+    }
+    if (idx.length === 3) out.push(X[idx[0]], Y[idx[0]], X[idx[1]], Y[idx[1]], X[idx[2]], Y[idx[2]]);
+    return out;
+  };
+  const triFill = (t, c) => { room(t.length / 2); for (let i = 0; i < t.length; i += 2) vtx(t[i], t[i + 1], WH.u, WH.v, c); };
+  const noOverlap = ps => {                                              // bbox:t erillään -> ei päällekkäisyyttä
+    const bb = ps.map(p => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); } return [x0, y0, x1, y1]; });
+    for (let i = 0; i < bb.length; i++) for (let j = i + 1; j < bb.length; j++) if (bb[i][0] < bb[j][2] && bb[j][0] < bb[i][2] && bb[i][1] < bb[j][3] && bb[j][1] < bb[i][3]) return false;
+    return true;
+  };
+  const area2 = p => { let a = 0; const m = p.length / 2; for (let i = 0; i < m; i++) { const j = (i + 1) % m; a += p[i * 2] * p[j * 2 + 1] - p[j * 2] * p[i * 2 + 1]; } return a; };
+  const clipHalf = (p, ax, ay, bx, by, sg, keepInside) => {            // puolitaso reunan a->b vasen/oikea puoli (sg = kuvion kierto)
+    const out = [], m = p.length / 2, f = (x, y) => ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) * sg;
+    for (let i = 0; i < m; i++) {
+      const x0 = p[i * 2], y0 = p[i * 2 + 1], x1 = p[((i + 1) % m) * 2], y1 = p[((i + 1) % m) * 2 + 1];
+      let d0 = f(x0, y0), d1 = f(x1, y1); if (!keepInside) { d0 = -d0; d1 = -d1; }
+      if (d0 >= 0) out.push(x0, y0);
+      if ((d0 >= 0) !== (d1 >= 0)) { const t = d0 / (d0 - d1); out.push(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t); }
+    }
+    return out;
+  };
+  const subtractConvex = (pc, q) => {                                   // pc (kupera) miinus q (kupera) -> kupera palaset
+    const m = q.length / 2, sg = area2(q) > 0 ? 1 : -1, res = []; let rest = pc;
+    for (let e = 0; e < m && rest.length >= 6; e++) {
+      const ax = q[e * 2], ay = q[e * 2 + 1], bx = q[((e + 1) % m) * 2], by = q[((e + 1) % m) * 2 + 1];
+      const o = clipHalf(rest, ax, ay, bx, by, sg, false); if (o.length >= 6) res.push(o);
+      rest = clipHalf(rest, ax, ay, bx, by, sg, true);
+    }
+    return res;
+  };
+  const unionPieces = ps => {                                            // kupera yhdiste: jokainen kuvio miinus aiemmat -> kupera palaset
+    const sg = area2(ps[0]) > 0 ? 1 : -1, res = [];
+    for (let i = 0; i < ps.length; i++) {
+      if ((area2(ps[i]) > 0 ? 1 : -1) !== sg) return null;
+      let pieces = [ps[i]];
+      for (let j = 0; j < i; j++) {
+        const q = ps[j], m = q.length / 2, next = []; 
+        for (const pc of pieces) {
+          let rest = pc;
+          for (let e = 0; e < m && rest.length >= 6; e++) {
+            const ax = q[e * 2], ay = q[e * 2 + 1], bx = q[((e + 1) % m) * 2], by = q[((e + 1) % m) * 2 + 1];
+            const outP = clipHalf(rest, ax, ay, bx, by, sg, false); if (outP.length >= 6) next.push(outP);
+            rest = clipHalf(rest, ax, ay, bx, by, sg, true);
+          }
+        }
+        pieces = next; if (pieces.length > 12) return null;
+      }
+      for (const pc of pieces) res.push(pc);
+    }
+    return res;
+  };
   const stencilNormal = () => { if (clipOn) { gl.enable(gl.STENCIL_TEST); gl.stencilMask(0); gl.stencilFunc(gl.EQUAL, 1, 1); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); } else gl.disable(gl.STENCIL_TEST); };
   const fillStencil = (subs, c) => {                                     // mielivaltainen / reikäinen monikulmio: stencil (even-odd) + peittosuorakulmio
-    flush(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    stat.fsten++; flush(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const p of subs) for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); }
     if (x1 < x0) return;
     gl.enable(gl.STENCIL_TEST); gl.colorMask(false, false, false, false); gl.stencilMask(2); gl.stencilFunc(gl.ALWAYS, 0, 2); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT);
@@ -204,10 +282,24 @@ function glMake(cv) {
   S.fill = rule => {
     const c = pack(parseCol(S.fillStyle), S.globalAlpha), ps = sub.filter(p => p.length >= 6);
     if (!ps.length) return;
-    if (ps.length === 1 && convex(ps[0])) { use(WH.t, bl()); fan(ps[0], c, 0, WH.u, WH.v); } else fillStencil(ps, c);
+    if (ps.length === 1 && convex(ps[0])) { use(WH.t, bl()); fan(ps[0], c, 0, WH.u, WH.v); return; }
+    if (ps.length === 1 || noOverlap(ps)) {
+      const ts = []; let okAll = true;
+      for (const p of ps) { if (convex(p)) { const m = p.length / 2, t = []; for (let i = 1; i < m - 1; i++) t.push(p[0], p[1], p[i * 2], p[i * 2 + 1], p[i * 2 + 2], p[i * 2 + 3]); ts.push(t); } else { const t = earTris(p); if (!t) { okAll = false; break; } ts.push(t); } }
+      if (okAll) { use(WH.t, bl()); for (const t of ts) triFill(t, c); return; }
+    }
+    if (rule === 'evenodd' && ps.length === 2 && ps.every(convex)) {
+      const pcs = subtractConvex(ps[0], ps[1]).concat(subtractConvex(ps[1], ps[0]));
+      use(WH.t, bl()); for (const q of pcs) fan(q, c, 0, WH.u, WH.v); return;
+    }
+    if (rule !== 'evenodd' && ps.length <= 4 && ps.every(convex)) {
+      const pcs = unionPieces(ps);
+      if (pcs) { use(WH.t, bl()); for (const q of pcs) if (q.length >= 6) fan(q, c, 0, WH.u, WH.v); return; }
+    }
+    fillStencil(ps, c);
   };
   S.clip = () => {
-    const ps = sub.filter(p => p.length >= 6); flush();
+    const ps = sub.filter(p => p.length >= 6); stat.fclip++; flush();
     gl.enable(gl.STENCIL_TEST); gl.stencilMask(0xff); gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT);
     gl.colorMask(false, false, false, false); gl.stencilMask(1); gl.stencilFunc(gl.ALWAYS, 1, 1); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
     use(WH.t, 0); for (const p of ps) if (convex(p)) fan(p, 0, 0, WH.u, WH.v); flush();
