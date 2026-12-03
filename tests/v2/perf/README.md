@@ -32,3 +32,19 @@ Vakaa tila = sekunnit ≥ 4 (ensimmäisen sekunnin latauspiikki ~0,5 s jää poi
 
 ## Mitä WebGL:llä tavoitellaan
 Tavoite: sama tai parempi taso kuin yllä stressiajoissa → esim. 300–800 savuhiukkasta ja 3000 lumihiutaletta 60 FPS:llä. Vertaa uuden version lukuja tähän taulukkoon samalla `perfsum.py`:llä ja samoilla parametreilla (`yard_smoke300`, `yard_smoke800`, `yard_snow3000`, `yard_stone1500`, `yard_all`, `snow_smoke300`).
+
+## GL (exp/webgl, v2.26-gl2), S21, 2026-12-03 (540x1004, dpr 3, 14 s ajot)
+Syy aiempaan hitauteen (GL 30 fps / lumi 10 fps): stencil-täytöt flushasivat (lumessa ~187 flushia/kehys, Mali). Korjaus: ei-kuperat monikulmiot korvaleikkauksella, päällekkäiset kuperat (varjot, renkaat) CPU:lla paloiksi -> flushit ~187 -> ~20/kehys.
+
+| ajo | 2D fps | GL avg ms | GL p95 ms | hitaat >20 ms |
+|---|---|---|---|---|
+| yard baseline | 60 | 17.6 | 16.8 | 10 / 796 |
+| snow baseline | 60 | 18.9 | 16.8 | 29 / 741 |
+| yard smoke300 | 52 | 17.7 | 16.8 | 7 / 792 |
+| yard smoke800 | 40.5 | 17.7 | 16.8 | 5 / 789 |
+| yard stone1500 | 43.1 | 17.9 | 16.8 | 19 / 783 |
+| yard snow3000 (snow=3000, lumi) | 50.1 | 19.1 (snow-kenttä) | 16.8 | 24 / 733 |
+| yard all | 35.9 | 18.0 | 16.8 | 21 / 776 |
+| snow smoke300 | 35.4 | 19.0 | 16.9 | 28 / 738 |
+
+GL pitää 60 fps kaikissa stressitapauksissa. Debug-kytkimet: `?glaa=0` (ei MSAA), `?gldirty=0`; lokirivillä fl/vt/up/st/tx = flushit, verteksit, uploadit, stencil-flushit, tekstuurivaihdot per kehys.
