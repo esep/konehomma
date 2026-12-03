@@ -154,8 +154,14 @@ function followCam(dt) {
   if (!camInit) { camX = tx; camY = ty; camInit = true; }
   const k = Math.min(1, dt * 3.5); camX += (tx - camX) * k; camY += (ty - camY) * k;
 }
+function crusherSnd(on) {                            // murskaimen käyntiääni: kovempi lähellä ja kun kiveä murskataan (Derrick McKinnon, Pixabay)
+  toolSnd('crusher', 'murskain', on, 0.0001, true);
+  const o = TS.crusher; if (!o || !AC) return;
+  const d = Math.hypot(active.x - CR.x, active.y - CR.y), v = 0.1 + 0.5 * Math.max(0, 1 - d / 22) + (CR.burst > 0 || CR.shake > 0.15 ? 0.25 : 0);
+  o.g.gain.setTargetAtTime(v, AC.currentTime, 0.25);
+}
 function update(dt) {
-  riverStep(dt); dustStep(dt);
+  riverStep(dt); dustStep(dt); crusherSnd(scene === 'yard');
   if (scene === 'snow') { updateSnow(dt); return; }
   time += dt;
   gridBuild();

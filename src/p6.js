@@ -302,8 +302,11 @@ function buildTractor(parts) {
     sp([[-0.66, 1.26], [-0.46, 1.26], [-0.46, 1.32], [-0.66, 1.32]], COL.DK2, 0.8);          // door handle
     parts.push({ k: skinK[sg] = depth(W(-0.7, sg * 0.79, 1.7)) + 0.1, polys });
   }
+  const rf0 = parts.length;
   box(-1.55, 0.1, -0.86, 0.86, 2.25, 2.38, COL.ROOF);             // roof
+  const rf1 = parts.length;
   box(-1.2, -0.6, -0.3, 0.3, 2.38, 2.44, COL.DK2);                // roof vent
+  { let rk = -1e9; for (let i = rf0; i < rf1; i++) rk = Math.max(rk, parts[i].k); for (let i = rf1; i < parts.length; i++) parts[i].k = Math.max(parts[i].k, rk + 0.05); }   // luukku näkyy aina katon päällä
   for (const sg of [1, -1]) {                                      // mudguards: the near one is drawn over the cab side skin
     const m0 = parts.length;
     box(-1.6, -0.1, ...sv(0.84, 1.24, sg), 1.34, 1.42, COL.FEND, 0.05);
