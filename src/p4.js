@@ -34,14 +34,16 @@ function oneShot(name, vol) {                        // nosturin tartunta (kiinn
   s.connect(g).connect(master); s.start(AC.currentTime);
 }
 let lastRock = -9, lastPebble = -9;
-function rockSnd(kind, v) {                          // kivi putoaa lavalle tai maahan: lohkare = yksittäinen kolahdus, pienet kivet = kivien rahina (Pixabay, freesound_community)
+function rockSnd(kind, v, noThump) {                          // kivi putoaa lavalle/maahan tai menee kauhaan: lohkare = kolahdus + thump, pienet kivet = rahina (Pixabay, freesound_community)
   if (!AC || !TB.kivi1) { thud(v); return; }
-  const t = AC.currentTime, big = kind === 'big'; if (t - (big ? lastRock : lastPebble) < (big ? 0.08 : 0.14)) return; if (big) lastRock = t; else lastPebble = t;
+  const t = AC.currentTime, big = kind === 'big'; if (t - (big ? lastRock : lastPebble) < (big ? 0.08 : 0.12)) return; if (big) lastRock = t; else lastPebble = t;
   const s = AC.createBufferSource(), g = AC.createGain();
-  if (big) { s.buffer = TB['kivi' + (1 + Math.floor(Math.random() * 4))]; s.playbackRate.value = 0.92 + Math.random() * 0.16; g.gain.value = 0.3 + 0.45 * v; s.connect(g).connect(master); s.start(t); }
-  else {
-    s.buffer = TB.kivit; s.playbackRate.value = 1.05 + Math.random() * 0.3; g.gain.setValueAtTime(0.12 + 0.28 * v, t); g.gain.linearRampToValueAtTime(0.0001, t + 0.34);
-    s.connect(g).connect(master); s.start(t, Math.random() * 0.8, 0.35);
+  if (big) {
+    s.buffer = TB['kivi' + (1 + Math.floor(Math.random() * 4))]; s.playbackRate.value = 0.92 + Math.random() * 0.16; g.gain.value = 0.6 + 0.4 * v; s.connect(g).connect(master); s.start(t);
+    if (TB.thump && !noThump) { const s2 = AC.createBufferSource(), g2 = AC.createGain(); s2.buffer = TB.thump; s2.playbackRate.value = 0.95 + Math.random() * 0.12; g2.gain.value = 0.35 + 0.5 * v; s2.connect(g2).connect(master); s2.start(t); }
+  } else {
+    s.buffer = TB.kivit; s.playbackRate.value = 1.0 + Math.random() * 0.3; g.gain.setValueAtTime(0.45 + 0.4 * v, t); g.gain.linearRampToValueAtTime(0.0001, t + 0.3);
+    s.connect(g).connect(master); s.start(t, Math.random() * 0.25, 0.32);
   }
 }
 function bump(sp) {                                  // törmäys: kone pysähtyi esteeseen
@@ -124,9 +126,9 @@ function soundStep(dt, moving, blow) {
 
 /* ---------- update ---------- */
 const dustP = [], DUSTN = 260;               // pehmeät pölyt/lumipöllyt: kind 0 = hiekka, 1 = lumi
-function puff(x, y, z, vx, vy, vz, sz, life, a, kind) {
+function puff(x, y, z, vx, vy, vz, sz, life, a, kind, g, grow, sc) {     // g = painovoima (lumilingon pöllyt seuraavat heitetyn lumen kaarta), grow/sc = koon kasvu ja kerroin
   if (dustP.length >= DUSTN) return;
-  dustP.push({ x, y, z, vx, vy, vz, age: 0, life, sz, a, kind });
+  dustP.push({ x, y, z, vx, vy, vz, age: 0, life, sz, a, kind, g: g || 0, grow: grow === undefined ? 9 : grow, sc: sc || 2.6 });
 }
 function wheelDust(m, snow) {                // pyöristä nousee pölyä: hiekalla hiekan, lumella lumen väristä; ei tiellä eikä nurmella
   const sp = Math.abs(m.speed); if (sp < 0.4 || dustP.length > DUSTN - 16) return;
@@ -142,8 +144,8 @@ function wheelDust(m, snow) {                // pyöristä nousee pölyä: hieka
 }
 function dustStep(dt) {
   for (let i = dustP.length - 1; i >= 0; i--) {
-    const k = dustP[i]; k.age += dt; k.x += k.vx * dt; k.y += k.vy * dt; k.z += k.vz * dt; k.vz *= 1 - 1.5 * dt;
-    if (k.age >= k.life) { dustP[i] = dustP[dustP.length - 1]; dustP.pop(); }
+    const k = dustP[i]; k.age += dt; k.x += k.vx * dt; k.y += k.vy * dt; k.z += k.vz * dt; if (k.g) k.vz -= k.g * dt; else k.vz *= 1 - 1.5 * dt;
+    if (k.age >= k.life || (k.g && k.z <= 0)) { dustP[i] = dustP[dustP.length - 1]; dustP.pop(); }
   }
 }
 let camX = 0, camY = 0, camInit = false, time = 0, holeTimer = 0, sparks = [], smoke = [];
@@ -249,7 +251,7 @@ function update(dt) {
       if (tip[2] < 1.0) for (const r of rocks) {
         if (r.st !== 'rest') continue;
         if (Math.min(Math.hypot(r.x - tip[0], r.y - tip[1], r.z - tip[2]), Math.hypot(r.x - mid[0], r.y - mid[1], r.z - mid[2])) > 0.62) continue;
-        E.rock = r; r.st = 'ebkt'; r.lt = 0; r.sx = r.x; r.sy = r.y; r.sz = r.z; plop(); break;
+        E.rock = r; r.st = 'ebkt'; r.lt = 0; r.sx = r.x; r.sy = r.y; r.sz = r.z; rockSnd('big', 0.6, true); break;
       }
     }
     if (E.state === 2 && tm > 0.01) {          // scooping sweep picks up dirt near the teeth
@@ -259,7 +261,7 @@ function update(dt) {
         const d1 = Math.hypot(b.x - tip[0], b.y - tip[1], b.z - tip[2]), d2 = Math.hypot(b.x - mid[0], b.y - mid[1], b.z - mid[2]);
         if (Math.min(d1, d2) > 0.45) continue;
         const slot = E.slots.indexOf(null); if (slot < 0) break;
-        E.slots[slot] = b; b.st = 'ebkt'; b.lt = 0; b.sx = b.x; b.sy = b.y; b.sz = b.z; plop();
+        E.slots[slot] = b; b.st = 'ebkt'; b.lt = 0; b.sx = b.x; b.sy = b.y; b.sz = b.z; rockSnd('small', 0.7);
       }
     }
     if (E.state === 1 && tm < 1e-3) E.state = 2;                 // down -> scoop -> up with the load, all by itself
@@ -326,7 +328,7 @@ function update(dt) {
       const dx = b.x - L.x, dy = b.y - L.y, lu = dx * c + dy * s, lv = -dx * s + dy * c;
       if (bucketLow && lu > Tu - 0.05 && lu < Tu + 0.85 && Math.abs(lv) < 0.84 && b.z < Tw + 0.45) {
         const slot = canScoop && b.st === 'rest' ? L.slots.indexOf(null) : -1;
-        if (slot >= 0) { L.slots[slot] = b; b.st = 'bkt'; b.lt = 0; b.sx = b.x; b.sy = b.y; b.sz = b.z; plop(); continue; }
+        if (slot >= 0) { L.slots[slot] = b; b.st = 'bkt'; b.lt = 0; b.sx = b.x; b.sy = b.y; b.sz = b.z; rockSnd('small', 0.7); continue; }
         if (Math.abs(L.speed) > 0.03) push(LF, b, Tu - 0.05, Tu + 0.85, 0.84, lu, lv);
         continue;
       }
@@ -355,7 +357,7 @@ function update(dt) {
     const dx = r.x - L.x, dy = r.y - L.y, lu = dx * c + dy * s, lv = -dx * s + dy * c;
     if (bucketLow && lu > Tu - 0.05 && lu < Tu + 0.95 && Math.abs(lv) < 0.94 && r.z < Tw + 0.7) {
       const slot = canScoop && r.st === 'rest' ? L.rk.indexOf(null) : -1;
-      if (slot >= 0) { L.rk[slot] = r; r.st = 'lbkt'; r.lt = 0; r.sx = r.x; r.sy = r.y; r.sz = r.z; plop(); continue; }
+      if (slot >= 0) { L.rk[slot] = r; r.st = 'lbkt'; r.lt = 0; r.sx = r.x; r.sy = r.y; r.sz = r.z; rockSnd('big', 0.6, true); continue; }
       if (Math.abs(L.speed) > 0.03) pushRock(LF, r, Tu - 0.05, Tu + 0.95, 0.94, lu, lv);
       continue;
     }
@@ -414,13 +416,13 @@ function update(dt) {
           const h = supBed(b, b.pw + 0.1);
           if (b.pw <= h) {
             const imp = -b.vz; settleBed(b); b.st = 'bed'; b.vx = b.vy = b.vz = 0; truck.bed.push(b);
-            if (imp > 1.5) rockSnd('small', Math.min(1, imp / 5));
+            if (imp > 0.8) rockSnd('small', Math.min(1, 0.3 + imp / 5));
           }
           continue;
         }
       }
       const h = sup(b, b.z + 0.1);
-      if (b.z <= h) { const imp = -b.vz; settle(b); b.st = 'rest'; gridAdd(b); b.vx = b.vy = b.vz = 0; if (imp > 2) rockSnd('small', Math.min(1, imp / 6)); }
+      if (b.z <= h) { const imp = -b.vz; settle(b); b.st = 'rest'; gridAdd(b); b.vx = b.vy = b.vz = 0; if (imp > 1.2) rockSnd('small', Math.min(1, 0.3 + imp / 6)); }
     } else if (b.st === 'rest') {
       if (sup(b, b.z - 0.02) < b.z - 0.03) { b.st = 'fall'; b.vz = 0; }
     }

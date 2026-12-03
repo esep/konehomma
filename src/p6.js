@@ -179,7 +179,7 @@ function blowStep(T, dt) {                      // rear blower cuts the snow beh
       const dust = Math.random() < 0.2, sp = dust ? 0.8 + Math.random() : 6.4 + Math.random() * 1.6, an = out[3] + (Math.random() - 0.5) * 0.22;
       flakes.push({ x: out[0], y: out[1], z: out[2], vx: Math.cos(an) * sp + c * T.speed * 0.6, vy: Math.sin(an) * sp + s * T.speed * 0.6,
         vz: dust ? 0.8 + Math.random() * 1.2 : 3.0 + Math.random() * 0.9, d: dust, c: Math.random() < 0.5 });
-      if (!dust && Math.random() < 0.3) { const f = flakes[flakes.length - 1]; puff(f.x, f.y, f.z, f.vx * 0.4, f.vy * 0.4, f.vz * 0.35, 3 + Math.random() * 2, 0.7 + Math.random() * 0.6, 0.5, 1); }   // pehmeä lumipilvi lingon suulla
+      if (!dust && Math.random() < 0.55) { const f = flakes[flakes.length - 1]; puff(f.x, f.y, f.z, f.vx * (0.95 + Math.random() * 0.1), f.vy * (0.95 + Math.random() * 0.1), f.vz * (0.95 + Math.random() * 0.1), 2.4 + Math.random(), 0.4 + Math.random() * 0.3, 0.85, 1, 8, 3, 1.9); }   // pöllyävä lumi seuraa heitetyn lumen kaarta ja haihtuu nopeasti
     }
     if (sn && Math.random() < 0.4) {           // a puff of loose snow at the blower
       const [x, y] = L2W(-3.0, (Math.random() - 0.5) * 1.6);
@@ -247,7 +247,7 @@ function updateSnow(dt) {
     f.vz -= 8 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt;
     if (bedHit(f)) { flakes[i] = flakes[flakes.length - 1]; flakes.pop(); continue; }     // lumi putosi kärryn lavalle
     if (f.z > 0) flakeWall(f, ox, oy);
-    if (f.z <= 0) { if (!f.d) { addBank(f.x, f.y); if (Math.random() < 0.12) puff(f.x, f.y, 0.2, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, 0.4, 3.5, 0.7, 0.5, 1); } flakes[i] = flakes[flakes.length - 1]; flakes.pop(); }
+    if (f.z <= 0) { if (!f.d) { addBank(f.x, f.y); if (Math.random() < 0.12) puff(f.x, f.y, 0.2, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, 0.4, 3.5, 0.4, 0.5, 1); } flakes[i] = flakes[flakes.length - 1]; flakes.pop(); }
   }
 
   // exhaust smoke
