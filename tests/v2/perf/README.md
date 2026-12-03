@@ -43,8 +43,8 @@ Syy aiempaan hitauteen (GL 30 fps / lumi 10 fps): stencil-täytöt flushasivat (
 | yard smoke300 | 52 | 17.7 | 16.8 | 7 / 792 |
 | yard smoke800 | 40.5 | 17.7 | 16.8 | 5 / 789 |
 | yard stone1500 | 43.1 | 17.9 | 16.8 | 19 / 783 |
-| yard snow3000 (snow=3000, lumi) | 50.1 | 19.1 (snow-kenttä) | 16.8 | 24 / 733 |
-| yard all | 35.9 | 18.0 | 16.8 | 21 / 776 |
-| snow smoke300 | 35.4 | 19.0 | 16.9 | 28 / 738 |
+| yard snow3000 | 50.1 | 17.6 | 16.8 | 6 / 794 |
+| yard all (smoke 600, snow 2000, stone 1000) | 35.9 | 17.9 | 16.8 | 18 / 782 |
+| snow smoke300 (+snow 2000) | 35.4 | 19.0 | 16.8 | 24 / 738 |
 
 GL pitää 60 fps kaikissa stressitapauksissa. Debug-kytkimet: `?glaa=0` (ei MSAA), `?gldirty=0`; lokirivillä fl/vt/up/st/tx = flushit, verteksit, uploadit, stencil-flushit, tekstuurivaihdot per kehys.
