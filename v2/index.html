@@ -4307,7 +4307,7 @@ function bakeShadows() {
     ctx.fillStyle = 'rgba(30,44,90,0.2)';
     for (const s of SHAD) {                                 // building shadows: hull of the footprint and the footprint shifted away from the light
       if (s.rings) {                                       // puun varjo: kehät eri korkeuksilla ja latvan kärki, näiden ympäri vedetty kupera kuori
-        const q0 = P([s.x, s.y, 0]); if (q0[0] < -260 || q0[0] > IW + 260 || q0[1] < -200 || q0[1] > IH + 200) continue;
+        const q0 = P([s.x, s.y, 0]); if (q0[0] < -260 || q0[0] > SCW / SRS + 260 || q0[1] < -200 || q0[1] > SCH / SRS + 200) continue;   /* leivotaan koko kartan kokoiselle kankaalle: karsinta kartan, ei ruudun, mukaan */
         const pts = []; for (const [z, r] of s.rings) for (let k = 0; k < 10; k++) { const t = k / 10 * 6.283; pts.push(P([s.x + Math.cos(t) * r - 0.16 * z, s.y + Math.sin(t) * r + 0.45 * z, 0])); }
         if (s.tip != null) pts.push(P([s.x - 0.16 * s.tip, s.y + 0.45 * s.tip, 0]));
         pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
