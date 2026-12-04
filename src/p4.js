@@ -19,7 +19,7 @@ function loadSounds() {
 }
 // one state machine per engine: idle -> start -> run -> decel -> idle (the excavator also has a digging rev)
 // työkaluäänet (kauha, levy, linko) ja törmäys: leikkeet Pixabay-äänistä; pidetään hiljaisina
-const TB = {}, TS = {}; let lastBump = -9, bumpN = 0;
+const TB = {}, TS = {}; let lastBump = -9, bumpN = 0, dragHold = 0;     // dragHold: raahausääni soi niin kauan kuin tämä on > 0 (lohkare tai irrallinen linko/kärry liikkuu työnnettynä)
 function toolSnd(key, name, on, vol, loop) {
   if (!AC || !TB[name]) return; const o = TS[key], t = AC.currentTime;
   if (on && !o) {
@@ -152,7 +152,7 @@ let camX = 0, camY = 0, camInit = false, time = 0, holeTimer = 0, sparks = [], s
 function followCam(dt) {
   const tx = GW / 2 + (active.y - active.x) * TW / 2, ty = (active.x + active.y) * TH / 2 - 18 + (isTouch ? IH * 0.1 : 0);
   if (!camInit) { camX = tx; camY = ty; camInit = true; }
-  const k = Math.min(1, dt * 3.5); camX += (tx - camX) * k; camY += (ty - camY) * k;
+  const k = Math.min(1, dt * (6 + Math.hypot(tx - camX, ty - camY) * 0.02)); camX += (tx - camX) * k; camY += (ty - camY) * k;   // nopeampi seuranta: pieni jälkeenjäänti ajaessa, koneen vaihdossa kamera siirtyy reippaasti
 }
 function crusherSnd(on) {                            // murskaimen käyntiääni: kovempi lähellä ja kun kiveä murskataan (Derrick McKinnon, Pixabay)
   toolSnd('crusher', 'murskain', on, 0.0001, true);
@@ -162,6 +162,7 @@ function crusherSnd(on) {                            // murskaimen käyntiääni
 }
 function update(dt) {
   riverStep(dt); dustStep(dt); crusherSnd(scene === 'yard');
+  dragHold -= dt; toolSnd('drag', 'raahaus', dragHold > 0, 0.5, true);          // raahaus: floraphonic, Pixabay (saumaton silmukka)
   if (scene === 'snow') { updateSnow(dt); return; }
   time += dt;
   gridBuild();
@@ -356,7 +357,8 @@ function update(dt) {
     const mc = Math.cos(m.h), ms = Math.sin(m.h);
     const pf = u1 - lu, pb = lu - u0, pl = vm - lv, pr = lv + vm, mn = Math.min(pf, pb, pl, pr);
     if (mn === pf) lu = u1 + 0.02; else if (mn === pb) lu = u0 - 0.02; else if (mn === pl) lv = vm + 0.02; else lv = -vm - 0.02;
-    r.x = m.x + lu * mc - lv * ms; r.y = m.y + lu * ms + lv * mc;
+    const ox = r.x, oy = r.y; r.x = m.x + lu * mc - lv * ms; r.y = m.y + lu * ms + lv * mc;
+    if (Math.hypot(r.x - ox, r.y - oy) > 0.004) dragHold = 0.15;
   };
   for (const r of rocks) {
     if ((r.st !== 'rest' && r.st !== 'fall') || r.z > 1.3) continue;

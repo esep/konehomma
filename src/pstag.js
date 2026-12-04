@@ -40,7 +40,8 @@ function stagStep(dt) {
   const S = STAG;
   if (S.st === 'wait') { if (tractor.y > HB[0].y1 + 1.0) { S.wt += dt; if (S.wt > STAGC.WAIT) stagVisit(true, true); } return; }   // ensimmäinen vierailu aina vasemmalta, kun traktori on ollut hallin ulkopuolella 12 s
   if (S.st === 'done') { S.idle += dt; if (S.idle > S.nextAt) stagVisit(); return; }
-  const T = foxNear(), d = Math.hypot(S.x - T.x, S.y - T.y), wp = S.wp[S.wi];
+  const dT = Math.hypot(S.x - tractor.x, S.y - tractor.y), dD = Math.hypot(S.x - david.x, S.y - david.y), T = dD < dT ? david : tractor, d = Math.min(dT, dD), wp = S.wp[S.wi];   // lähin kone hirveen (ei ketun) mukaan
+  const shy = STAGC.SHY + Math.min(4, Math.abs(T.speed || 0) * 1.2);               // nopeasti lähestyvä kone pelästyttää aikaisemmin
   S.t += dt; S.et += dt;
   let sp = 0, dir = null;
   if (S.pause > 0) S.pause -= dt;                           // syö paikallaan
@@ -49,9 +50,9 @@ function stagStep(dt) {
     if (td < 0.8) { S.pause = wp[2] || 0; S.wi++; if (S.wi >= S.wp.length) { S.st = 'done'; return; } }
     else { dir = [tx / td, ty / td]; sp = STAGC.WALK; }
   }
-  if (d < STAGC.SHY) S.flee = true;
+  if (d < shy) S.flee = true;
   if (S.flee) {                                             // pelästyy: juoksee pois päin koneesta, valitsee vapaan suunnan (ei jää seinän tai puun taakse jumiin)
-    if (d > STAGC.NEAR) S.flee = false;
+    if (d > shy + 4) S.flee = false;
     else {
       const ax = (S.x - T.x) / (d || 1), ay = (S.y - T.y) / (d || 1); let best = -9, bx = ax, by = ay;
       for (let k = 0; k < 16; k++) {

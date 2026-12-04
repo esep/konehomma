@@ -1,4 +1,7 @@
 /* valokeila: kirkas kärki (lamppu) häipyy sileästi kaukaiseen reunaan. GL: kärkikohtaiset värit; 2D: lineaarigradientti */
+const BGLOW = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,175,60,1)'); gr.addColorStop(0.25, 'rgba(255,160,45,0.62)'); gr.addColorStop(0.6, 'rgba(255,140,30,0.18)'); gr.addColorStop(1, 'rgba(255,140,30,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; })();                // vilkun pehmeä halo
 function lightTri(a, b, c, css) {
   const m = /rgba?\(([^)]+)\)/.exec(css)[1].split(','), al = +m[3], rgb = m.slice(0, 3).join(','), s0 = `rgba(${rgb},${Math.min(1, al * 2.6)})`, s1 = `rgba(${rgb},0)`;
   if (ctx.fillTriGrad) { ctx.fillTriGrad([a[0], a[1], b[0], b[1], c[0], c[1]], [s0, s1, s1]); return; }
@@ -57,12 +60,38 @@ function bakeShadows() {
     }
   OX = ox; OY = oy;
 }
-let bktBump = 0, LKC = -1e9, EKC = -1e9;
+let bktBump = 0, LKC = -1e9, EKC = -1e9, camTX = 0, camTY = 0;
+/* ennuste: minne kauhan sisältö putoaa, kun kippaus painetaan (sama polku kuin p4.js:n tiputus: vapautuu kun aukko katsoo alas, putoaa lapaa pitkin) */
+function dropPred() {
+  const E = exc, a = E.j, b = EXP[4], ec = Math.cos(E.h + E.swing), es = Math.sin(E.h + E.swing);
+  let x = 0, y = 0, z = 0;
+  for (let i = 0; i <= 40; i++) {
+    const k = i / 40, G = excGeo(Object.assign({}, E, { j: a.map((v, n) => v + (b[n] - v) * k) }));
+    if (G.n[1] < -0.3 || i === 40) { [x, y, z] = G.loc(0.3, 0.2, 0); break; }
+  }
+  let vx = ec * 0.5, vy = es * 0.5, vz = -0.4;
+  const tc = Math.cos(truck.h), ts = Math.sin(truck.h);
+  for (let t = 0; t < 4; t += 0.02) {
+    vz -= 9 * 0.02; x += vx * 0.02; y += vy * 0.02; z += vz * 0.02;
+    if (inHopper(x, y, z)) return { x, y, rz: 2.0, kind: 'hopper' };
+    if (truck.tilt < 0.12 && z < BED_HW + 0.35 && z > BED_HW - 0.1) {
+      const lu = (x - truck.x) * tc + (y - truck.y) * ts - BED_HU, lv = -(x - truck.x) * ts + (y - truck.y) * tc;
+      if (lu > 0.02 && lu < BED_LEN && Math.abs(lv) < BED_V + 0.12) return { x, y, rz: BED_HW + 0.08, kind: 'bed' };
+    }
+    if (z <= 0) break;
+  }
+  return { x, y, rz: 0.02, kind: 'ground' };
+}
 function render() {
   hintStep();
   const snowy = scene === 'snow';
   ctx.fillStyle = snowy ? SNOW_BG : '#6c8f3e'; ctx.fillRect(0, 0, IW, IH);
   OX = Math.round(IW / 2 - camX); OY = Math.round(IH / 2 - camY);
+  {                                              // osapikselikamera: kuva piirretään kokonaisilla pisteillä, jäännös siirretään koko canvasta CSS-transformilla (laitteen pikselin tarkkuudella) -> hidas liike ei tökkää
+    const d = window.devicePixelRatio || 1, tx = Math.round((IW / 2 - camX - OX) * SC * d) / d, ty = Math.round((IH / 2 - camY - OY) * SC * d) / d, bgc = snowy ? SNOW_BG : '#6c8f3e';
+    if (tx !== camTX || ty !== camTY) { camTX = tx; camTY = ty; cv.style.transform = `translate(${tx}px,${ty}px)`; }
+    if (stage._bg !== bgc) { stage._bg = bgc; stage.style.backgroundColor = bgc; }
+  }
   if (snowy) {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(groundS, OX, OY, GW, GH);
@@ -225,11 +254,11 @@ function render() {
   if (snowy) { foxGhost(); stagGhost(); }
   // excavator (drawn over the ground pile): with a loaded, raised bucket the next press dumps it - show where it will land
   if (!snowy && exc.state === 3 && (exc.rock || exc.slots.some(Boolean))) {
-    const g4 = excGeo(Object.assign({}, exc, { j: EXP[4].slice() })), dp = g4.loc(0.3, 0.2, 0), R0 = 0.95;
-    const okDrop = inHopper(dp[0], dp[1], 1.5) || HOLES.some(H => !H.done && Math.hypot(dp[0] - H.x, dp[1] - H.y) < H.r + 0.3);   // over a hole or the crusher hopper: green
+    const R0 = 0.95, dpr = dropPred(), dp = [dpr.x, dpr.y], rz = dpr.rz;
+    const okDrop = dpr.kind !== 'ground' || HOLES.some(H => !H.done && Math.hypot(dp[0] - H.x, dp[1] - H.y) < H.r + 0.3);   // lavalla, murskaimen aukossa tai kuopan päällä: vihreä
     const rc = okDrop ? '40,190,70' : '235,40,36';
     ctx.save(); ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.lineDashOffset = -time * 14; ctx.strokeStyle = `rgba(${rc},0.97)`; ctx.fillStyle = `rgba(${rc},0.2)`;
-    ctx.beginPath(); for (let i = 0; i <= 28; i++) { const an = i / 28 * 6.283, q = P([dp[0] + Math.cos(an) * R0, dp[1] + Math.sin(an) * R0, 0.02]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }
+    ctx.beginPath(); for (let i = 0; i <= 28; i++) { const an = i / 28 * 6.283, q = P([dp[0] + Math.cos(an) * R0, dp[1] + Math.sin(an) * R0, rz]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }
     ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
   }
   const SPC = ['#fff6b0', '#ffd866', '#ff9a3c', '#ffffff', '#d9d2c2', '#a89f8e'];
@@ -238,7 +267,7 @@ function render() {
   if (snowy) drawSnowfall();
   // beacon light: flashing halo, then a rotating beam
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const glow = (q, r, a) => { ctx.fillStyle = `rgba(255,160,40,${a})`; ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 6.283); ctx.fill(); };
+  const glow = (q, r, a) => { const R = r * 1.9; ctx.globalAlpha = Math.min(1, a * 1.6); ctx.drawImage(BGLOW, q[0] - R, q[1] - R, R * 2, R * 2); ctx.globalAlpha = 1; };   // pehmeä halo: säteisgradienttisprite
   for (const bc of beacons) {
     const q = P(bc.p);
     if (bc.mode === 'steady') { glow(q, 4, 0.3); continue; }
@@ -449,5 +478,5 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, HB, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, rocks, balls, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
+window.__game = { dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, HB, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, rocks, balls, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
 })();

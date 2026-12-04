@@ -338,12 +338,15 @@ function buildTractor(parts) {
     box(-0.45, -0.05, ...sv(0.5, 0.64, sg), 0.7, 1.5, COL.LDR);
     beam([LD_P0[0], sg * 0.58, LD_P0[1]], [G.E[0], sg * 0.58, G.E[1]], 0.06, 0.1, COL.LDR);            // boom
     beam([G.E[0], sg * 0.58, G.E[1]], [G.F[0], sg * 0.58, G.F[1]], 0.06, 0.09, COL.LDR);              // stick
+    const lpArm1 = parts.length;                                                                      // pomo + varsi päättyvät tähän
     box(G.E[0] - 0.12, G.E[0] + 0.12, ...sv(0.52, 0.66, sg), G.E[1] - 0.12, G.E[1] + 0.12, COL.LDR);   // knee joint
-    const a = onB(0.2), b = onS(0.5);
+    const cyl0 = parts.length, a = onB(0.2), b = onS(0.5);
     beam([0.1, sg * 0.5, 0.8], [a[0], sg * 0.5, a[1] - 0.12], 0.04, 0.05, COL.CYL);                    // boom cylinder
     beam([a[0], sg * 0.5, a[1] - 0.12], [b[0], sg * 0.5, b[1] + 0.05], 0.03, 0.04, COL.CYL);          // plate cylinder
     // the loader arm on the side nearer to the viewer lies in front of the exhaust stack
-    if (depth(W(1.0, sg * 0.58, 1.8)) > depth(W(1.05, 0.35, 1.8))) for (let i = lp0 + 1; i < parts.length; i++) parts[i].k = Math.max(parts[i].k, stackK + 0.05);
+    const near = depth(W(1.0, sg * 0.58, 1.8)) > depth(W(1.05, 0.35, 1.8));
+    if (near) for (let i = lp0 + 1; i < parts.length; i++) parts[i].k = Math.max(parts[i].k, stackK + 0.05);
+    if (near) { let ak = 1e9; for (let i = lp0 + 1; i < lpArm1; i++) ak = Math.min(ak, parts[i].k); for (let i = cyl0; i < parts.length; i++) parts[i].k = Math.min(parts[i].k, ak - 0.02); }   // lähempi harmaa sylinteri jää mustan pomon/varren alle (päättyy siihen)
   }
   frontToolParts(K, parts, T.fr, T.bl, T.bb, T.load, T.pile);      // puskulevy tai kauha (ptool.js)
   if (T.rr === 'blower') blowerParts(K, T.bw, T.chute);            // rear blower

@@ -170,7 +170,7 @@ function buildDavid(parts) {
     addBox([c[0] + LT[0] * jaw * sg, c[1] + LT[1] * jaw * sg, c[2]], sc(RD, 0.34), sc(LT, 0.045), [0, 0, 0.32], COL.SIL, 0.55);
   }
   if (D.rr === 'blower') { const BK = kit(Object.assign(Object.create(D), { x: D.x + Math.cos(D.h) * REARD.david.boff, y: D.y + Math.sin(D.h) * REARD.david.boff }), parts); blowerParts(BK, 1, D.chute); }   // takalinko
-  else box(-2.3, -2.05, -0.1, 0.1, 0.45, 0.6, COL.DK);                    // vetokoukku (peräkärrylle ja lingolle)
+  else box(-2.3, -1.78, -0.1, 0.1, 0.45, 0.6, COL.DK);                    // vetokoukku (peräkärrylle ja lingolle)
 }
 
 // halkosäkit: valkoinen kudos, vihreä verkkoikkuna ja halkoja näkyvissä, nostosilmukat päällä

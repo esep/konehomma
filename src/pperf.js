@@ -60,13 +60,15 @@ const PF = (() => {
   o.frame = (t, u, r) => {
     if (!o.t0) { o.t0 = t; o.last = t; o.sec = t; pr('START ' + info() + ' auto=' + o.auto + ' ua=' + navigator.userAgent.slice(0, 60)); return; }
     const iv = t - o.last; o.last = t;
+    { const st = Math.hypot(OX - (o.pox ?? OX), OY - (o.poy ?? OY)); o.pox = OX; o.poy = OY; o.cs = o.cs || [0, 0, 0, 0, 0]; o.cs[Math.min(4, Math.round(st))]++; }   // kameran askel/kehys (kuvapistettä): 0,1,2,3,4+
     o.fr.push(iv); o.tot.push(iv); o.upd += u; o.rnd += r; o.n++;
     if (o.rec && iv > 25) { o.spikes++; pr(`SPIKE t=${((t - o.t0) / 1000).toFixed(1)} iv=${iv.toFixed(0)} upd=${u.toFixed(1)} rnd=${r.toFixed(1)} balls=${balls.length}`); }
     if (t - o.sec >= 1000) {
       const n = o.n || 1, avg = o.fr.reduce((a, b) => a + b, 0) / (o.fr.length || 1);
       const line = `s=${Math.round((t - o.t0) / 1000)} fps=${(1000 / avg).toFixed(1)} iv=${avg.toFixed(1)} p95=${pct(o.fr, 0.95).toFixed(0)} max=${Math.max(...o.fr).toFixed(0)} upd=${(o.upd / n).toFixed(1)} rnd=${(o.rnd / n).toFixed(1)} balls=${balls.length}`;
+      const cams = ` cam=${(o.cs || []).join('/')}`; o.cs = [0, 0, 0, 0, 0];
       let gs = ''; if (ctx.glStat) { const g = ctx.glStat; gs = ` fl=${(g.flushes / (o.fr.length || 1)).toFixed(1)} vt=${Math.round(g.verts / (o.fr.length || 1))} up=${g.uploads} st=${(g.fsten/(o.fr.length||1)).toFixed(0)} cl=${(g.fclip/(o.fr.length||1)).toFixed(0)} tx=${(g.ftex/(o.fr.length||1)).toFixed(0)} cp=${(g.fcap/(o.fr.length||1)).toFixed(0)} upMB=${(g.upBytes / 1048576).toFixed(1)}`; g.flushes = g.verts = g.uploads = g.upBytes = g.fsten = g.fclip = g.ftex = g.fbig = g.fcap = 0; }
-      if (o.rec) pr(line + gs);
+      if (o.rec) pr(line + cams + gs);
       if (o.el && o.vis) o.el.textContent = info() + '\n' + line.replace(/ /g, '  ');
       o.fr = []; o.upd = o.rnd = 0; o.n = 0; o.sec = t;
     }
@@ -87,6 +89,13 @@ const PF = (() => {
   o.drive = t => {
     if (!started) return;
     const s = (t - o.t0) / 1000;
+    if (o.auto === 2 || o.auto === 3) {                      // auto=2: kaivuri peruuttaa Tietyössä murskaimen yläpuolelta alas (ruudulla), auto=3: sama + koneen vaihto 1,5 s välein
+      if (!o.scn) { o.scn = 1; setActive(exc); exc.x = CR.x - 4; exc.y = CR.y - 8; exc.h = -3 * Math.PI / 4; exc.speed = 0; exc.steer = 0; }
+      keys.up = 0; keys.down = 1; keys.left = keys.right = 0;
+      if (o.auto === 3 && s > nextSw) { nextSw = s + 1.5; nextMachine(); }
+      if (exc.x > 100 || exc.y > 100 || exc.x < 5 || exc.y < 5) { exc.x = CR.x - 4; exc.y = CR.y - 8; exc.h = -3 * Math.PI / 4; }
+      return;
+    }
     keys.up = 1; keys.down = 0;
     turn = (s % 6) < 4 ? 1 : 2; keys.left = turn === 1 ? 1 : 0; keys.right = turn === 2 ? 1 : 0;
     if (s > nextSw) { nextSw = s + 8; if (o.auto && s > 0.5) nextMachine(); }

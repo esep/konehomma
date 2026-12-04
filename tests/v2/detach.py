@@ -28,7 +28,7 @@ async def main():
         await ev("__game.actPress()")
         await pg.wait_for_timeout(700); print('2 hold 0.7s', await ev(st)); await shot('d1', (0,0,853,664))
         await pg.wait_for_timeout(300); print('2 hold 1.0s', json.loads(await ev(st))['bar'])
-        await pg.wait_for_timeout(700); print('2 hold 1.7s (detached)', await ev(st)); await shot('d2')
+        await pg.wait_for_timeout(1100); print('2 hold 2.1s (detached)', await ev(st)); await shot('d2')
         await ev("__game.actRelease()"); await pg.wait_for_timeout(200); print('2 released', await ev(st))
         # 3. aja pois eteen ja takaisin renkaaseen
         await ev("__game.keys.up=1"); await pg.wait_for_timeout(1500); await ev("__game.keys.up=0"); await pg.wait_for_timeout(800); print('3 away', await ev(st)); await shot('d3')
@@ -39,7 +39,7 @@ async def main():
         await ev("__game.keys.down=0"); await pg.wait_for_timeout(500); print('3 at ring', await ev(st)); await shot('d4')
         await ev("__game.actPress()"); await pg.wait_for_timeout(80); await ev("__game.actRelease()"); await pg.wait_for_timeout(500); print('3 reattached', await ev(st))
         # 4. irrota uudestaan, sitten Davidille
-        await ev("__game.actPress()"); await pg.wait_for_timeout(1500); await ev("__game.actRelease()"); await pg.wait_for_timeout(300); print('4 detached again', await ev(st))
+        await ev("__game.actPress()"); await pg.wait_for_timeout(2200); await ev("__game.actRelease()"); await pg.wait_for_timeout(300); print('4 detached again', await ev(st))
         # keskeytetty pito (0.6 s) ei irrota
         await ev("__game.tractor.rr || __game.swapRear(__game.tractor,'blower')")
         await ev("__game.actPress()"); await pg.wait_for_timeout(700); await ev("__game.actRelease()"); await pg.wait_for_timeout(200); print('4b aborted hold: rr stays', await ev("__game.tractor.rr"))
@@ -56,7 +56,7 @@ async def main():
         await ev("__game.actPress()"); await pg.wait_for_timeout(80); await ev("__game.actRelease()"); await pg.wait_for_timeout(700); print('5 David attached', await ev(st)); await shot('d7')
         await ev("__game.keys.up=1"); await pg.wait_for_timeout(1800); await ev("__game.keys.up=0"); await pg.wait_for_timeout(300); print('5 David drove', await ev(st)); await shot('d8', (50,60,760,540))
         await ev("__game.actPress()"); await pg.wait_for_timeout(800); print('5 David hold', await ev(st)); await shot('d9', (0,0,853,664))
-        await pg.wait_for_timeout(900); await ev("__game.actRelease()"); await pg.wait_for_timeout(300); print('5 David detached', await ev(st))
+        await pg.wait_for_timeout(1400); await ev("__game.actRelease()"); await pg.wait_for_timeout(300); print('5 David detached', await ev(st))
         # 6. David + kärry
         await ev("(()=>{const G=__game,R=G.TL.trailer,D=G.david;D.h=Math.PI/2;D.x=R.x;D.y=R.y+8;D.speed=0;})()"); await pg.wait_for_timeout(500)
         await ev("__game.keys.down=1")

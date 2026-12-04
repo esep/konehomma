@@ -17,7 +17,7 @@ const TL = {
 const TRL_OBST = { x: -999, y: -999, h: 0, rect: [-1.15, 1.15, 0.92] }, BLW_OBST = { x: -999, y: -999, h: 0, rect: [-3.95, -2.1, 1.2] };
 SNOW_OBST.push(TRL_OBST, BLW_OBST);
 const AH = { on: false, t: 0, bar: 0, m: null, done: false };                              // välilyönnin pito (irrotus): m = kone, bar 0..1
-const HOLD_SHOW = 0.25, HOLD_FULL = 1.3;                                                    // alle HOLD_SHOW s = napautus; palkki täyttyy HOLD_FULL:iin
+const HOLD_SHOW = 0.6, HOLD_FULL = 2.1;                                                    // alle HOLD_SHOW s = napautus; palkki täyttyy HOLD_FULL:iin
 const REARD = { tractor: { hu: -1.9, boff: 0 }, david: { hu: -2.3, boff: -0.6 } };              // vetokoukun paikka ja lingon siirtymä koneen takana
 const rd = M => M === david ? REARD.david : REARD.tractor;
 
@@ -222,6 +222,7 @@ function pushLoose(T, prev, dt) {
     let ok = false;
     for (const [dx, dy] of [[mx, my], [mx, 0], [0, my]]) if (Math.hypot(dx, dy) > 1e-4 && looseFree(ob, o.x + dx, o.y + dy)) {
       o.x += dx; o.y += dy; ob.x = o.x; ob.y = o.y; ok = true;
+      dragHold = 0.15;                                          // raahausääni
       if (o === TL.trailer) o.roll += (dx * Math.cos(o.h) + dy * Math.sin(o.h)) / 0.42;
       break;
     }
