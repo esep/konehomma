@@ -27,7 +27,8 @@ const snowMix = (c, k) => c.map((v, i) => v + ([232, 238, 248][i] - v) * k);
 const FACE = { E: 0.94, S: 0.76 };
 const sh = (c, k) => `rgb(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0})`;
 const pw = (pts, col) => ({ w: pts, col });
-const MPARTS = [], MINT = [], footU = [], HB = [], SHAD = [], GLH = [];     // GLH: lasiseinät (kasvihuone): lumi pysähtyy niihin mutta ei tartu
+const MPARTS = [], MINT = [], footU = [], HB = [], SHAD = [], GLH = [], WGLOW = [];   // WGLOW: ikkunoiden ja lamppujen pehmeät hehkut (piirretään p7.js:ssä valon tapaan kaiken päälle)
+const XXMARK = 0;     // GLH: lasiseinät (kasvihuone): lumi pysähtyy niihin mutta ei tartu
 const TRAILER_START = { x: 0, y: 0, h: 0 }, BUCKET_START = { x: 0, y: 0, h: 0 };   // peräkärry ja kauha (ptool.js)
 
 function wbox(x0, y0, z0, x1, y1, z1, col, key, rad = 1) {
@@ -161,9 +162,8 @@ function buildHouse(h0) {
           Q(f.a0, f.z1 - 0.35, f.a1, f.z1 - 0.3, wt);
           Q(f.a0, f.z0, f.a1, f.z0 + 0.22, 'rgb(226,168,150)');                      // curtain, bottom
           for (let i = 0; i < 4; i++) { const x = f.a0 + (i + 0.5) / 4 * (f.a1 - f.a0); Q(x - 0.05, f.z0, x + 0.05, f.z0 + 0.22, 'rgb(246,208,190)'); Q(x - 0.05, f.z1 - 0.3, x + 0.05, f.z1, 'rgb(250,196,150)'); }
-          const zs = zc - 0.05, rs = Math.min(0.42, (f.a1 - f.a0) * 0.36), halo = [], star = [], core = [];
-          for (let i = 0; i < 12; i++) { const an = i / 12 * 6.283; halo.push(pt(c0 + Math.cos(an) * rs * 1.6, zs + Math.sin(an) * rs * 1.6)); }
-          polys.push(pw(halo, 'rgba(255,190,80,0.28)'));
+          const zs = zc - 0.05, rs = Math.min(0.42, (f.a1 - f.a0) * 0.36), star = [], core = [];
+          if (c0 >= p && c0 < q) WGLOW.push({ p: pt(c0, zs), r: rs * 1.3, a: 1 });                   // pehmeä hehku (ei kovareunaista halo-monikulmiota)
           for (let i = 0; i < 10; i++) { const an = Math.PI / 2 + i / 10 * 6.283, r = i % 2 ? rs * 0.45 : rs; star.push(pt(c0 + Math.cos(an) * r, zs + Math.sin(an) * r)); }
           polys.push(pw(star, 'rgb(255,208,72)'));
           for (let i = 0; i < 10; i++) { const an = Math.PI / 2 + i / 10 * 6.283, r = i % 2 ? rs * 0.2 : rs * 0.5; core.push(pt(c0 + Math.cos(an) * r, zs + Math.sin(an) * r)); }
@@ -220,8 +220,7 @@ function buildHouse(h0) {
       if (det) for (const o of dl) if (m > o.c - o.hw && m < o.c + o.hw) {
         const c = o.c;
         if (o.t === 'lamp') {
-          polys.push(pw([pt(c - 0.55, o.z - 0.5), pt(c + 0.55, o.z - 0.5), pt(c + 0.55, o.z + 0.6), pt(c - 0.55, o.z + 0.6)], 'rgba(255,214,110,0.16)'));
-          polys.push(pw([pt(c - 0.28, o.z - 0.3), pt(c + 0.28, o.z - 0.3), pt(c + 0.28, o.z + 0.35), pt(c - 0.28, o.z + 0.35)], 'rgba(255,224,130,0.22)'));
+          WGLOW.push({ p: pt(c, o.z), r: 0.34, a: 0.9 });                                       // pehmeä hehku (korvaa kovareunaiset suorakulmiot)
           polys.push(pw([pt(c - 0.13, o.z - 0.17), pt(c + 0.13, o.z - 0.17), pt(c + 0.13, o.z + 0.2), pt(c - 0.13, o.z + 0.2)], 'rgb(60,50,40)'));
           polys.push(pw([pt(c - 0.09, o.z - 0.13), pt(c + 0.09, o.z - 0.13), pt(c + 0.09, o.z + 0.16), pt(c - 0.09, o.z + 0.16)], 'rgb(255,232,120)'));
         } else if (o.t === 'board') {

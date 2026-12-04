@@ -2,6 +2,9 @@
 const BGLOW = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, 'rgba(255,175,60,1)'); gr.addColorStop(0.25, 'rgba(255,160,45,0.62)'); gr.addColorStop(0.6, 'rgba(255,140,30,0.18)'); gr.addColorStop(1, 'rgba(255,140,30,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; })();                // vilkun pehmeä halo
+const WLIT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,222,130,1)'); gr.addColorStop(0.2, 'rgba(255,204,100,0.6)'); gr.addColorStop(0.5, 'rgba(255,176,70,0.2)'); gr.addColorStop(0.8, 'rgba(255,160,60,0.05)'); gr.addColorStop(1, 'rgba(255,160,60,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; })();                // ikkunan/lampun pehmeä lämmin hehku
 function lightTri(a, b, c, css) {
   const m = /rgba?\(([^)]+)\)/.exec(css)[1].split(','), al = +m[3], rgb = m.slice(0, 3).join(','), s0 = `rgba(${rgb},${Math.min(1, al * 2.6)})`, s1 = `rgba(${rgb},0)`;
   if (ctx.fillTriGrad) { ctx.fillTriGrad([a[0], a[1], b[0], b[1], c[0], c[1]], [s0, s1, s1]); return; }
@@ -268,6 +271,14 @@ function render() {
   // beacon light: flashing halo, then a rotating beam
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   const glow = (q, r, a) => { const R = r * 1.9; ctx.globalAlpha = Math.min(1, a * 1.6); ctx.drawImage(BGLOW, q[0] - R, q[1] - R, R * 2, R * 2); ctx.globalAlpha = 1; };   // pehmeä halo: säteisgradienttisprite
+  if (snowy) for (const g of WGLOW) {                                        // ikkunoiden ja lamppujen hehku: leveä himmeä + tiivis kirkkaampi kerros
+    const q = P(g.p), u = Math.abs(P([g.p[0], g.p[1], g.p[2] + 1])[1] - q[1]);
+    if (q[0] < -40 || q[1] < -40 || q[0] > IW + 40 || q[1] > IH + 40) continue;
+    const R1 = g.r * u * 4.2, R2 = g.r * u * 1.9;
+    ctx.globalAlpha = 0.5 * g.a; ctx.drawImage(WLIT, q[0] - R1, q[1] - R1, R1 * 2, R1 * 2);
+    ctx.globalAlpha = 0.6 * g.a; ctx.drawImage(WLIT, q[0] - R2, q[1] - R2, R2 * 2, R2 * 2);
+    ctx.globalAlpha = 1;
+  }
   for (const bc of beacons) {
     const q = P(bc.p);
     if (bc.mode === 'steady') { glow(q, 4, 0.3); continue; }
