@@ -3305,7 +3305,7 @@ function frontToolParts(K, parts, kind, L, beta, load, pile) {
 }
 function blowerParts(K, bw, chute) {                              // rear blower: delta/V opening forwards, apex at the back where the chute is
   const { W, Dv, addBox, box, beam } = K, BLF = (1 - bw) * 0.9;     // raised blower: the whole rear unit lifts
-  for (const sg of [1, -1]) beam([-1.55, sg * 0.45, 0.6], [-2.4, sg * 0.95, 0.55 + BLF], 0.05, 0.07, COL.CH);
+  for (const sg of [1, -1]) beam([-1.55, sg * 0.45, 0.6], [-2.85, sg * 1.2, 0.55 + BLF], 0.05, 0.07, COL.CH);   // palkit jatkuvat siipien punaiseen osaan asti
   box(-3.95, -3.3, -0.4, 0.4, 0.15 + BLF, 0.9 + BLF, COL.BLW);
   for (const sg of [1, -1]) {
     const du = 0.707, dv = sg * 0.707, pu2 = -sg * 0.707, pv2 = 0.707;   // wing direction (apex to tip) and across-wing direction
