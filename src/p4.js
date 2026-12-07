@@ -142,6 +142,14 @@ function wheelDust(m, snow) {                // pyöristä nousee pölyä: hieka
       2 + Math.random() * 1.5, 0.8 + Math.random() * 0.6, snow ? 0.7 : 0.75, snow ? 1 : 0);
   }
 }
+function spinDust(m, dt) {                   // tyhjää pyörivät takarenkaat sinkoavat lunta taakse
+  const c = Math.cos(m.h), s = Math.sin(m.h), dr = m.wsp > 0 ? -1 : 1, sl = Math.min(1.5, Math.abs(m.slip));
+  for (const w of m.wheels) {
+    if (w[2] || w[0] > 0 || Math.random() > Math.min(0.9, sl * 6 * dt * 2.5) || dustP.length > DUSTN - 16) continue;
+    const wx = m.x + w[0] * c - w[1] * s, wy = m.y + w[0] * s + w[1] * c; if (!snowAt(wx, wy)) continue;
+    puff(wx, wy, 0.15, dr * c * (0.6 + sl) + (Math.random() - 0.5) * 0.5, dr * s * (0.6 + sl) + (Math.random() - 0.5) * 0.5, 0.35 + Math.random() * 0.4, 2.2 + Math.random() * 1.5, 0.7 + Math.random() * 0.5, 0.75, 1);
+  }
+}
 function dustStep(dt) {
   for (let i = dustP.length - 1; i >= 0; i--) {
     const k = dustP[i]; k.age += dt; k.x += k.vx * dt; k.y += k.vy * dt; k.z += k.vz * dt; if (k.g) k.vz -= k.g * dt; else k.vz *= 1 - 1.5 * dt;

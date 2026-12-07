@@ -159,6 +159,7 @@ function overlap(a, b) {
   return true;
 }
 
+let SLIP = 0.55;                              // liukkaus Mikkolan talvessa: 0 pois, 0.55 vähän (käytössä), 1 reilusti
 function drive(m, dt, on) {
   const k = on ? keys : { left: 0, right: 0, up: 0, down: 0 };
   const sAx = on ? keys.steerAxis : 0, swD = keys.swl !== keys.swr ? (keys.swl ? 1 : -1) : -keys.swAxis;   // swD: turret direction/amount, 1 = full left
@@ -173,7 +174,17 @@ function drive(m, dt, on) {
   else if (sAx) m.steer = approach(m.steer, -sAx * m.maxSteer, (m.art ? 0.9 : 1.5) * dt);   // gamepad stick: the stick position is the steering angle
   else if (on) m.steer = approach(m.steer, 0, 0.8 * dt * (m.art ? Math.min(1, Math.abs(m.speed) / 0.5) : 1));
   const target = k.up ? m.vmax : k.down ? -m.vrev : 0;
-  m.speed = approach(m.speed, target, (target === 0 ? 2.8 : 1.8) * dt);
+  const slick = scene === 'snow' && (m === tractor || m === david) && SLIP > 0;   // jäinen tie lumen alla: renkaat pyörivät tyhjää ja kone liukuu
+  const fo0 = Math.cos(m.h), fo1 = Math.sin(m.h), sp0 = m.speed;
+  if (slick) {
+    const bare = !snowAt(m.x, m.y), S = SLIP, lerp = (a, b) => a + (b - a) * S;
+    const accA = bare ? lerp(1.8, 0.85) : lerp(1.8, 1.1), accB = bare ? lerp(2.8, 0.75) : lerp(2.8, 1.0), spin = lerp(0.3, bare ? 1.5 : 1.2);
+    if (m.wsp === undefined) m.wsp = m.speed;
+    m.wsp = approach(m.wsp, target, (target === 0 ? 2.8 : 1.8) * dt);                 // renkaiden vauhti
+    m.speed = approach(m.speed, m.wsp, (Math.abs(m.wsp) > Math.abs(m.speed) && m.wsp * m.speed >= 0 ? accA : accB) * dt);   // maavauhti seuraa renkaita vain pidon sallimalla vauhdilla
+    m.wsp = Math.max(m.speed - spin, Math.min(m.speed + spin, m.wsp));
+    m.slip = target !== 0 ? m.wsp - m.speed : 0;
+  } else { m.speed = approach(m.speed, target, (target === 0 ? 2.8 : 1.8) * dt); m.wsp = m.speed; m.slip = 0; m.lx = m.ly = 0; }
   if (m.art) {
     // bending: both halves swing around the centre joint
     m.h -= (m.steer - s0) / 2;
@@ -184,6 +195,12 @@ function drive(m, dt, on) {
   } else {
     m.h += m.speed / m.wb * Math.tan(m.steer) * dt;
     m.x += Math.cos(m.h) * m.speed * dt; m.y += Math.sin(m.h) * m.speed * dt;
+  }
+  if (slick) {                                              // sivuttaisliuku: kone jatkaa vanhaan suuntaan hetken ennen kuin renkaat tarttuvat
+    const bare = !snowAt(m.x, m.y), k0 = bare ? 2.6 + (1 - SLIP) * 5 : 3.6 + (1 - SLIP) * 5, fn0 = Math.cos(m.h), fn1 = Math.sin(m.h);
+    m.lx = (m.lx || 0) + sp0 * (fo0 - fn0); m.ly = (m.ly || 0) + sp0 * (fo1 - fn1);
+    const dec = Math.exp(-k0 * dt), lm = Math.hypot(m.lx, m.ly); if (lm > 1.6) { m.lx *= 1.6 / lm; m.ly *= 1.6 / lm; }
+    m.lx *= dec; m.ly *= dec; m.x += m.lx * dt; m.y += m.ly * dt;
   }
   const snow = scene === 'snow', lo = snow ? PX0 + 0.8 : 3, hi = snow ? PX1 : M - 3, loy = snow ? PY0 + 0.8 : 3, hiy = snow ? PY1 - 0.8 : M - 3;
   m.x = Math.max(lo, Math.min(hi, m.x)); m.y = Math.max(loy, Math.min(hiy, m.y));
@@ -199,14 +216,16 @@ function drive(m, dt, on) {
       const tries = [[nx, prev[1], nh, ns], [prev[0], ny, nh, ns], [nx, ny, prev[2], prev[3]], [nx, prev[1], prev[2], prev[3]], [prev[0], ny, prev[2], prev[3]], [prev[0], prev[1], nh, ns]];
       let ok = false;
       for (const t of tries) if (!blocked(t[0], t[1], t[2])) { [m.x, m.y, m.h, m.steer] = t; ok = true; break; }
-      if (!ok) { [m.x, m.y, m.h, m.steer] = prev; if (m === active) bump(Math.abs(m.speed)); }
+      if (!ok) { [m.x, m.y, m.h, m.steer] = prev; m.lx = m.ly = 0; if (m === active) bump(Math.abs(m.speed)); }
       if (ok && m === active) bump(Math.abs(m.speed) >= 1.0 ? Math.abs(m.speed) : 0);   // kovempi osuma seinään kuuluu, hipaisu ei
       m.speed *= ok ? 0.9 : 0.5;
     }
   } else for (const o of [...machines, CR, ...HOLES.filter(H => !H.done)]) if (o !== m && hits(m, o)) { [m.x, m.y, m.h, m.steer] = prev; if (m === active) bump(Math.abs(m.speed)); m.speed = 0; break; }
   if (snow && (m === tractor || m === david)) pushLoose(m, prev, dt);
-  m.roll += m.speed * dt / m.R;
-  m.trackAcc += Math.abs(m.speed) * dt;
+  const spinning = slick && target !== 0 && Math.abs(m.slip) > 0.25;
+  m.roll += (spinning ? m.wsp : m.speed) * dt / m.R;
+  m.trackAcc += Math.max(Math.abs(m.speed), spinning ? Math.abs(m.slip) * 0.6 : 0) * dt;
+  if (spinning) spinDust(m, dt);
   while (m.trackAcc >= 0.12) { m.trackAcc -= 0.12; if (snow) stampSnowTracks(m); else stampTracks(m); wheelDust(m, snow); }
 }
 function stampTracks(m) {

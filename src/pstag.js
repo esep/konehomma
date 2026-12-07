@@ -50,14 +50,19 @@ function stagStep(dt) {
     if (td < 0.8) { S.pause = wp[2] || 0; S.wi++; if (S.wi >= S.wp.length) { S.st = 'done'; return; } }
     else { dir = [tx / td, ty / td]; sp = STAGC.WALK; }
   }
+  if (!S.flee && S.orb && (S.orbT = (S.orbT || 0) + dt) > 4) S.orb = 0;
+  if (!S.flee && dir && wp && d < shy + 5 && Math.hypot(wp[0] - T.x, wp[1] - T.y) > shy + 1) {                      // reitti vie koneen suuntaan: kierretään kone sivusta
+    const ax = (S.x - T.x) / (d || 1), ay = (S.y - T.y) / (d || 1);
+    if (dir[0] * ax + dir[1] * ay < -0.2) { const t = orbitT(S, ax, ay, dir); let vx = dir[0] + t[0] * 1.3 + ax * 0.5, vy = dir[1] + t[1] * 1.3 + ay * 0.5; const vl = Math.hypot(vx, vy) || 1; dir = [vx / vl, vy / vl]; }
+  }
   if (d < shy) S.flee = true;
   if (S.flee) {                                             // pelästyy: juoksee pois päin koneesta, valitsee vapaan suunnan (ei jää seinän tai puun taakse jumiin)
     if (d > shy + 4) S.flee = false;
     else {
-      const ax = (S.x - T.x) / (d || 1), ay = (S.y - T.y) / (d || 1); let best = -9, bx = ax, by = ay;
+      const ax = (S.x - T.x) / (d || 1), ay = (S.y - T.y) / (d || 1), ot = orbitT(S, ax, ay, dir); let best = -9, bx = ax, by = ay;
       for (let k = 0; k < 16; k++) {
         const th = k / 16 * 6.283, cx = Math.cos(th), cy = Math.sin(th);
-        let sc = cx * ax + cy * ay + (dir ? 0.35 * (cx * dir[0] + cy * dir[1]) : 0) + (Math.cos(th - S.h) > 0 ? 0.15 : 0);
+        let sc = cx * ax + cy * ay + 0.9 * (cx * ot[0] + cy * ot[1]) + (dir ? 0.35 * (cx * dir[0] + cy * dir[1]) : 0) + (Math.cos(th - S.h) > 0 ? 0.15 : 0);
         for (const L of [1.6, 3.2, 5]) if (!stagFree(S.x + cx * L, S.y + cy * L)) { sc -= 3 / L * 1.6; break; }
         if (cx * ax + cy * ay < -0.2) sc -= 2;                    // ei koneen suuntaan
         if (sc > best) { best = sc; bx = cx; by = cy; }
@@ -79,7 +84,7 @@ function stagStep(dt) {
     }
     S.stuck += dt;                                          // jumissa: ohita piste
     if (Math.hypot(S.x - S.sx, S.y - S.sy) > 0.8) { S.sx = S.x; S.sy = S.y; S.stuck = 0; }
-    else if (S.stuck > 3) { S.stuck = 0; S.wi++; if (S.wi >= S.wp.length) { S.st = 'done'; return; } }
+    else if (S.stuck > 3) { S.stuck = 0; S.orb = -(S.orb || 1); S.wi++; if (S.wi >= S.wp.length) { S.st = 'done'; return; } }
   } else { S.mv = 0; S.stuck = 0; S.sx = S.x; S.sy = S.y; }
   for (const M of [tractor, david]) {                       // kone ei voi ajaa hirven päälle: työntää pois (hirvi väistää ensin itse, tämä on varmistus)
     const ex = S.x - M.x, ey = S.y - M.y, dd = Math.hypot(ex, ey);
@@ -97,7 +102,7 @@ function stagFrames(key) {
   img.onload = () => {
     for (let i = 0; i < d.n; i++) {
       const c = document.createElement('canvas'); c.width = d.w; c.height = d.h; c.getContext('2d', { willReadFrequently: true }).drawImage(img, i * d.w, 0, d.w, d.h, 0, 0, d.w, d.h);
-      const e = foxEPX(foxEPX(c)), o = document.createElement('canvas'); o.width = Math.round(d.w * STAGC.Z); o.height = Math.round(d.h * STAGC.Z * STAGC.ZY);
+      foxSoft(c); const e = foxEPX(foxEPX(c)), o = document.createElement('canvas'); o.width = Math.round(d.w * STAGC.Z); o.height = Math.round(d.h * STAGC.Z * STAGC.ZY);
       const g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(e, 0, 0, o.width, o.height); set.f[i] = o;
     }
     set.ready = true;

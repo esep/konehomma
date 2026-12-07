@@ -59,6 +59,10 @@ function foxVisit() {                                       // kettu kävelee ru
   F.idle = F.nextAt - 4;                                    // ei sopivaa reittiä juuri nyt: yritä pian uudestaan
 }
 
+function orbitT(A, ax, ay, dir) {                          // sivusuunta koneen ympäri: valitaan kerran (kohti reittipistettä) ja pidetään, ettei sahata edestakaisin
+  if (!A.orb) { const cr = dir ? ax * dir[1] - ay * dir[0] : 0; A.orb = cr > 0.05 ? 1 : cr < -0.05 ? -1 : Math.random() < 0.5 ? 1 : -1; }
+  A.orbT = 0; return [-ay * A.orb, ax * A.orb];
+}
 const foxNear = () => Math.hypot(FOX.x - david.x, FOX.y - david.y) < Math.hypot(FOX.x - tractor.x, FOX.y - tractor.y) ? david : tractor;   // lähin työkone (kettu väistää kaikkia)
 
 function foxStep(dt) {
@@ -86,12 +90,17 @@ function foxStep(dt) {
       }
     }
   }
+  if (!F.flee && F.orb && (F.orbT = (F.orbT || 0) + dt) > 4) F.orb = 0;
+  if (!F.flee && dir && wp && d < FOXC.NEAR && !lv && Math.hypot(wp[0] - T.x, wp[1] - T.y) > FOXC.SHY + 1) {             // reitti vie koneen suuntaan: kierretään kone sivusta
+    const ax = (F.x - T.x) / (d || 1), ay = (F.y - T.y) / (d || 1);
+    if (dir[0] * ax + dir[1] * ay < -0.2) { const t = orbitT(F, ax, ay, dir); let vx = dir[0] + t[0] * 1.3 + ax * 0.5, vy = dir[1] + t[1] * 1.3 + ay * 0.5; const vl = Math.hypot(vx, vy) || 1; dir = [vx / vl, vy / vl]; }
+  }
   if (d < FOXC.SHY) F.flee = true;
   if (F.flee) {                                             // pelästyy: hölkkää pois traktorin luota (reitin suuntaan, jos se ei ole traktoria kohti)
     if (d > FOXC.NEAR) F.flee = false;
     else {
       const ax = (F.x - T.x) / (d || 1), ay = (F.y - T.y) / (d || 1);
-      let vx = ax, vy = ay; if (dir && dir[0] * ax + dir[1] * ay > -0.3) { vx += dir[0] * 0.8; vy += dir[1] * 0.8; }
+      const t = orbitT(F, ax, ay, dir); let vx = ax * 0.8 + t[0] * 1.1, vy = ay * 0.8 + t[1] * 1.1; if (dir && dir[0] * ax + dir[1] * ay > -0.3) { vx += dir[0] * 0.6; vy += dir[1] * 0.6; }   // pakenee kiertäen koneen ympäri, ei suoraan taakse
       const vl = Math.hypot(vx, vy) || 1; dir = [vx / vl, vy / vl]; sp = FOXC.TROT;
       F.fleeT += dt; if (F.fleeT > 6 && !lv) { F.fleeT = 0; F.flee = false; foxLeave(); return; }   // liikaa kiusaamista: lähtee pois
     }
@@ -111,7 +120,7 @@ function foxStep(dt) {
     }
     F.stuck += dt;                                          // jumissa: ohita piste tai poistu
     if (Math.hypot(F.x - F.sx, F.y - F.sy) > 0.8) { F.sx = F.x; F.sy = F.y; F.stuck = 0; }
-    else if (F.stuck > 3) { F.stuck = 0; if (lv) { F.st = 'done'; return; } if (F.st === 'path' || F.st === 'enter') F.wi++; }
+    else if (F.stuck > 3) { F.stuck = 0; F.orb = -(F.orb || 1); if (lv) { F.st = 'done'; return; } if (F.st === 'path' || F.st === 'enter') F.wi++; }
   } else { F.mv = 0; F.stuck = 0; F.sx = F.x; F.sy = F.y; }
   if (lv) { const q = P([F.x, F.y, 0]); if (q[0] < -70 || q[0] > IW + 70 || q[1] < -70 || q[1] > IH + 90) F.st = 'done'; }   // poissa ruudulta
 }
@@ -136,6 +145,19 @@ function foxEPX(c) {                                        // Scale2x (32-bitti
   }
   og.putImageData(out, 0, 0); return o;
 }
+function foxSoft(c) {                                      // pakin musta ääriviiva (tummat reunapikselit) vaihdetaan viereisen turkin väriin, vähän tummempana
+  const w = c.width, h = c.height, g = c.getContext('2d', { willReadFrequently: true }), id = g.getImageData(0, 0, w, h), D = id.data, o = new Uint8ClampedArray(D);
+  const A = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : D[(y * w + x) * 4 + 3];
+  const edge = (x, y) => A(x, y) > 0 && (!A(x - 1, y) || !A(x + 1, y) || !A(x, y - 1) || !A(x, y + 1)) && D[(y * w + x) * 4] * 0.3 + D[(y * w + x) * 4 + 1] * 0.59 + D[(y * w + x) * 4 + 2] * 0.11 < 110;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!edge(x, y)) continue;
+    let r = 0, gg = 0, b = 0, n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (A(xx, yy) > 0 && !edge(xx, yy)) { const k = (yy * w + xx) * 4; r += D[k]; gg += D[k + 1]; b += D[k + 2]; n++; } }
+    if (n) { const k = (y * w + x) * 4; o[k] = r / n * FOXSH; o[k + 1] = gg / n * FOXSH; o[k + 2] = b / n * FOXSH; }
+  }
+  id.data.set(o); g.putImageData(id, 0, 0);
+}
+const FOXSH = 0.88;
 function foxFrames(key) {                                   // kuvasarja (suunta + animaatio), valmistetaan kun tarvitaan ensimmäisen kerran
   let set = FOXSET[key]; if (set) return set.ready ? set : null;
   const d = FOXPK[key]; set = FOXSET[key] = { ready: false, d, f: [] };
@@ -143,7 +165,7 @@ function foxFrames(key) {                                   // kuvasarja (suunta
   img.onload = () => {
     for (let i = 0; i < d.n; i++) {
       const c = document.createElement('canvas'); c.width = d.w; c.height = d.h; c.getContext('2d', { willReadFrequently: true }).drawImage(img, i * d.w, 0, d.w, d.h, 0, 0, d.w, d.h);
-      const e = foxEPX(c), o = document.createElement('canvas'); o.width = Math.round(d.w * FOXZ); o.height = Math.round(d.h * FOXZ);
+      foxSoft(c); const e = foxEPX(c), o = document.createElement('canvas'); o.width = Math.round(d.w * FOXZ); o.height = Math.round(d.h * FOXZ);
       const g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.filter = 'saturate(1.5) hue-rotate(-8deg) brightness(1.12)';
       g.drawImage(e, 0, 0, o.width, o.height); set.f[i] = o;
     }
