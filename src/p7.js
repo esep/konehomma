@@ -85,13 +85,21 @@ function dropPred() {
   }
   return { x, y, rz: 0.02, kind: 'ground' };
 }
+/* yö/päivä (vain Mikkolan talvi) */
+const NIGHT_C = '16,30,86', NIGHT_A = 0.6; let night = false, nightT = 0;
+function nightBg() {
+  const a = nightT * NIGHT_A, n = NIGHT_C.split(',').map(Number), b = [0xe2, 0xe9, 0xf3];
+  return 'rgb(' + b.map((v, i) => Math.round(v * (1 - a) + n[i] * a)).join(',') + ')';
+}
+function toggleNight() { night = !night; document.body.classList.toggle('night', night); }
+document.getElementById('nightbtn').addEventListener('click', e => { e.currentTarget.blur(); firstInput(); toggleNight(); });
 function render() {
   hintStep();
   const snowy = scene === 'snow';
   ctx.fillStyle = snowy ? SNOW_BG : '#6c8f3e'; ctx.fillRect(0, 0, IW, IH);
   OX = Math.round(IW / 2 - camX); OY = Math.round(IH / 2 - camY);
   {                                              // osapikselikamera: kuva piirretään kokonaisilla pisteillä, jäännös siirretään koko canvasta CSS-transformilla (laitteen pikselin tarkkuudella) -> hidas liike ei tökkää
-    const d = window.devicePixelRatio || 1, tx = Math.round((IW / 2 - camX - OX) * SC * d) / d, ty = Math.round((IH / 2 - camY - OY) * SC * d) / d, bgc = snowy ? SNOW_BG : '#6c8f3e';
+    const d = window.devicePixelRatio || 1, tx = Math.round((IW / 2 - camX - OX) * SC * d) / d, ty = Math.round((IH / 2 - camY - OY) * SC * d) / d, bgc = snowy ? nightBg() : '#6c8f3e';
     if (tx !== camTX || ty !== camTY) { camTX = tx; camTY = ty; cv.style.transform = `translate(${tx}px,${ty}px)`; }
     if (stage._bg !== bgc) { stage._bg = bgc; stage.style.backgroundColor = bgc; }
   }
@@ -278,6 +286,12 @@ function render() {
   const SPC = ['#fff6b0', '#ffd866', '#ff9a3c', '#ffffff', '#d9d2c2', '#a89f8e'];
   for (const k of sparks) { const q = P([k.x, k.y, k.z]), d = k.c >= 4; ctx.globalAlpha = d ? Math.min(1, k.life * 1.4) : 1; ctx.fillStyle = SPC[k.c]; ctx.fillRect(q[0] - 1, q[1] - 1, d ? 3 : 2, d ? 3 : 2); }
   ctx.globalAlpha = 1;
+  if (snowy && nightT > 0.004) {                                  // sininen talviyö: sävytys koko kuvan päälle, valot piirretään sen jälkeen ennallaan
+    ctx.save(); ctx.globalAlpha = nightT * NIGHT_A; ctx.fillStyle = 'rgb(' + NIGHT_C + ')'; ctx.fillRect(0, 0, IW, IH); ctx.restore();
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = nightT;
+    for (const l of lamps) lightTri(P(l.g0), P(l.g1), P(l.g2), l.col || 'rgba(255,236,170,0.17)');
+    ctx.restore();
+  }
   if (snowy) drawSnowfall();
   // beacon light: flashing halo, then a rotating beam
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -495,10 +509,11 @@ function playTick(real) {
 }
 function frame(t) {
   const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); playTick((t - last) / 1000); last = t; ptEl.hidden = !started;
+  nightT += ((night ? 1 : 0) - nightT) * Math.min(1, dt * 4); if (Math.abs((night ? 1 : 0) - nightT) < 0.004) nightT = night ? 1 : 0;
   if (PF.active()) { const a = performance.now(); gpPoll(); update(dt); const b = performance.now(); render(); PF.fx(); if (ctx.glFlush) ctx.glFlush(); PF.frame(t, b - a, performance.now() - b); }
   else { gpPoll(); update(dt); render(); if (ctx.glFlush) ctx.glFlush(); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, HB, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, rocks, balls, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
+window.__game = { toggleNight, get night() { return night; }, get nightT() { return nightT; }, dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, HB, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, rocks, balls, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
 })();
