@@ -269,25 +269,31 @@ function buildCrusher(parts) {
   box(-0.47, -0.29, -0.49, -0.31, 3.0, 3.12, COL.SIL);
   // conveyor: frame, moving belt with cleats, supports and head hood
   const at = d => [CR_B0[0] + CR_DU * d, 0, CR_B0[2] + CR_DW * d];
-  const segs = 4;
+  const segs = 4, bp0 = parts.length;
   for (let i = 0; i < segs; i++) {
-    const a = at(CR_LEN * i / segs), b = at(CR_LEN * (i + 1) / segs);
+    const a = at(CR_LEN * i / segs), b = at(CR_LEN * (i + 1) / segs), bi = parts.length;
     beam(a, b, 0.38, 0.08, COL.DK2);
     const lift = (p, k) => [p[0] - CR_DW * k, p[1], p[2] + CR_DU * k];
     beam(lift(a, 0.09), lift(b, 0.09), 0.3, 0.012, COL.BELT);
     for (const sg of [1, -1]) beam([...lift(a, 0.16)].map((x, j) => j === 1 ? sg * 0.4 : x), [...lift(b, 0.16)].map((x, j) => j === 1 ? sg * 0.4 : x), 0.025, 0.05, COL.DK2);
+    for (let q = bi; q < parts.length; q++) parts[q].bu = (a[0] + b[0]) / 2;       // local u of this conveyor piece
   }
   for (let d = CR.belt; d < CR_LEN - 0.1; d += 0.45) {          // belt cleats sliding up
     const p = at(d), k = 0.11;
     box(p[0] - CR_DW * k - 0.03, p[0] - CR_DW * k + 0.03, -0.3, 0.3, p[2] + CR_DU * k - 0.01, p[2] + CR_DU * k + 0.02, COL.CH, 0.02);
+    parts[parts.length - 1].bu = p[0];
   }
+  const bs0 = parts.length;
   for (const sg of [1, -1]) {
     const u2 = 2.9, w2 = CR_B0[2] + (u2 - CR_B0[0]) * CR_DW / CR_DU;
     beam([1.45, sg * 0.42, 0.62], [u2, sg * 0.42, w2 - 0.08], 0.04, 0.05, COL.DK2);       // lower strut
     beam([1.2, sg * 0.5, 1.75], [3.4, sg * 0.5, w2 + 0.75], 0.03, 0.04, COL.DK2);         // upper frame
   }
+  for (let q = bs0; q < parts.length; q++) parts[q].bu = 2.3;
+  const bh0 = parts.length;
   box(4.05, 4.65, -0.46, 0.46, 2.18, 2.62, COL.SIL);            // head hood
   box(4.45, 4.62, -0.4, 0.4, 1.9, 2.18, COL.DK2);               // drop curtain
+  for (let q = bh0; q < parts.length; q++) parts[q].bu = 4.3;
 }
 
 function drawShadow(m, u0, u1, vm) {

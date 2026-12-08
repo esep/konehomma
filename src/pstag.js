@@ -47,15 +47,17 @@ function stagStep(dt) {
   if (S.pause > 0) S.pause -= dt;                           // syö paikallaan
   else if (wp) {
     const tx = wp[0] - S.x, ty = wp[1] - S.y, td = Math.hypot(tx, ty) || 1;
-    if (td < 0.8) { S.pause = wp[2] || 0; S.wi++; if (S.wi >= S.wp.length) { S.st = 'done'; return; } }
+    if (td < 0.8) { S.pause = wp[2] || 0; S.wi++; if (S.wi >= S.wp.length) { if (animalGone(S, 90)) return; } }
     else { dir = [tx / td, ty / td]; sp = STAGC.WALK; }
   }
   if (!S.flee && S.orb && (S.orbT = (S.orbT || 0) + dt) > 4) S.orb = 0;
-  if (!S.flee && dir && wp && d < shy + 5 && Math.hypot(wp[0] - T.x, wp[1] - T.y) > shy + 1) {                      // reitti vie koneen suuntaan: kierretään kone sivusta
-    const ax = (S.x - T.x) / (d || 1), ay = (S.y - T.y) / (d || 1);
-    if (dir[0] * ax + dir[1] * ay < -0.2) { const t = orbitT(S, ax, ay, dir); let vx = dir[0] + t[0] * 1.3 + ax * 0.5, vy = dir[1] + t[1] * 1.3 + ay * 0.5; const vl = Math.hypot(vx, vy) || 1; dir = [vx / vl, vy / vl]; }
+  if (!S.flee && dir && wp) {
+    const r = passMachine(S, dir, wp, T, d, shy, shy + 4, dt, true);
+    if (r.hold) { dir = null; sp = 0; } else dir = r.dir;
+    if (r.skip) { S.wi++; if (S.wi >= S.wp.length) { if (animalGone(S, 90)) return; } }
   }
-  if (d < shy) S.flee = true;
+  if (S.esc > 0) S.esc -= dt;                                // karkaa pois: ei pelästy uudelleen ennen kuin on päässyt ohi
+  if (d < shy && !(S.esc > 0)) S.flee = true;
   if (S.flee) {                                             // pelästyy: juoksee pois päin koneesta, valitsee vapaan suunnan (ei jää seinän tai puun taakse jumiin)
     if (d > shy + 4) S.flee = false;
     else {
@@ -67,14 +69,16 @@ function stagStep(dt) {
         if (cx * ax + cy * ay < -0.2) sc -= 2;                    // ei koneen suuntaan
         if (sc > best) { best = sc; bx = cx; by = cy; }
       }
+      if (S.fdT > 0 && S.fd) { S.fdT -= dt; bx = S.fd[0]; by = S.fd[1]; } else { S.fd = [bx, by]; S.fdT = 0.5; }   // pitää valitun suunnan hetken: ei pyöri paikallaan
       dir = [bx, by]; sp = STAGC.TROT; S.pause = 0;
-      S.fleeT += dt; if (S.fleeT > 6 && S.wi < S.wp.length - 1) { S.fleeT = 0; S.flee = false; S.wi = S.wp.length - 1; }   // liikaa kiusaamista: lähtee suoraan pois
+      S.fleeT += dt; if (S.fleeT > 5) { S.fleeT = 0; S.flee = false; S.esc = 12; S.route = null; S.wi = S.wp.length - 1; S.fd = null; }   // liikaa kiusaamista: lähtee reittiä pois (ei pelästy 12 s)
     }
   }
   if (dir && sp > 0) {
+    dir = S.flee ? wallSteer(S, dir, dt, foxFree) : pathSteer(S, dir, wp, dt, foxFree);
     const ox = S.x, oy = S.y, a = Math.atan2(dir[1], dir[0]);
     let dh = a - S.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
-    S.h += dh * Math.min(1, dt * (S.flee ? 10 : 4.5));
+    S.h += dh * Math.min(1, dt * (S.flee ? 10 : 4.5)); if (S.h > Math.PI) S.h -= 2 * Math.PI; else if (S.h < -Math.PI) S.h += 2 * Math.PI;
     stagMove(Math.cos(S.h) * sp * dt, Math.sin(S.h) * sp * dt);
     const mv = Math.hypot(S.x - ox, S.y - oy);
     S.mv = mv / dt; S.ph += mv / 1.9; S.stride += mv;       // ph = kävelysyklejä (1 sykli = 1,9 yksikköä)
@@ -84,7 +88,7 @@ function stagStep(dt) {
     }
     S.stuck += dt;                                          // jumissa: ohita piste
     if (Math.hypot(S.x - S.sx, S.y - S.sy) > 0.8) { S.sx = S.x; S.sy = S.y; S.stuck = 0; }
-    else if (S.stuck > 3) { S.stuck = 0; S.orb = -(S.orb || 1); S.wi++; if (S.wi >= S.wp.length) { S.st = 'done'; return; } }
+    else if (S.stuck > 3) { S.stuck = 0; S.orb = -(S.orb || 1); S.wi++; if (S.wi >= S.wp.length) { if (animalGone(S, 90)) return; } }
   } else { S.mv = 0; S.stuck = 0; S.sx = S.x; S.sy = S.y; }
   for (const M of [tractor, david]) {                       // kone ei voi ajaa hirven päälle: työntää pois (hirvi väistää ensin itse, tämä on varmistus)
     const ex = S.x - M.x, ey = S.y - M.y, dd = Math.hypot(ex, ey);

@@ -324,7 +324,12 @@ function frontToolParts(K, parts, kind, L, beta, load, pile) {
 }
 function blowerParts(K, bw, chute) {                              // rear blower: delta/V opening forwards, apex at the back where the chute is
   const { W, Dv, addBox, box, beam } = K, BLF = (1 - bw) * 0.9;     // raised blower: the whole rear unit lifts
-  for (const sg of [1, -1]) beam([-1.55, sg * 0.45, 0.6], [-2.85, sg * 1.2, 0.55 + BLF], 0.05, 0.07, COL.CH);   // palkit jatkuvat siipien punaiseen osaan asti
+  for (const sg of [1, -1]) {                                       // mustat palkit: jos siiven etupinta on poispäin katsojasta, palkin pää piirtyy punaisen siiven taakse
+    const a = [-1.55, sg * 0.45, 0.6], b = [-2.85, sg * 0.45, 0.55 + BLF], half = [(b[0] - a[0]) / 2, 0, (b[2] - a[2]) / 2], l = Math.hypot(half[0], half[2]) || 1;
+    const cb = W((a[0] + b[0]) / 2, a[1], (a[2] + b[2]) / 2), cw = W(-3.1, sg * 0.65, 0.53 + BLF);
+    const bias = vis(Dv(sg * 0.707, -0.707, 0)) ? 0 : Math.min(0, depth(cw) - depth(cb) - 0.05);
+    addBox(cb, Dv(half[0], 0, half[2]), Dv(0, 0.05, 0), Dv(-half[2] / l * 0.07, 0, half[0] / l * 0.07), COL.CH, bias);
+  }
   box(-3.95, -3.3, -0.4, 0.4, 0.15 + BLF, 0.9 + BLF, COL.BLW);
   for (const sg of [1, -1]) {
     const du = 0.707, dv = sg * 0.707, pu2 = -sg * 0.707, pv2 = 0.707;   // wing direction (apex to tip) and across-wing direction

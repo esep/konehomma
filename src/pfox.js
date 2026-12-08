@@ -65,6 +65,96 @@ function orbitT(A, ax, ay, dir) {                          // sivusuunta koneen 
 }
 const foxNear = () => Math.hypot(FOX.x - david.x, FOX.y - david.y) < Math.hypot(FOX.x - tractor.x, FOX.y - tractor.y) ? david : tractor;   // lähin työkone (kettu väistää kaikkia)
 
+function passMachine(A, dir, wp, T, d, shy, near, dt, canHold) {   // reitti vie koneen läheltä: kierretään kone kaukaa; jos määränpää on pelotusalueella, odotetaan kaukana (ei sahata edestakaisin)
+  const R = shy + 1.5, wd = Math.hypot(wp[0] - T.x, wp[1] - T.y), r = { dir, hold: false, skip: false };
+  if (canHold && wd < R) {                                           // määränpää on koneen vieressä: seisoskele ulkopuolella, jätä piste väliin jos kone ei lähde
+    if (d < R + 1.5) { A.holdT = (A.holdT || 0) + dt; r.hold = true; r.dir = null; if (A.holdT > 8) { A.holdT = 0; r.skip = true; } }
+    return r;
+  }
+  A.holdT = 0;
+  if (!dir || d > near + 6) return r;
+  const fx = wp[0] - A.x, fy = wp[1] - A.y, fl = fx * fx + fy * fy || 1, s = Math.max(0, Math.min(1, ((T.x - A.x) * fx + (T.y - A.y) * fy) / fl));
+  const qx = A.x + fx * s, qy = A.y + fy * s, qd = Math.hypot(qx - T.x, qy - T.y);
+  if (s <= 0 || qd >= R - 0.3) { A.pdS = 0; return r; }              // linja ohittaa koneen riittävän kaukaa
+  let nx, ny;
+  if (qd > 0.3) { nx = (qx - T.x) / qd; ny = (qy - T.y) / qd; }
+  else { if (!A.pdS) A.pdS = Math.random() < 0.5 ? 1 : -1; nx = -dir[1] * A.pdS; ny = dir[0] * A.pdS; }
+  const ox = T.x + nx * (R + 0.5) - A.x, oy = T.y + ny * (R + 0.5) - A.y, ol = Math.hypot(ox, oy) || 1;
+  r.dir = [ox / ol, oy / ol]; return r;
+}
+function animalGone(A, m) {                                   // true = ei näy ruudulla (saa hävittää); muuten jatkaa kävelyä samaan suuntaan kunnes poistuu näkyvistä
+  const q = P([A.x, A.y, 0]);
+  if (q[0] < -m || q[0] > IW + m || q[1] < -m || q[1] > IH + m) { A.st = 'done'; return true; }
+  let dx = A.x - active.x, dy = A.y - active.y, l = Math.hypot(dx, dy);                  // suunta pois kamerasta (kone on kameran keskellä)
+  if (l < 1) { dx = Math.cos(A.h || 0); dy = Math.sin(A.h || 0); l = 1; }
+  A.wp.push([A.x + dx / l * 50, A.y + dy / l * 50, 0]); A.wi = A.wp.length - 1; A.route = null; A.stuck = 0; A.holdT = 0; return false;
+}
+function wallSteer(S, dir, dt, free) {                     // este edessä: käännytään seinän suuntaisesti (ja hieman poispäin), ei jäädä yrittämään seinää vasten
+  if (S.avT > 0) { S.avT -= dt; if (S.avT > 0 && S.avD) return S.avD; }
+  const L1 = 0.6, L2 = 1.3, x = S.x, y = S.y;
+  if (free(x + dir[0] * L1, y + dir[1] * L1) && free(x + dir[0] * L2, y + dir[1] * L2)) return dir;
+  let nx = 0, ny = 0;
+  for (let k = 0; k < 16; k++) { const th = k / 16 * 6.2832, cx = Math.cos(th), cy = Math.sin(th); for (const r of [0.6, 1.2]) if (!free(x + cx * r, y + cy * r)) { nx -= cx; ny -= cy; break; } }
+  let nl = Math.hypot(nx, ny);
+  if (nl < 0.3) { nx = -dir[0]; ny = -dir[1]; nl = 1; }              // ei selvää reunaa: peruuta suunnasta
+  nx /= nl; ny /= nl;                                                // normaali: pois päin esteestä
+  let tx = -ny, ty = nx; const dd = tx * dir[0] + ty * dir[1];
+  if (Math.abs(dd) < 0.05) { if (!S.avS) S.avS = Math.random() < 0.5 ? 1 : -1; tx *= S.avS; ty *= S.avS; } else if (dd < 0) { tx = -tx; ty = -ty; }
+  let vx = tx + nx * 0.45, vy = ty + ny * 0.45; const vl = Math.hypot(vx, vy) || 1; vx /= vl; vy /= vl;
+  if (!free(x + vx * L1, y + vy * L1)) { vx = nx; vy = ny; }          // kulma: suoraan pois päin
+  S.avD = [vx, vy]; S.avT = 0.45; return S.avD;
+}
+/* ---- reitinhaku: jos suora linja on tukossa (nurkka, tasku rakennusten välissä), lasketaan A*-reitti ruudukossa ja seurataan sitä ---- */
+let NAV = null;
+function navGrid() {
+  const sig = footU.length + ':' + SNOW_OBST.length + ':' + (HB[0] ? HB[0].x0 : 0);
+  if (NAV && NAV.sig === sig) return NAV;
+  const N = 144, OFF = 12, g = new Uint8Array(N * N);
+  for (let iy = 0; iy < N; iy++) for (let ix = 0; ix < N; ix++) g[iy * N + ix] = foxFree(ix - OFF, iy - OFF) ? 1 : 0;
+  return NAV = { sig, N, OFF, g };
+}
+function navPath(x0, y0, x1, y1) {                          // palauttaa pisteet [x,y] tai null
+  const G = navGrid(), N = G.N, O = G.OFF, g = G.g, cl = v => Math.max(0, Math.min(N - 1, v));
+  const si = cl(Math.round(x0) + O) + cl(Math.round(y0) + O) * N;
+  let gx = cl(Math.round(x1) + O), gy = cl(Math.round(y1) + O);
+  if (!g[gx + gy * N]) { let best = 1e9, bx = gx, by = gy; for (let r = 1; r < 8; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const ax = gx + dx, ay = gy + dy; if (ax < 0 || ay < 0 || ax >= N || ay >= N || !g[ax + ay * N]) continue; const dd = dx * dx + dy * dy; if (dd < best) { best = dd; bx = ax; by = ay; } } gx = bx; gy = by; }
+  const gi = gx + gy * N, open = [[0, si]], gs = new Float32Array(N * N).fill(1e9), from = new Int32Array(N * N).fill(-1), closed = new Uint8Array(N * N);
+  gs[si] = 0;
+  const h = i => { const dx = Math.abs(i % N - gx), dy = Math.abs((i / N | 0) - gy); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); };
+  const push = e => { open.push(e); let i = open.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (open[p][0] <= open[i][0]) break; [open[p], open[i]] = [open[i], open[p]]; i = p; } };
+  const pop = () => { const top = open[0], last = open.pop(); if (open.length) { open[0] = last; let i = 0; for (;;) { let l = 2 * i + 1, r = l + 1, m = i; if (l < open.length && open[l][0] < open[m][0]) m = l; if (r < open.length && open[r][0] < open[m][0]) m = r; if (m === i) break; [open[m], open[i]] = [open[i], open[m]]; i = m; } } return top; };
+  let found = false;
+  while (open.length) {
+    const [, c] = pop(); if (closed[c]) continue; closed[c] = 1;
+    if (c === gi) { found = true; break; }
+    const cx = c % N, cy = c / N | 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue; const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+      const ni = nx + ny * N; if (!g[ni] || closed[ni]) continue;
+      if (dx && dy && (!g[cx + dx + cy * N] || !g[cx + (cy + dy) * N])) continue;      // ei kulman yli
+      const ng = gs[c] + (dx && dy ? 1.414 : 1); if (ng < gs[ni]) { gs[ni] = ng; from[ni] = c; push([ng + h(ni), ni]); }
+    }
+  }
+  if (!found) return null;
+  const pts = []; for (let c = gi; c !== -1 && c !== si; c = from[c]) pts.push([c % N - O, (c / N | 0) - O]); pts.reverse();
+  const los = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.35); for (let k = 1; k < n; k++) if (!foxFree(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n)) return false; return true; };
+  const out = []; let cur = [x0, y0], i = 0;
+  while (i < pts.length) { let j = pts.length - 1; while (j > i && !los(cur, pts[j])) j--; out.push(pts[j]); cur = pts[j]; i = j + 1; }
+  return out;
+}
+function pathSteer(S, dir, wp, dt, free) {                  // seuraa A*-reittiä jos sellainen on; muuten väistää esteitä paikallisesti ja pyytää reitin, jos tukossa yli 0,6 s
+  if (S.rtWp !== wp) { S.route = null; S.rtWp = wp; S.blkT = 0; }
+  if (S.route) {
+    while (S.route.length && Math.hypot(S.route[0][0] - S.x, S.route[0][1] - S.y) < 0.9) S.route.shift();
+    S.rtT = (S.rtT || 0) + dt;
+    if (!S.route.length || S.rtT > 15) S.route = null;
+    else { const q = S.route[0], l = Math.hypot(q[0] - S.x, q[1] - S.y) || 1; dir = [(q[0] - S.x) / l, (q[1] - S.y) / l]; }
+  }
+  const r = wallSteer(S, dir, dt, free);
+  if (r !== dir && !S.route && wp) { S.blkT = (S.blkT || 0) + dt; if (S.blkT > 0.6) { S.blkT = 0; S.route = navPath(S.x, S.y, wp[0], wp[1]); S.rtT = 0; if (S.route && S.route.length) { const q = S.route[0], l = Math.hypot(q[0] - S.x, q[1] - S.y) || 1; return [(q[0] - S.x) / l, (q[1] - S.y) / l]; } } }
+  else if (r === dir) S.blkT = Math.max(0, (S.blkT || 0) - dt);
+  return r;
+}
 function foxStep(dt) {
   for (let i = FOXPR.length - 1; i >= 0; i--) { FOXPR[i].a += dt; if (FOXPR[i].a > FOXC.LIFE) FOXPR.splice(i, 1); }
   const F = FOX;
@@ -83,7 +173,7 @@ function foxStep(dt) {
       const tx = wp[0] - F.x, ty = wp[1] - F.y, td = Math.hypot(tx, ty) || 1;
       if (td < 0.7) {                                       // perillä: seuraava piste (tai tila vaihtuu)
         F.pause = F.st !== 'enter' ? wp[2] || 0 : 0; F.wi++;
-        if (F.wi >= F.wp.length) { if (F.st === 'enter') foxGo('sniff', []); else if (F.st === 'path') foxGo('loiter', []); else { F.st = 'done'; return; } }
+        if (F.wi >= F.wp.length) { if (F.st === 'enter') foxGo('sniff', []); else if (F.st === 'path') foxGo('loiter', []); else if (animalGone(F, 50)) return; }
       } else {
         dir = [tx / td, ty / td]; sp = F.st === 'enter' ? FOXC.ENTER : FOXC.WALK;
         if (F.st === 'path' && d > FOXC.FAR && F.waitT < 20) { F.waitT += dt; sp = 0; }   // odottaa, että traktori tulee näkyviin
@@ -91,9 +181,11 @@ function foxStep(dt) {
     }
   }
   if (!F.flee && F.orb && (F.orbT = (F.orbT || 0) + dt) > 4) F.orb = 0;
-  if (!F.flee && dir && wp && d < FOXC.NEAR && !lv && Math.hypot(wp[0] - T.x, wp[1] - T.y) > FOXC.SHY + 1) {             // reitti vie koneen suuntaan: kierretään kone sivusta
-    const ax = (F.x - T.x) / (d || 1), ay = (F.y - T.y) / (d || 1);
-    if (dir[0] * ax + dir[1] * ay < -0.2) { const t = orbitT(F, ax, ay, dir); let vx = dir[0] + t[0] * 1.3 + ax * 0.5, vy = dir[1] + t[1] * 1.3 + ay * 0.5; const vl = Math.hypot(vx, vy) || 1; dir = [vx / vl, vy / vl]; }
+  if (!F.flee && dir && wp) {
+    const r = passMachine(F, dir, wp, T, d, FOXC.SHY, FOXC.NEAR, dt, !lv);
+    if (r.hold) { dir = null; sp = 0; }
+    else dir = r.dir;
+    if (r.skip) { F.wi++; if (F.wi >= F.wp.length) { if (F.st === 'enter') foxGo('sniff', []); else if (F.st === 'path') foxGo('loiter', []); else if (animalGone(F, 50)) return; } }
   }
   if (d < FOXC.SHY) F.flee = true;
   if (F.flee) {                                             // pelästyy: hölkkää pois traktorin luota (reitin suuntaan, jos se ei ole traktoria kohti)
@@ -106,6 +198,7 @@ function foxStep(dt) {
     }
   }
   if (dir && sp > 0) {
+    dir = F.flee ? wallSteer(F, dir, dt, foxFree) : pathSteer(F, dir, wp, dt, foxFree);
     const ox = F.x, oy = F.y, a = Math.atan2(dir[1], dir[0]);
     let dh = a - F.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
     F.h += dh * Math.min(1, dt * 7);
@@ -120,7 +213,7 @@ function foxStep(dt) {
     }
     F.stuck += dt;                                          // jumissa: ohita piste tai poistu
     if (Math.hypot(F.x - F.sx, F.y - F.sy) > 0.8) { F.sx = F.x; F.sy = F.y; F.stuck = 0; }
-    else if (F.stuck > 3) { F.stuck = 0; F.orb = -(F.orb || 1); if (lv) { F.st = 'done'; return; } if (F.st === 'path' || F.st === 'enter') F.wi++; }
+    else if (F.stuck > 3) { F.stuck = 0; F.orb = -(F.orb || 1); if (lv) { if (animalGone(F, 50)) return; } if (F.st === 'path' || F.st === 'enter') F.wi++; }
   } else { F.mv = 0; F.stuck = 0; F.sx = F.x; F.sy = F.y; }
   if (lv) { const q = P([F.x, F.y, 0]); if (q[0] < -70 || q[0] > IW + 70 || q[1] < -70 || q[1] > IH + 90) F.st = 'done'; }   // poissa ruudulta
 }

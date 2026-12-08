@@ -220,7 +220,7 @@ function drive(m, dt, on) {
       if (ok && m === active) bump(Math.abs(m.speed) >= 1.0 ? Math.abs(m.speed) : 0);   // kovempi osuma seinään kuuluu, hipaisu ei
       m.speed *= ok ? 0.9 : 0.5;
     }
-  } else for (const o of [...machines, CR, ...HOLES.filter(H => !H.done)]) if (o !== m && hits(m, o)) { [m.x, m.y, m.h, m.steer] = prev; if (m === active) bump(Math.abs(m.speed)); m.speed = 0; break; }
+  } else for (const o of [...machines, CR, ...HOLES.filter(H => !H.done)]) if (o !== m && hits(m, o)) { [m.x, m.y, m.h, m.steer] = prev; if (m === active && !HOLES.includes(o)) bump(Math.abs(m.speed)); m.speed = 0; break; }   // montun reuna ei kolahda
   if (snow && (m === tractor || m === david)) pushLoose(m, prev, dt);
   const spinning = slick && target !== 0 && Math.abs(m.slip) > 0.25;
   m.roll += (spinning ? m.wsp : m.speed) * dt / m.R;

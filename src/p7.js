@@ -63,7 +63,7 @@ function bakeShadows() {
     }
   OX = ox; OY = oy;
 }
-let bktBump = 0, LKC = -1e9, EKC = -1e9, camTX = 0, camTY = 0;
+let beltMach = [], bktBump = 0, LKC = -1e9, EKC = -1e9, camTX = 0, camTY = 0;
 /* ennuste: minne kauhan sisältö putoaa, kun kippaus painetaan (sama polku kuin p4.js:n tiputus: vapautuu kun aukko katsoo alas, putoaa lapaa pitkin) */
 function dropPred() {
   const E = exc, a = E.j, b = EXP[4], ec = Math.cos(E.h + E.swing), es = Math.sin(E.h + E.swing);
@@ -156,13 +156,13 @@ function render() {
       if (q[0] > -r && q[0] < IW + r && q[1] > -r - 90 && q[1] < IH + r + 90) parts.push(mp);
     }
   } else {
-    buildLoader(parts);
-    buildTruck(parts);
-    buildExc(parts);
+    const mr = [];
+    for (const [m, f] of [[loader, buildLoader], [truck, buildTruck], [exc, buildExc]]) { const i0 = parts.length; f(parts); mr.push([m, i0, parts.length]); }
     PJ[1] = CR.shake > 0 ? Math.round(Math.sin(time * 70) * Math.min(1, CR.shake) * 1.4) : 0;
     const cr0 = parts.length;
     buildCrusher(parts);
     PJ[1] = 0;
+    beltMach = mr.filter(([m]) => { const c = Math.cos(CR.h), sn = Math.sin(CR.h), dx = m.x - CR.x, dy = m.y - CR.y, u = dx * c + dy * sn, v = -dx * sn + dy * c; return u > 1.9 && u < 7.4 && Math.abs(v) < 2.6; });
     // bucket parts nearer to the viewer than the bucket centre are drawn after the rocks inside it, the rest before them
     const roles = flag => { const ps = parts.filter(q => q[flag]); if (!ps.length) return -1e9; let kc = 0; for (const q of ps) kc += q.k; kc /= ps.length;
       for (const q of ps) { if (q.flr) q.k = Math.min(q.k, kc - 0.3); else if (q.k > kc + 0.02) q.k = Math.max(q.k, kc + 0.1); else q.k = Math.min(q.k, kc - 0.1); } return kc; };
@@ -208,6 +208,17 @@ function render() {
   }
   for (const k of dustP) parts.push({ k: k.x + k.y + 0.3 * k.z + 0.2, puff: k });
   if (snowy) for (const f of flakes) parts.push({ k: f.sk !== undefined ? f.sk : f.x + f.y + 0.3 * f.z, flake: f });     // thrown snow is sorted with the buildings, so roofs cover it
+  // a machine parked under the conveyor never hides it: the raised part of the belt is drawn over the machine
+  if (!snowy && beltMach.length) {
+    let top = -1e9, lo = 1e9;
+    for (const [, i0, i1] of beltMach) for (let i = i0; i < i1; i++) top = Math.max(top, parts[i].k);
+    for (const q of parts) if (q.bu >= 1.9) lo = Math.min(lo, q.k);
+    const c = Math.cos(CR.h), sn = Math.sin(CR.h);
+    const under = o => { const dx = o.x - CR.x, dy = o.y - CR.y, u = dx * c + dy * sn, v = -dx * sn + dy * c; return u > 1.9 && u < 7.4 && Math.abs(v) < 2.6; };
+    for (const q of parts) { const o = q.ball || q.rock; if (o && o.st !== 'belt' && o.st !== 'fall' && under(o)) top = Math.max(top, q.k); }
+    const dk = top + 0.02 - lo;
+    if (dk > 0) for (const q of parts) if (q.bu >= 1.9 || (q.ball && q.ball.st === 'belt')) q.k += dk;
+  }
   parts.sort((a, b) => a.k - b.k);
   ctx.lineWidth = 1; ctx.lineJoin = 'round';
   for (const p of parts) {
@@ -489,5 +500,5 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, HB, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, rocks, balls, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
+window.__game = { dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, HB, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, rocks, balls, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
 })();
