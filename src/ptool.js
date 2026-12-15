@@ -127,8 +127,15 @@ function detachRear(M) {                                     // takatyökalu jä
 function swapRear(M, g) {                                    // kytke maassa oleva työkalu; jos takana on jo toinen, se jää maahan tämän paikalle
   const old = M.rr, G = TL[g], gc = toolCenter(g), gh = G.h;
   if (g === 'trailer') {                                       // kärry ei saa tulla kiinni seinän/kasan sisään: ei vaihtoa jos sen paikka koneen takana on varattu
-    const H = hitchPt(M), body = { x: H[0] - Math.cos(M.h) * TRL_L, y: H[1] - Math.sin(M.h) * TRL_L, h: M.h, rect: [-1.25, 2.1, 1.1] };
-    for (const o of SNOW_OBST) if (o !== TRL_OBST && o !== BLW_OBST && hits(body, o)) return;
+    const c = Math.cos(M.h), s = Math.sin(M.h), H = hitchPt(M);
+    const bad = b => { for (const o of SNOW_OBST) if (o !== TRL_OBST && o !== BLW_OBST && hits(b, o)) return true; return false; };
+    const trlAt = d => ({ x: H[0] + c * (d - TRL_L), y: H[1] + s * (d - TRL_L), h: M.h, rect: [-1.25, 2.1, 1.1] });
+    if (bad(trlAt(0))) {                                          // kärry jäisi esteeseen (esim. seinää vasten): traktori työntyy eteenpäin sen verran että kärri mahtuu
+      let d = 0.1;
+      for (; d <= 2.0; d += 0.1) if (!bad(trlAt(d)) && !bad({ x: M.x + c * d, y: M.y + s * d, h: M.h, rect: M.rect })) break;
+      if (d > 2.0) return;
+      M.x += c * d; M.y += s * d;
+    }
   }
   if (old) {
     const O = TL[old], ob = old === 'blower' ? BLW_OBST : TRL_OBST; setOwn(old, null); O.sl = false; O.tilt = 0; ob.h = gh;
