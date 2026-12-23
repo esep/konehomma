@@ -267,10 +267,7 @@ function updateSnow(dt) {
       vz: 0.45 + Math.random() * 0.35 + (big ? 0.2 : 0), age: 0, life: 1.4 + Math.random() * 1.1, sz: big ? 4.5 : 3, a: big ? 0.85 : 0.6 });
   }
   if (T.smk >= 1) T.smk = 0;
-  for (let i = smoke.length - 1; i >= 0; i--) {
-    const k = smoke[i]; k.age += dt; k.x += k.vx * dt; k.y += k.vy * dt; k.z += k.vz * dt; k.vz *= 1 - 0.4 * dt;
-    if (k.age >= k.life) smoke.splice(i, 1);
-  }
+  smokeStep(dt);
   const dMoving = updateDavid(dt);
   soundStep(dt, TA ? moving : dMoving, (TA ? T : D).rpm * (0.4 + 0.6 * Math.min(1, Math.abs((TA ? T : D).speed) / 2.2)));
   snowfallStep(dt);

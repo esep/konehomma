@@ -168,14 +168,8 @@ function crusherSnd(on) {                            // murskaimen käyntiääni
   const d = Math.hypot(active.x - CR.x, active.y - CR.y), v = 0.1 + 0.5 * Math.max(0, 1 - d / 22) + (CR.burst > 0 || CR.shake > 0.15 ? 0.25 : 0);
   o.g.gain.setTargetAtTime(v, AC.currentTime, 0.25);
 }
-function update(dt) {
-  riverStep(dt); dustStep(dt); crusherSnd(scene === 'yard');
-  dragHold -= dt; toolSnd('drag', 'raahaus', dragHold > 0, 0.5, true);          // raahaus: floraphonic, Pixabay (saumaton silmukka)
-  if (scene === 'snow') { updateSnow(dt); return; }
-  time += dt;
-  gridBuild();
-  for (const m of machines) drive(m, dt, m === active);
-
+/* ----- Tietyön vaiheet: update() kutsuu näitä järjestyksessä ----- */
+function armsStep(dt) {
   // loader arms and bucket
   const L = loader, a0 = L.alpha, b0 = L.beta, t0 = truck.tilt;
   L.alpha = approach(L.alpha, ARM[L.state], 0.8 * dt);
@@ -194,13 +188,18 @@ function update(dt) {
 
   excDig = tm > 1e-3 || !!E.swung;
   soundStep(dt, moving, 0);
-
+}
+function loaderFrame() {
+  const L = loader;
   const LF = { x: L.x, y: L.y, h: L.h + L.steer };          // front frame carries arms and bucket
   const c = Math.cos(LF.h), s = Math.sin(LF.h);
   const Tu = 0.35 + 1.6 * Math.cos(L.alpha), Tw = 1.0 + 1.6 * Math.sin(L.alpha);
   const cb = Math.cos(L.beta), sb = Math.sin(L.beta);
   const bw = (p, q, v) => { const u = Tu + p * cb - q * sb, w = Tw + p * sb + q * cb; return [L.x + u * c - v * s, L.y + u * s + v * c, w]; };
-
+  return { LF, c, s, Tu, Tw, bw };
+}
+function loaderLoadStep(dt, F) {
+  const L = loader, { c, s, bw } = F;
   // balls riding in the bucket
   for (let i = 0; i < SLOTS.length; i++) {
     const b = L.slots[i]; if (!b) continue;
@@ -235,9 +234,11 @@ function update(dt) {
       r.st = 'fall'; r.vx = c * 0.8 + (Math.random() - 0.5) * 0.3; r.vy = s * 0.8 + (Math.random() - 0.5) * 0.3; r.vz = -0.3;
     }
   }
-
+}
+function excLoadStep(dt) {
   // excavator bucket: scoop, carry, dump
   {
+    const E = exc, tm = E.tm;
     const G = excGeo(E), ec = Math.cos(E.h + E.swing), es = Math.sin(E.h + E.swing);
     for (let i = 0; i < EXSLOTS.length; i++) {
       const b = E.slots[i]; if (!b) continue;
@@ -286,7 +287,8 @@ function update(dt) {
       if (E.wait > 0.5 && !E.slots.some(Boolean)) { E.state = 0; E.wait = 0; }
     } else E.wait = 0;
   }
-
+}
+function crusherStep(dt) {
   // crusher: new gravel rides up the conveyor whenever the pile below gets small
   {
     CR.belt = (CR.belt + dt * 1.8) % 0.45;
@@ -309,7 +311,8 @@ function update(dt) {
         b.vx = cc * fw - cs * sd; b.vy = cs * fw + cc * sd; b.vz = 0.4; }
     }
   }
-
+}
+function bedStep(dt) {
   // dirt on the truck bed: slides back and pours out when the bed is tipped
   {
     const T = truck, slide = T.tilt > 0.3 ? 1.8 * (Math.sin(T.tilt) - 0.27) * dt : 0;
@@ -325,7 +328,9 @@ function update(dt) {
       }
     }
   }
-
+}
+function pushStep(F) {
+  const L = loader, { LF, c, s, Tu, Tw } = F;
   // scooping and pushing
   const canScoop = L.state === 0 && Math.abs(L.alpha - ARM[0]) < 0.04 && Math.abs(L.beta) < 0.05 && L.speed > 0.05;
   const bucketLow = Tw < 0.9;
@@ -384,6 +389,9 @@ function update(dt) {
       if (mu > u0 - RR && mu < u1 + RR && Math.abs(mv) < vm + RR) { pushRock(m, r, u0 - RR, u1 + RR, vm + RR, mu, mv); break; }
     }
   }
+}
+function rocksStep(dt) {
+  const tc = Math.cos(truck.h), ts = Math.sin(truck.h);
   for (const r of rocks) if (r.st === 'fall') {
     r.vz -= 9 * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt;
     r.x = Math.max(1, Math.min(M - 1, r.x)); r.y = Math.max(1, Math.min(M - 1, r.y));
@@ -417,7 +425,9 @@ function update(dt) {
       if (d < lim && d > 1e-4) { const k = (lim - d) / 2 / d; r.x -= ox * k; r.y -= oy * k; o.x += ox * k; o.y += oy * k; }
     }
   }
-
+}
+function ballsStep(dt) {
+  const tc = Math.cos(truck.h), ts = Math.sin(truck.h);
   // falling and settling (on the ground or into the truck bed)
   for (const b of balls) {
     if (b.st === 'fall') {
@@ -443,7 +453,8 @@ function update(dt) {
       if (sup(b, b.z - 0.02) < b.z - 0.03) { b.st = 'fall'; b.vz = 0; }
     }
   }
-
+}
+function holesStep(dt) {
   // holes: count the gravel inside, close a hole when it is full
   holeTimer += dt;
   if (holeTimer > 0.4) {
@@ -462,6 +473,9 @@ function update(dt) {
       }
     }
   }
+}
+function yardExhaust(dt) {
+  const L = loader;
   // exhaust smoke: a little when idling, more when driving, most while the machine works
   const exhaust = [
     [loader, (u, v) => { const c = Math.cos(L.h), s = Math.sin(L.h); return [L.x + u * c - v * s, L.y + u * s + v * c]; }, -1.29, 0.28, 1.42,
@@ -482,14 +496,31 @@ function update(dt) {
     }
     if (m.smk >= 1) m.smk = 0;
   }
+}
+function smokeStep(dt) {
   for (let i = smoke.length - 1; i >= 0; i--) {
     const k = smoke[i]; k.age += dt; k.x += k.vx * dt; k.y += k.vy * dt; k.z += k.vz * dt; k.vz *= 1 - 0.4 * dt;
     if (k.age >= k.life) smoke.splice(i, 1);
   }
+}
+function sparksStep(dt) {
   for (let i = sparks.length - 1; i >= 0; i--) {
     const k = sparks[i]; k.vz -= (k.c >= 4 ? 1.2 : 6) * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.z = Math.max(0, k.z + k.vz * dt); k.life -= dt;
     if (k.life <= 0) sparks.splice(i, 1);
   }
-
+}
+function update(dt) {
+  riverStep(dt); dustStep(dt); crusherSnd(scene === 'yard');
+  dragHold -= dt; toolSnd('drag', 'raahaus', dragHold > 0, 0.5, true);          // raahaus: floraphonic, Pixabay (saumaton silmukka)
+  if (scene === 'snow') { updateSnow(dt); return; }
+  time += dt;
+  gridBuild();
+  for (const m of machines) drive(m, dt, m === active);
+  armsStep(dt);
+  const F = loaderFrame();
+  loaderLoadStep(dt, F); excLoadStep(dt); crusherStep(dt); bedStep(dt);
+  pushStep(F); rocksStep(dt); ballsStep(dt); holesStep(dt);
+  yardExhaust(dt); smokeStep(dt); sparksStep(dt);
   followCam(dt);
 }
+
