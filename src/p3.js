@@ -73,9 +73,8 @@ function reset() {
   Object.assign(loader, { alpha: ARM[0], beta: BKT[0], state: 0, slots: SLOTS.map(() => null), rk: [null, null], rkT: 0 });
   Object.assign(truck, { tilt: 0, state: 0, bed: [] });
   resetMachine(exc, START_E);
-  Object.assign(exc, { rock: null, swing: 0, swung: false, state: 0, j: EXP[0].slice(), dig: 0, slots: EXSLOTS.map(() => null), wait: 0, tm: 0 });
+  Object.assign(exc, { rock: null, swing: 0, swung: false, state: 0, j: EXP[0].slice(), slots: EXSLOTS.map(() => null), wait: 0, tm: 0 });
   tctx.clearRect(0, 0, GW, GH); glDirty(tracks);
-  digReset();
   for (const H of HOLES) { H.done = false; H.t = -99; }
   sparks = []; smoke = []; dustP.length = 0;
   balls = [];
@@ -170,6 +169,13 @@ function yardCollide(m, prev, dt) {
     [m.x, m.y, m.h, m.steer] = t; if (loud && Math.abs(m.speed) >= 1) bump(Math.abs(m.speed)); m.speed *= 0.9; return;
   }
   [m.x, m.y, m.h, m.steer] = prev; if (loud) bump(Math.abs(m.speed)); m.speed = 0; trapped(m);
+}
+
+function trapped(m) {                          // tukossa sekä eteen että taakse samassa paikassa: kone pääsee hetken esteen läpi
+  if (m !== active || keys.up === keys.down) return;
+  const ot = keys.up ? m.trapB : m.trapF; m[keys.up ? 'trapF' : 'trapB'] = { t: time, x: m.x, y: m.y };
+  if (!ot || time - ot.t > 5 || Math.hypot(ot.x - m.x, ot.y - m.y) > 0.7) return;
+  m.trapF = m.trapB = null; m.ghost = 1.2;
 }
 
 let SLIP = 0.55;                              // liukkaus Mikkolan talvessa: 0 pois, 0.55 vähän (käytössä), 1 reilusti

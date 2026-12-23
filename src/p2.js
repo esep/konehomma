@@ -72,16 +72,11 @@ function roadAt(x, y) {
 const gEdge = (x, y) => Math.min(x - G0, G1 - x, y - G0, G1 - y) + 0.35 * Math.sin(x * 1.3 + y * 0.7) + 0.25 * Math.sin(x * 0.5 - y * 2.1);
 
 /* ---------- bake the ground once ---------- */
-function vnoise(x, y) {                        // pehmeä arvokohina 0..1
-  const ix = Math.floor(x), iy = Math.floor(y); let u = x - ix, v = y - iy; u *= u * (3 - 2 * u); v *= v * (3 - 2 * v);
-  return (hh(ix, iy) * (1 - u) + hh(ix + 1, iy) * u) * (1 - v) + (hh(ix, iy + 1) * (1 - u) + hh(ix + 1, iy + 1) * u) * v;
-}
-const SAND5 = [[172, 155, 124], [178, 161, 129], [184, 167, 135], [189, 172, 140], [194, 178, 146]];
 const ground = document.createElement('canvas'); ground.width = GW; ground.height = GH;
 {
   const g = ground.getContext('2d'), img = g.createImageData(GW, GH), D = img.data;
   const C = {
-    gD: [140, 124, 98], gL: [216, 202, 172], gM: [160, 144, 114], gS: [150, 135, 108],
+    g1: [184, 167, 135], g2: [176, 159, 127], g3: [192, 176, 144], gD: [140, 124, 98], gL: [216, 202, 172], gM: [160, 144, 114], gS: [150, 135, 108],
     a: [78, 80, 87], aD: [67, 69, 75], aL: [98, 100, 108], aE: [58, 60, 66], line: [232, 230, 218], yel: [242, 196, 62],
     gr: [108, 143, 62], grD: [90, 122, 51], grL: [128, 165, 74], edge: [146, 128, 96]
   };
@@ -101,9 +96,9 @@ const ground = document.createElement('canvas'); ground.width = GW; ground.heigh
         else if (RD < 0.09 && (RSV % 1.5) < 0.8) col = C.yel;
         else col = n < 0.1 ? C.aD : n > 0.93 ? C.aL : C.a;
       } else {
-        const v = vnoise(x * 0.24, y * 0.24) * 0.62 + vnoise(x * 0.8 + 50, y * 0.8) * 0.38 + (n - 0.5) * 0.09;   // isot pehmeät sävyläiskät, vain vähän rakeita
-        col = SAND5[Math.max(0, Math.min(4, Math.floor((v - 0.25) * 10)))];
-        if (n < 0.014) col = C.gM; else if (n > 0.988) col = C.gL;
+        const pch = hh(Math.floor(x * 1.5) + 999, Math.floor(y * 1.5));
+        col = pch < 0.33 ? C.g1 : pch < 0.66 ? C.g2 : C.g3;
+        if (n < 0.07) col = C.gD; else if (n > 0.94) col = C.gL; else if (n > 0.45 && n < 0.5) col = C.gM;
         if (RD < HW + 0.14) col = n < 0.5 ? C.gS : C.gD;
       }
     }
@@ -133,19 +128,14 @@ function holeDepth(H, x, y) {
   const d = Math.hypot(x - H.x, y - H.y);
   return d < H.r ? -H.d * Math.min(1, (1 - d / H.r) * 3.2) : 0;
 }
-function makeHole(x, y, r, d, cap, road, rmax = r, old = null) {     // rmax: kaivettava kuoppa voi kasvaa samassa canvasissa; old: poistettu kuoppa, jonka canvasit käytetään uudelleen
-  const H = { x, y, r, d, cap, road, done: false, t: -99, h: 0 };
-  const [cx, cy] = gp(x, y), w = Math.ceil(rmax * 58 + 4), h = Math.ceil(rmax * 30 + 4);
-  H.bx = Math.floor(cx - rmax * 29 - 2); H.by = Math.floor(cy - rmax * 15 - 2);
-  H.spr = old ? old.spr : document.createElement('canvas'); H.patch = old ? old.patch : document.createElement('canvas');
-  if (!old) { H.spr.width = H.patch.width = w; H.spr.height = H.patch.height = h; }
-  paintHole(H); HOLES.push(H);
-  return H;
-}
-function paintHole(H) {
-  const { x, y, r, d, road } = H, w = H.spr.width, h = H.spr.height, og = H.spr.getContext('2d'), pg = H.patch.getContext('2d');
-  H.rect = [-r * 0.45, r * 0.45, r * 0.45];
-  const io = og.createImageData(w, h), ip = pg.createImageData(w, h);
+function makeHole(x, y, r, d, cap, road) {
+  const H = { x, y, r, d, cap, road, done: false, t: -99, h: 0, rect: [-r * 0.45, r * 0.45, r * 0.45] };
+  const [cx, cy] = gp(x, y);
+  H.bx = Math.floor(cx - r * 29 - 2); H.by = Math.floor(cy - r * 15 - 2);
+  const w = Math.ceil(r * 58 + 4), h = Math.ceil(r * 30 + 4);
+  const open = document.createElement('canvas'), patch = document.createElement('canvas');
+  open.width = patch.width = w; open.height = patch.height = h;
+  const io = open.getContext('2d').createImageData(w, h), ip = patch.getContext('2d').createImageData(w, h);
   const top = road ? [70, 70, 76] : [150, 122, 90], wall = road ? [132, 100, 68] : [140, 106, 72], deep = [74, 52, 34];
   for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
     const gx = H.bx + px + 0.5, gy = H.by + py + 0.5, a = (gx - GW / 2) / (TW / 2), b = gy / (TH / 2);
@@ -163,8 +153,11 @@ function paintHole(H) {
     const ring = dist > r * 0.86, pc = road ? (ring ? [104, 106, 112] : [60, 61, 67]) : (ring ? [138, 120, 92] : [158, 138, 106]);
     ip.data[o] = pc[0] * n; ip.data[o + 1] = pc[1] * n; ip.data[o + 2] = pc[2] * n; ip.data[o + 3] = 255;
   }
-  og.putImageData(io, 0, 0); pg.putImageData(ip, 0, 0); glDirty(H.spr); glDirty(H.patch);
+  open.getContext('2d').putImageData(io, 0, 0); patch.getContext('2d').putImageData(ip, 0, 0);
+  H.spr = open; H.patch = patch;
   H.rim = []; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; H.rim.push([x + Math.cos(a) * r, y + Math.sin(a) * r, 0]); }
+  HOLES.push(H);
+  return H;
 }
 function gz(x, y) {
   for (const H of HOLES) if (!H.done) { const z = holeDepth(H, x, y); if (z < 0) return z; }

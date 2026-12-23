@@ -10,9 +10,7 @@ ARGS = ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'
 FROZEN = "window.requestAnimationFrame=()=>0;window.AudioContext=undefined;window.webkitAudioContext=undefined;"   # kello seis, testi ajaa update():a itse; ei ääntä
 LIB = """window.T={run:(s)=>{for(let i=0;i<Math.round(s*60);i++)__game.update(1/60)},
  keys:(o)=>Object.assign(__game.keys,{up:0,down:0,left:0,right:0,swl:0,swr:0},o||{}),
- rnd:(seed)=>{let s=seed;Math.random=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}},
- dig:()=>{const G=__game;G.action();T.run(4);return G.exc.slots.filter(Boolean).length},
- dump:()=>{__game.action();T.run(4)}};"""
+ rnd:(seed)=>{let s=seed;Math.random=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}},};"""
 TESTS = []
 def test(level, frozen=True, **kw):
     def deco(f): TESTS.append((f, level, frozen, kw)); return f
@@ -33,28 +31,9 @@ async def kuoppa_tayttyy_ja_tie_valmis(pg):
     ok(r['end'] < 0, f'ilotulitus ei lopu: {r}')
 
 @test('yard')
-async def kaivuri_kaivaa_ja_kuoppa_tayttyy(pg):
-    r = await pg.evaluate("""()=>{const G=__game,E=G.exc;G.setActive(E);G.truck.x=20;G.loader.x=22;E.x=T.sx=0;for(let x=12;x<48&&!E.x;x+=.5)for(let y=12;y<48&&!E.x;y+=.5)if(G.digFree(x,y,1.6)&&G.digFree(x+3.02,y-.25,1.4)&&G.digFree(x+1,y+3,1.2)){E.x=x;E.y=y}E.h=0;E.swing=0;const n0=G.HOLES.length,g=[],R=[];
-      for(let i=0;i<4;i++){g.push(T.dig());const H=G.HOLES[G.HOLES.length-1];R.push(H.r);E.swing=1.2;T.dump();E.swing=0;}
-      const H=G.HOLES[G.HOLES.length-1],n1=G.HOLES.length,dug=!!H.dug;
-      for(let i=0;i<70;i++)G.balls.push({x:H.x+(i%7-3)*.1,y:H.y+(i%5-2)*.1,z:1+i*.1,st:'fall',v:i%3,vx:0,vy:0,vz:0});T.run(9);const done=H.done;G.reset();
-      return{n0,n1,g,R,dug,done,after:G.HOLES.length}}""")
-    ok(r['n1'] == r['n0'] + 1 and r['dug'], f'kuoppaa ei syntynyt: {r}')
-    ok(min(r['g']) >= 15, f'kauha jäi vajaaksi: {r}')
-    ok(r['R'] == sorted(r['R']) and r['R'][-1] > r['R'][0], f'kuoppa ei kasva: {r}')
-    ok(r['done'], f'kaivettu kuoppa ei täyty: {r}'); ok(r['after'] == r['n0'], f'nollaus ei poista kuoppaa: {r}')
-
-@test('yard')
-async def kaivuu_ei_riko_tieta(pg):
-    r = await pg.evaluate("()=>{const G=__game,n=G.HOLES.length,o=[];for(const H of G.ROADHOLES){o.push(G.digAt(H.x+1.5,H.y));}o.push(G.digAt(30,30));o.push(G.digAt(5,5));o.push(G.digAt(G.loader.x,G.loader.y));return{o:o.filter(Boolean).length,d:G.HOLES.length-n}}")
-    ok(r['o'] == 0 and r['d'] == 0, f'kuoppa väärään paikkaan: {r}')
-
-@test('yard')
-async def kone_ei_jaa_kuoppien_vangiksi(pg):
-    r = await pg.evaluate("""()=>{const G=__game,L=G.truck;G.setActive(L);L.h=0;G.loader.x=14;G.exc.x=14;G.exc.y=42;L.x=0;for(let x=12;x<48&&!L.x;x+=.5)for(let y=12;y<48&&!L.x;y+=.5)if(G.digFree(x-3.4,y,1)&&G.digFree(x+3.4,y,1)&&G.digFree(x,y,1.6)){L.x=x;L.y=y}
-      const a=G.digAt(L.x+3.4,L.y),b=G.digAt(L.x-3.4,L.y);if(!a||!b)return{setup:[!!a,!!b]};const x0=L.x;let mx=0;
-      for(let k=0;k<12;k++){T.keys(k%2?{down:1}:{up:1});for(let i=0;i<90;i++){G.update(1/60);mx=Math.max(mx,Math.abs(L.x-x0))}}T.keys();return{mx}}""")
-    ok('mx' in r and r['mx'] > 2.5, f'kuorma-auto jäi kuoppien väliin: {r}')
+async def kaivuri_ei_kaiva_maata(pg):
+    r = await pg.evaluate("()=>{const G=__game,E=G.exc;G.setActive(E);G.rocks.length=0;E.x=12;E.y=12;E.h=0;E.swing=0;const n=G.HOLES.length;G.action();T.run(5);return[G.HOLES.length-n,E.slots.filter(Boolean).length]}")
+    ok(r == [0, 0], f'kaivuri kaivoi paljasta maata: {r}')
 
 @test('snow')
 async def lumisade_seuraa_davidia(pg):
@@ -70,7 +49,7 @@ RANDOM = """a=>{const [snow,seed,mins]=a,G=__game;T.rnd(seed);const R=Math.rando
  while(t<mins*60){if(R()<.12)G.setActive(ms[R()*ms.length|0]);const u=R()<.7;T.keys({up:u,down:!u,left:R()<.3,right:R()<.3,swl:R()<.15,swr:R()<.15});
   if(R()<.35){G.actPress();T.run(R()<.15?2.4:.13);G.actRelease()}const s=.5+R()*2;T.run(s);t+=s;
   for(const m of ms)if(!isFinite(m.x+m.y+m.h))return{nan:m.kind};
-  if(R()<.2){const m=G.active,x=m.x,y=m.y;let mx=0;for(let k=0;k<4&&mx<.4;k++)for(const o of [{up:1},{down:1},{up:1,left:1},{down:1,left:1},{up:1,right:1},{down:1,right:1}]){T.keys(o);for(let i=0;i<90;i++){G.update(1/60);mx=Math.max(mx,Math.hypot(m.x-x,m.y-y))}}if(mx<.4){stuck.push([m.kind,m.x,m.y,m.h,mx,ms.concat(G.CR,G.HOLES.filter(h=>!h.done)).filter(o=>o!==m&&Math.hypot(o.x-m.x,o.y-m.y)<5).map(o=>(o.kind||(o.dug?'dug':o.cap?'hole':'CR'))+' '+o.x.toFixed(1)+','+o.y.toFixed(1)).join(' | ')]);if(stuck.length>2)return{stuck}}}}
+  if(R()<.2){const m=G.active,x=m.x,y=m.y;let mx=0;for(let k=0;k<4&&mx<.4;k++)for(const o of [{up:1},{down:1},{up:1,left:1},{down:1,left:1},{up:1,right:1},{down:1,right:1}]){T.keys(o);for(let i=0;i<90;i++){G.update(1/60);mx=Math.max(mx,Math.hypot(m.x-x,m.y-y))}}if(mx<.4){stuck.push([m.kind,m.x,m.y,m.h,mx,ms.concat(G.CR,G.HOLES.filter(h=>!h.done)).filter(o=>o!==m&&Math.hypot(o.x-m.x,o.y-m.y)<5).map(o=>(o.kind||(o.cap?'hole':'CR'))+' '+o.x.toFixed(1)+','+o.y.toFixed(1)).join(' | ')]);if(stuck.length>2)return{stuck}}}}
  T.keys();G.render();return{stuck,holes:G.HOLES.length,balls:G.balls.length}}"""
 for lv, seeds in (('yard', (1, 2, 3, 4)), ('snow', (2, 3, 4))):
     for seed in seeds:

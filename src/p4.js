@@ -293,8 +293,7 @@ function excLoadStep(dt) {
         E.slots[slot] = b; b.st = 'ebkt'; b.lt = 0; b.sx = b.x; b.sy = b.y; b.sz = b.z; rockSnd('small', 0.7);
       }
     }
-    digStep(E, G);                             // maan kaivuu (pdig.js)
-    if (E.state === 1 && tm < 1e-3) { E.state = 2; digStart(E, G); }                 // down -> scoop -> up with the load, all by itself
+    if (E.state === 1 && tm < 1e-3) E.state = 2;                 // down -> scoop -> up with the load, all by itself
     else if (E.state === 2 && tm < 1e-3) E.state = 3;
     if (E.state === 4 && tm < 1e-3) {         // after dumping, go back to the start pose
       E.wait += dt;
@@ -477,7 +476,8 @@ function holesStep(dt) {
       let n = 0;
       for (const b of balls) if (b.st === 'rest' && Math.hypot(b.x - H.x, b.y - H.y) < H.r) n++;
       if (n >= H.cap) {
-        closeHole(H);
+        H.done = true; H.t = time;
+        balls = balls.filter(b => !(b.st === 'rest' && Math.hypot(b.x - H.x, b.y - H.y) < H.r + 0.05));
         for (let i = 0; i < (H.road ? 22 : 40); i++) {
           const a = Math.random() * 6.283, sp = 0.6 + Math.random() * 1.4;
           sparks.push({ x: H.x, y: H.y, z: 0.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 2 + Math.random() * 2.5, life: 1 + Math.random() * 0.6, c: i % 4 });
