@@ -19,7 +19,7 @@ function stagVisit(force, auto) {                           // force: tulee vase
   const S = STAG, T = tractor, w = (sx, sy) => { const u = (sx - OX - GW / 2) / (TW / 2), v = (sy - OY) / (TH / 2); return [(v - u) / 2, (v + u) / 2]; };
   S.idle = 0; S.nextAt = 55 + Math.random() * 50;
   let relax = false;                                        // H-näppäimellä: jos ei löydy reittiä koneiden väistämisellä, yritetään ilman sitä
-  const clear = (a, b) => { for (let t = 0; t <= 1; t += 0.02) { const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (!stagFree(x, y) || (!relax && (Math.hypot(x - T.x, y - T.y) < STAGC.SHY + 1 || Math.hypot(x - david.x, y - david.y) < STAGC.SHY + 1))) return false; } return true; };
+  const clear = (a, b) => { for (let t = 0; t <= 1; t += 0.02) { const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (!stagFree(x, y) || (!relax && (Math.hypot(x - T.x, y - T.y) < STAGC.SHY + 1 || Math.hypot(x - quad.x, y - quad.y) < STAGC.SHY + 1 || Math.hypot(x - david.x, y - david.y) < STAGC.SHY + 1))) return false; } return true; };
   const inw = p => p[0] > 2 && p[0] < 117 && p[1] > 2 && p[1] < 117;
   for (let k = 0; k < (force && !auto ? 800 : 400); k++) {           // tulo: alareuna tai vasen reuna -> syöntipaikka ruudulla -> poistuminen yläreunasta tai oikealta
     if (k === 400) relax = true;
@@ -37,9 +37,9 @@ function stagVisit(force, auto) {                           // force: tulee vase
 function stagStep(dt) {
   for (let i = STAGPR.length - 1; i >= 0; i--) { STAGPR[i].a += dt; if (STAGPR[i].a > STAGC.LIFE) STAGPR.splice(i, 1); }
   const S = STAG;
-  if (S.st === 'wait') { if (tractor.y > HB[0].y1 + 1.0) { S.wt += dt; if (S.wt > STAGC.WAIT) stagVisit(true, true); } return; }   // ensimmäinen vierailu aina vasemmalta, kun traktori on ollut hallin ulkopuolella 12 s
+  if (S.st === 'wait') { if (tractor.y > HB[0].y1 + 1.0 || quadOut()) { S.wt += dt; if (S.wt > STAGC.WAIT) stagVisit(true, true); } return; }   // ensimmäinen vierailu aina vasemmalta, kun traktori on ollut hallin ulkopuolella 12 s
   if (S.st === 'done') { S.idle += dt; if (S.idle > S.nextAt) stagVisit(); return; }
-  const dT = Math.hypot(S.x - tractor.x, S.y - tractor.y), dD = Math.hypot(S.x - david.x, S.y - david.y), T = dD < dT ? david : tractor, d = Math.min(dT, dD), wp = S.wp[S.wi];   // lähin kone hirveen (ei ketun) mukaan
+  const T = snowMachines.reduce((a, b) => Math.hypot(S.x - b.x, S.y - b.y) < Math.hypot(S.x - a.x, S.y - a.y) ? b : a), d = Math.hypot(S.x - T.x, S.y - T.y), wp = S.wp[S.wi];   // lähin kone hirveen (ei ketun) mukaan
   const shy = STAGC.SHY + Math.min(4, Math.abs(T.speed || 0) * 1.2);               // nopeasti lähestyvä kone pelästyttää aikaisemmin
   S.t += dt; S.et += dt;
   let sp = 0, dir = null;
@@ -89,7 +89,7 @@ function stagStep(dt) {
     if (Math.hypot(S.x - S.sx, S.y - S.sy) > 0.8) { S.sx = S.x; S.sy = S.y; S.stuck = 0; }
     else if (S.stuck > 3) { S.stuck = 0; S.orb = -(S.orb || 1); S.wi++; if (S.wi >= S.wp.length) { if (animalGone(S, 90)) return; } }
   } else { S.mv = 0; S.stuck = 0; S.sx = S.x; S.sy = S.y; }
-  for (const M of [tractor, david]) {                       // kone ei voi ajaa hirven päälle: työntää pois (hirvi väistää ensin itse, tämä on varmistus)
+  for (const M of snowMachines) {                       // kone ei voi ajaa hirven päälle: työntää pois (hirvi väistää ensin itse, tämä on varmistus)
     const ex = S.x - M.x, ey = S.y - M.y, dd = Math.hypot(ex, ey);
     if (dd < STAGC.BODY) { const k = (STAGC.BODY - dd + 0.05) / (dd || 1); if (!stagMove(ex * k, ey * k)) { S.x += ex * k; S.y += ey * k; } S.flee = true; }
   }

@@ -62,7 +62,7 @@ function resetSnow(first) {
   resetMachine(tractor, START_S);
   Object.assign(tractor, { state: 0, bl: 1, bw: 1, rpm: 0, aug: 0, chute: Math.PI / 2, clr: 0, pclr: 0, pile: 0, em: 0, smk: 0 });
   toolsReset();
-  davidReset();
+  davidReset(); quadReset();
   camInit = false;
   routeReset(); foxReset(); stagReset();
 }
@@ -205,18 +205,19 @@ function updateSnow(dt) {
     let hid = inside; if (!hid) for (const u of [-3.4, -1.5, 0, 1.6]) for (const z of [0.4, 1.2, 2.4, 3.4]) if (occByB(b, M.x + u * cc, M.y + u * ss, z)) { hid = true; break; }
     if (!hid && M.x < b.x1 + 1 && M.y < b.y1 + 1) { const nx = Math.max(b.x0 - M.x, 0, M.x - b.x1), ny = Math.max(b.y0 - M.y, 0, M.y - b.y1); if (Math.hypot(nx, ny) < 8) hid = true; }   // rakennuksen takana (kameraan nähden) lähellä: katto pois, jotta kone ja reitti näkyvät
     return hid; };
-  for (const b of HB) if (b.enter) b.a = approach(b.a, hideFor(b, T) || hideFor(b, D) ? 1 : 0, 5 * dt);   // the roof and the near walls give way when a tractor is inside or hidden behind the building
+  for (const b of HB) if (b.enter) b.a = approach(b.a, hideFor(b, T) || hideFor(b, D) || (active === quad && hideFor(b, quad)) ? 1 : 0, 5 * dt);   // the roof and the near walls give way when a tractor is inside or hidden behind the building
   for (const b of HB) if (!b.enter) {                // ei-sisäänajettavien rakennusten katto läpinäkyväksi kun traktori on lähellä: näkee traktorin ja reitin
     const dx = Math.min(Math.max(b.x0 - T.x, 0, T.x - b.x1), Math.max(b.x0 - D.x, 0, D.x - b.x1)), dy = Math.min(Math.max(b.y0 - T.y, 0, T.y - b.y1), Math.max(b.y0 - D.y, 0, D.y - b.y1));
-    b.fa = approach(b.fa || 0, Math.hypot(dx, dy) < 20 ? 1 : 0, 4 * dt); }
-  drive(T, dt, TA); drive(D, dt, !TA);
+    const qd = active === quad ? Math.hypot(Math.max(b.x0 - quad.x, 0, quad.x - b.x1), Math.max(b.y0 - quad.y, 0, quad.y - b.y1)) : 99;
+    b.fa = approach(b.fa || 0, Math.min(qd, Math.hypot(dx, dy)) < 20 ? 1 : 0, 4 * dt); }
+  drive(T, dt, TA); drive(D, dt, active === D); drive(quad, dt, active === quad); quadStep(dt);
   routeStep(dt);
   foxStep(dt); stagStep(dt);
   const ch0 = T.chute;
   toolStep(dt);                                                  // peräkärry seuraa, kytkentä, välilyönnin pito
   const tm = toolTargets(dt);                                    // etutyökalun varret (1 = levy ylhäällä), kauhan kallistus, linko (1 = alhaalla), kärryn kippaus
   if (TA && T.rr === 'blower' && (keys.swl !== keys.swr || keys.swAxis)) T.chute = Math.max(CH_MIN, Math.min(CH_MAX, T.chute + (keys.swl !== keys.swr ? (keys.swl ? 1 : -1) : -keys.swAxis) * 1.1 * dt));      // only the rear half circle: never towards the front
-  if (!TA && D.rr === 'blower' && (keys.swl !== keys.swr || keys.swAxis)) D.chute = Math.max(CH_MIN, Math.min(CH_MAX, D.chute + (keys.swl !== keys.swr ? (keys.swl ? 1 : -1) : -keys.swAxis) * 1.1 * dt));   // Davidilla käännön napit kääntävät lingon suuntaa kun perässä on linko
+  if (active === D && D.rr === 'blower' && (keys.swl !== keys.swr || keys.swAxis)) D.chute = Math.max(CH_MIN, Math.min(CH_MAX, D.chute + (keys.swl !== keys.swr ? (keys.swl ? 1 : -1) : -keys.swAxis) * 1.1 * dt));   // Davidilla käännön napit kääntävät lingon suuntaa kun perässä on linko
   const moving = tm || T.chute !== ch0;
   const indoors = inBld(T.x, T.y) || inBld(T.x - 3 * Math.cos(T.h), T.y - 3 * Math.sin(T.h));   // no blowing inside a building
   T.rpm = approach(T.rpm, T.rr === 'blower' && T.fr === 'plate' && T.bl > 0.7 && T.bw > 0.7 && !indoors ? 1 : 0, 4 * dt);   // the blower only runs lowered and with the plate up
@@ -270,7 +271,8 @@ function updateSnow(dt) {
   if (T.smk >= 1) T.smk = 0;
   smokeStep(dt);
   const dMoving = updateDavid(dt);
-  soundStep(dt, TA ? moving : dMoving, (TA ? T : D).rpm * (0.4 + 0.6 * Math.min(1, Math.abs((TA ? T : D).speed) / 2.2)));
+  if (active === quad) soundStep(dt, false, 0);
+  else soundStep(dt, TA ? moving : dMoving, (TA ? T : D).rpm * (0.4 + 0.6 * Math.min(1, Math.abs((TA ? T : D).speed) / 2.2)));
   snowfallStep(dt);
   followCam(dt);
 }

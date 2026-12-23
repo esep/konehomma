@@ -214,7 +214,7 @@ function mtvRects(a, b) {                                      // pienin siirto 
 }
 function looseFree(ob, x, y) {
   const body = { x, y, h: ob.h, rect: (ob === TRL_OBST ? [-1.25, 2.1, 1.1] : ob.rect).map((v, i) => v + (i === 0 ? -0.3 : 0.3)) };     // kärryllä tonkikin ja pyörät lasketaan mukaan
-  for (const c of corners(body)) if (!inPlot(c[0], c[1])) return false;
+  for (const [x1, y1] of corners(body)) if (x1 < PX0 || y1 < PY0 || y1 > PY1 || x1 > riverEdge(y1) - 0.05) return false;      // kentän reunat ja joki; seinät ovat SNOW_OBST:ssa, joten sisätiloissakin voi työntää
   for (const q of SNOW_OBST) if (q !== ob && hits(body, q)) return false;
   return true;
 }
@@ -238,7 +238,8 @@ function pushLoose(T, prev, dt) {
     }
     if (!ok) {                                                  // kärry/linko ei liiku (seinä takana): kone pysähtyy, ellei se vain ole jo sisällä ja peräänny
       const m0 = mtvRects(old, ob), l0 = m0 ? Math.hypot(m0[0], m0[1]) : 0;
-      if (len > l0 + 0.001) { T.wedge = (T.wedge || 0) + 1.5 * dt; if (T.wedge > 1.2 && T === active) { T.wedge = 0; o.pass = T; } T.x = prev[0]; T.y = prev[1]; T.h = prev[2]; T.steer = prev[3]; T.speed = 0; return; }
+      T.wedge += 1.5 * dt; if (T.wedge > 1.2 && T === active) { T.wedge = 0; o.pass = T; }
+      if (len > l0 + 0.001) { T.x = prev[0]; T.y = prev[1]; T.h = prev[2]; T.steer = prev[3]; T.speed = 0; return; }
     }
   }
 }

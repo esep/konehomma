@@ -49,7 +49,7 @@ function foxVisit() {                                       // kettu kävelee ru
   for (let k = 0; k < 300; k++) {
     const l = Math.random() < 0.5, band = () => IH * (Math.random() < 0.5 ? 0.08 + Math.random() * 0.22 : 0.7 + Math.random() * 0.22), a = w(l ? -30 : IW + 30, band()), b = w(l ? IW + 30 : -30, band());
     let ok = a[0] > 2 && a[0] < 117 && a[1] > 2 && a[1] < 117 && b[0] > 2 && b[0] < 117 && b[1] > 2 && b[1] < 117;
-    for (let t = 0; ok && t <= 1; t += 0.02) { const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (!foxFree(x, y) || Math.hypot(x - T.x, y - T.y) < FOXC.SHY + 1 || Math.hypot(x - david.x, y - david.y) < FOXC.SHY + 1) ok = false; }
+    for (let t = 0; ok && t <= 1; t += 0.02) { const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (!foxFree(x, y) || Math.hypot(x - T.x, y - T.y) < FOXC.SHY + 1 || Math.hypot(x - quad.x, y - quad.y) < FOXC.SHY + 1 || Math.hypot(x - david.x, y - david.y) < FOXC.SHY + 1) ok = false; }
     if (!ok) continue;
     F.x = a[0]; F.y = a[1]; F.h = Math.atan2(b[1] - a[1], b[0] - a[0]); F.face = Math.sin(F.h) - Math.cos(F.h) >= 0 ? 1 : -1;
     F.flee = false; F.fleeT = 0; F.stride = 0; F.mv = 0;
@@ -62,7 +62,7 @@ function orbitT(A, ax, ay, dir) {                          // sivusuunta koneen 
   if (!A.orb) { const cr = dir ? ax * dir[1] - ay * dir[0] : 0; A.orb = cr > 0.05 ? 1 : cr < -0.05 ? -1 : Math.random() < 0.5 ? 1 : -1; }
   A.orbT = 0; return [-ay * A.orb, ax * A.orb];
 }
-const foxNear = () => Math.hypot(FOX.x - david.x, FOX.y - david.y) < Math.hypot(FOX.x - tractor.x, FOX.y - tractor.y) ? david : tractor;   // lähin työkone (kettu väistää kaikkia)
+const foxNear = () => snowMachines.reduce((a, b) => Math.hypot(FOX.x - b.x, FOX.y - b.y) < Math.hypot(FOX.x - a.x, FOX.y - a.y) ? b : a);   // lähin kone (kettu väistää kaikkia)
 
 function passMachine(A, dir, wp, T, d, shy, near, dt, canHold) {   // reitti vie koneen läheltä: kierretään kone kaukaa; jos määränpää on pelotusalueella, odotetaan kaukana (ei sahata edestakaisin)
   const R = shy + 1.5, wd = Math.hypot(wp[0] - T.x, wp[1] - T.y), r = { dir, hold: false, skip: false };
@@ -158,7 +158,7 @@ function foxStep(dt) {
   for (let i = FOXPR.length - 1; i >= 0; i--) { FOXPR[i].a += dt; if (FOXPR[i].a > FOXC.LIFE) FOXPR.splice(i, 1); }
   const F = FOX;
   if (F.st === 'done') { F.idle += dt; if (F.idle > F.nextAt) foxVisit(); return; }      // käy välillä kylässä
-  if (F.st === 'wait') { if (tractor.y > HB[0].y1 + 1.0) foxSpawn(); return; }      // traktori on ajanut ulos hallista
+  if (F.st === 'wait') { if (tractor.y > HB[0].y1 + 1.0) foxSpawn(); else if (quadOut()) { F.st = 'done'; F.idle = 0; F.nextAt = 12; } return; }      // traktori on ajanut ulos hallista
   const T = foxNear();
   F.t += dt; F.sniff += dt;
   const d = Math.hypot(F.x - T.x, F.y - T.y), lv = F.st === 'leave', wp = F.wp[F.wi];
