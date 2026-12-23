@@ -53,6 +53,7 @@ function initSnow() {
   snowReady = true;
   resetSnow(true);
 }
+function glRestored() { if (snowReady) { topX.putImageData(snowTop, 0, 0); sideX.putImageData(snowSide, 0, 0); } }   // GL-konteksti palautui: auratut kohdat ovat vain taulukoissa
 function resetSnow(first) {
   if (!first) bakeSnow(null);
   topX.putImageData(snowTop, 0, 0); sideX.putImageData(snowSide, 0, 0);

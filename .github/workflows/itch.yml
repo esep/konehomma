@@ -7,7 +7,11 @@ on:
     paths: ['v2/**', '.github/workflows/itch.yml']
 
 jobs:
+  testit:                                  # rikkinäistä versiota ei julkaista
+    uses: ./.github/workflows/testit.yml
+
   butler:
+    needs: testit
     runs-on: ubuntu-latest
     env:
       BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}

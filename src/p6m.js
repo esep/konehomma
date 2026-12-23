@@ -563,7 +563,7 @@ function mikGround(x, y, n) {
 const SF = [], SFR = 30, SFH = 18; let sfInit = false;
 for (let i = 0; i < 420; i++) SF.push({ x: 0, y: 0, z: 0, vz: 1.3 + Math.random() * 1.2, ph: Math.random() * 6.28, big: Math.random() < 0.25 });
 function snowfallStep(dt) {                      // flakes live in the world: they fall straight down and drift with the wind, whatever the tractor does
-  const cx = tractor.x, cy = tractor.y;
+  const cx = active.x, cy = active.y;
   if (!sfInit) { sfInit = true; for (const f of SF) { f.x = cx + (Math.random() * 2 - 1) * SFR; f.y = cy + (Math.random() * 2 - 1) * SFR; f.z = Math.random() * SFH; } }
   for (const f of SF) {
     f.z -= f.vz * dt; f.x += (0.25 + Math.sin(f.ph + time * 0.8) * 0.18) * dt; f.y += (0.35 + Math.cos(f.ph * 1.3 + time * 0.7) * 0.18) * dt;

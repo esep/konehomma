@@ -67,14 +67,15 @@ const keys = { left: 0, right: 0, up: 0, down: 0, swl: 0, swr: 0, steerAxis: 0, 
 const SNOW_OBST = [], DOORS = [];   // DOORS: oviaukot { horiz, plane, a0, a1 } (nosturi painuu matalaksi niiden kohdalla)
    // later: buildings in the snow yard, each { x, y, h, rect: [u0, u1, vHalf] }
 
-function resetMachine(m, s) { Object.assign(m, { x: s.x, y: s.y, h: s.h, steer: 0, speed: 0, roll: 0, beep: 0, trackAcc: 0 }); }
+function resetMachine(m, s) { Object.assign(m, { x: s.x, y: s.y, h: s.h, steer: 0, speed: 0, roll: 0, beep: 0, trackAcc: 0, ghost: 0, trapF: null, trapB: null }); }
 function reset() {
   resetMachine(loader, START_L); resetMachine(truck, START_T);
   Object.assign(loader, { alpha: ARM[0], beta: BKT[0], state: 0, slots: SLOTS.map(() => null), rk: [null, null], rkT: 0 });
   Object.assign(truck, { tilt: 0, state: 0, bed: [] });
   resetMachine(exc, START_E);
-  Object.assign(exc, { rock: null, swing: 0, swung: false, state: 0, j: EXP[0].slice(), slots: EXSLOTS.map(() => null), wait: 0, tm: 0 });
+  Object.assign(exc, { rock: null, swing: 0, swung: false, state: 0, j: EXP[0].slice(), dig: 0, slots: EXSLOTS.map(() => null), wait: 0, tm: 0 });
   tctx.clearRect(0, 0, GW, GH); glDirty(tracks);
+  digReset();
   for (const H of HOLES) { H.done = false; H.t = -99; }
   sparks = []; smoke = []; dustP.length = 0;
   balls = [];
@@ -159,6 +160,18 @@ function overlap(a, b) {
   return true;
 }
 
+/* Tietyön törmäykset: kone liukuu esteen reunaa pitkin; jos se on tukossa eteen ja taakse, sille avataan tie */
+function yardCollide(m, prev, dt) {
+  const hit = (x, y, h, steer) => { const q = { x, y, h, steer, rect: m.rect, art: m.art }; for (const o of [CR, ...machines, ...HOLES]) if (o !== m && !o.done && !(m.ghost > 0 && o !== CR) && hits(q, o)) return o; return null; };
+  if (m.ghost > 0) { m.ghost -= dt; if (m.ghost <= 0) { m.ghost = 0; if (hit(m.x, m.y, m.h, m.steer)) m.ghost = 0.1; } }     // läpiajo loppuu vasta kun kone on irti
+  const o = hit(m.x, m.y, m.h, m.steer); if (!o) return;
+  const [px, py, ph, ps] = prev, { x, y, h, steer } = m, loud = m === active && !HOLES.includes(o);          // montun reuna ei kolahda
+  for (const t of [[x, py, h, steer], [px, y, h, steer], [x, py, ph, ps], [px, y, ph, ps]]) if (!hit(...t) && Math.hypot(t[0] - px, t[1] - py) > Math.abs(m.speed) * dt * 0.25) {
+    [m.x, m.y, m.h, m.steer] = t; if (loud && Math.abs(m.speed) >= 1) bump(Math.abs(m.speed)); m.speed *= 0.9; return;
+  }
+  [m.x, m.y, m.h, m.steer] = prev; if (loud) bump(Math.abs(m.speed)); m.speed = 0; trapped(m);
+}
+
 let SLIP = 0.55;                              // liukkaus Mikkolan talvessa: 0 pois, 0.55 vähän (käytössä), 1 reilusti
 function drive(m, dt, on) {
   const k = on ? keys : { left: 0, right: 0, up: 0, down: 0 };
@@ -204,6 +217,7 @@ function drive(m, dt, on) {
   }
   const snow = scene === 'snow', lo = snow ? PX0 + 0.8 : 3, hi = snow ? PX1 : M - 3, loy = snow ? PY0 + 0.8 : 3, hiy = snow ? PY1 - 0.8 : M - 3;
   m.x = Math.max(lo, Math.min(hi, m.x)); m.y = Math.max(loy, Math.min(hiy, m.y));
+  if (Math.hypot(m.x - prev[0], m.y - prev[1]) < Math.abs(m.speed) * dt * 0.6 && (m.x === lo || m.x === hi || m.y === loy || m.y === hiy)) m.speed *= 0.85;   // kartan reuna: vauhti ei kasva reunaa vasten, peruutus lähtee heti
   if (snow) {                                              // buildings: a slight touch only slows the tractor, and it slides along the wall
     const r0 = m.rect, sm = [r0[0] + 0.3, r0[1] - 0.3, r0[2] - 0.25];
     const ot = m === tractor ? david : m === david ? tractor : null;   // the two tractors do not drive through each other
@@ -220,7 +234,7 @@ function drive(m, dt, on) {
       if (ok && m === active) bump(Math.abs(m.speed) >= 1.0 ? Math.abs(m.speed) : 0);   // kovempi osuma seinään kuuluu, hipaisu ei
       m.speed *= ok ? 0.9 : 0.5;
     }
-  } else for (const o of [...machines, CR, ...HOLES.filter(H => !H.done)]) if (o !== m && hits(m, o)) { [m.x, m.y, m.h, m.steer] = prev; if (m === active && !HOLES.includes(o)) bump(Math.abs(m.speed)); m.speed = 0; break; }   // montun reuna ei kolahda
+  } else yardCollide(m, prev, dt);
   if (snow && (m === tractor || m === david)) pushLoose(m, prev, dt);
   const spinning = slick && target !== 0 && Math.abs(m.slip) > 0.25;
   m.roll += (spinning ? m.wsp : m.speed) * dt / m.R;

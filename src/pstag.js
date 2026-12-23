@@ -6,7 +6,6 @@ const STAGC = { WALK: 1.5, TROT: 4.4, SHY: 10, NEAR: 14, BODY: 4.2, STEP: 1.2, L
 const STAG = { st: 'wait', x: 0, y: 0, h: 0, ph: 0, t: 0, et: 0, mv: 0, stride: 0, side: 1, flee: false, fleeT: 0, idle: 0, nextAt: 0, wt: 0, wp: [], wi: 0, pause: 0, stuck: 0, sx: 0, sy: 0, ex: 0, ey: 0, retry: 0 };
 const STAGPR = [];                                          // kaviojäljet: { x, y, h, a (ikä, s) }
 
-function stagPreload() { const ks = Object.keys(STAGPK); let i = 0; const next = () => { if (i < ks.length) { stagFrames(ks[i++]); setTimeout(next, 120); } }; setTimeout(next, 2500); }   // yksi sarja kerrallaan, ei pysäytä pelin alkua              // kaikki suunnat valmiiksi ennen ensimmäistä vierailua (ei tyhjiä kuvia)
 function stagReset() { STAG.st = 'wait'; STAG.wt = 0; STAG.idle = 0; STAGPR.length = 0; }
 const stagFree = (x, y) => foxFree(x, y) && foxFree(x + 1.2, y) && foxFree(x - 1.2, y) && foxFree(x, y + 1.2) && foxFree(x, y - 1.2);   // iso eläin: väljemmin kuin kettu
 function stagMove(dx, dy) {                                 // liukuu esteen reunaa pitkin
@@ -104,12 +103,14 @@ function stagFrames(key) {
   const d = STAGPK[key]; set = STAGSET[key] = { ready: false, d, f: [] };
   const img = new Image();
   img.onload = () => {
-    for (let i = 0; i < d.n; i++) {
+    let i = 0;
+    const next = () => {                                    // yksi kuva kerrallaan, ettei peli nykäise
       const c = document.createElement('canvas'); c.width = d.w; c.height = d.h; c.getContext('2d', { willReadFrequently: true }).drawImage(img, i * d.w, 0, d.w, d.h, 0, 0, d.w, d.h);
       foxSoft(c); const e = foxEPX(foxEPX(c)), o = document.createElement('canvas'); o.width = Math.round(d.w * STAGC.Z); o.height = Math.round(d.h * STAGC.Z * STAGC.ZY);
       const g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(e, 0, 0, o.width, o.height); set.f[i] = o;
-    }
-    set.ready = true;
+      if (++i < d.n) setTimeout(next, 0); else set.ready = true;
+    };
+    next();
   };
   img.src = d.src; return null;
 }

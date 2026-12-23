@@ -7,7 +7,6 @@ const FOXC = { WALK: 1.8, TROT: 3.2, ENTER: 2.4, SHY: 8, NEAR: 12, FAR: 24, STEP
 const FOX = { st: 'wait', x: 0, y: 0, h: 0, face: 1, ph: 0, t: 0, wi: 0, wp: [], stride: 0, side: 1, mv: 0, pause: 0, waitT: 0, flee: false, idle: 0, nextAt: 30, fleeT: 0, sniff: 0, stuck: 0, sx: 0, sy: 0 };
 const FOXPR = [];                                           // jalanjäljet: { x, y, h, a (ikä, s) }
 
-function foxPreload() { const ks = Object.keys(FOXPK); let i = 0; const next = () => { if (i < ks.length) { foxFrames(ks[i++]); setTimeout(next, 120); } }; setTimeout(next, 2500); }
 function foxReset() { FOX.st = 'wait'; FOXPR.length = 0; }
 function foxPath() {                                        // Hallin koillisnurkka -> Talo; viimeinen luku = tauko pisteessä (s)
   const H = HB[0];
@@ -256,13 +255,15 @@ function foxFrames(key) {                                   // kuvasarja (suunta
   const d = FOXPK[key]; set = FOXSET[key] = { ready: false, d, f: [] };
   const img = new Image();
   img.onload = () => {
-    for (let i = 0; i < d.n; i++) {
+    let i = 0;
+    const next = () => {                                    // yksi kuva kerrallaan, ettei peli nykäise
       const c = document.createElement('canvas'); c.width = d.w; c.height = d.h; c.getContext('2d', { willReadFrequently: true }).drawImage(img, i * d.w, 0, d.w, d.h, 0, 0, d.w, d.h);
       foxSoft(c); const e = foxEPX(c), o = document.createElement('canvas'); o.width = Math.round(d.w * FOXZ); o.height = Math.round(d.h * FOXZ);
       const g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.filter = 'saturate(1.5) hue-rotate(-8deg) brightness(1.12)';
       g.drawImage(e, 0, 0, o.width, o.height); set.f[i] = o;
-    }
-    set.ready = true;
+      if (++i < d.n) setTimeout(next, 0); else set.ready = true;
+    };
+    next();
   };
   img.src = d.src; return null;
 }

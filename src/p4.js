@@ -168,6 +168,19 @@ function crusherSnd(on) {                            // murskaimen käyntiääni
   const d = Math.hypot(active.x - CR.x, active.y - CR.y), v = 0.1 + 0.5 * Math.max(0, 1 - d / 22) + (CR.burst > 0 || CR.shake > 0.15 ? 0.25 : 0);
   o.g.gain.setTargetAtTime(v, AC.currentTime, 0.25);
 }
+const BALL_MAX = 800;                          // kiviä enintään (S21:n nopeus)
+function ballRoom() {                          // tilaa uudelle kivelle: täynnä ollessa vanha sora väistyy (ensin ruudun ulkopuolelta, sitten hihnan kasan pohjalta)
+  if (balls.length < BALL_MAX) return true;
+  let bi = -1, bs = 1e9;
+  for (let i = 0; i < balls.length; i++) {
+    const b = balls[i]; if (b.st !== 'rest' || holeAt(b.x, b.y)) continue;
+    const q = P([b.x, b.y, b.z]), off = q[0] < -20 || q[1] < -20 || q[0] > IW + 20 || q[1] > IH + 20;
+    if (!off && b.v < 3) continue;
+    const sc = (off ? 0 : 10) + (b.v < 3 ? 5 : 0) + b.z; if (sc < bs) { bs = sc; bi = i; }
+  }
+  if (bi < 0) return false;
+  balls[bi].st = 'gone'; balls[bi] = balls[balls.length - 1]; balls.pop(); return true;
+}
 /* ----- Tietyön vaiheet: update() kutsuu näitä järjestyksessä ----- */
 function armsStep(dt) {
   // loader arms and bucket
@@ -280,7 +293,8 @@ function excLoadStep(dt) {
         E.slots[slot] = b; b.st = 'ebkt'; b.lt = 0; b.sx = b.x; b.sy = b.y; b.sz = b.z; rockSnd('small', 0.7);
       }
     }
-    if (E.state === 1 && tm < 1e-3) E.state = 2;                 // down -> scoop -> up with the load, all by itself
+    digStep(E, G);                             // maan kaivuu (pdig.js)
+    if (E.state === 1 && tm < 1e-3) { E.state = 2; digStart(E, G); }                 // down -> scoop -> up with the load, all by itself
     else if (E.state === 2 && tm < 1e-3) E.state = 3;
     if (E.state === 4 && tm < 1e-3) {         // after dumping, go back to the start pose
       E.wait += dt;
@@ -299,8 +313,8 @@ function crusherStep(dt) {
       let n = 0;
       for (const b of balls) if (b.st === 'belt' || (b.st === 'rest' && Math.hypot(b.x - CR_DROP[0], b.y - CR_DROP[1]) < 1.8)) n++;
       const mk = () => balls.push({ st: 'belt', t: 0, side: (Math.random() - 0.5) * 0.36, v: 3 + (balls.length % 2), x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 });
-      if (CR.burst > 0 && balls.length < 800) { for (let i = 0; i < 3 && CR.burst > 0; i++) { mk(); CR.burst--; } }   // a crushed boulder: lots of gravel
-      else if (n < 110 && balls.length < 800) mk();
+      if (CR.burst > 0) { for (let i = 0; i < 3 && CR.burst > 0; i++) { if (ballRoom()) mk(); CR.burst--; } }   // a crushed boulder: lots of gravel
+      else if (n < 110 && balls.length < BALL_MAX) mk();
     }
     const cc = Math.cos(CR.h), cs = Math.sin(CR.h);
     for (const b of balls) if (b.st === 'belt') {
@@ -463,13 +477,13 @@ function holesStep(dt) {
       let n = 0;
       for (const b of balls) if (b.st === 'rest' && Math.hypot(b.x - H.x, b.y - H.y) < H.r) n++;
       if (n >= H.cap) {
-        H.done = true; H.t = time;
-        balls = balls.filter(b => !(b.st === 'rest' && Math.hypot(b.x - H.x, b.y - H.y) < H.r + 0.05));
+        closeHole(H);
         for (let i = 0; i < (H.road ? 22 : 40); i++) {
           const a = Math.random() * 6.283, sp = 0.6 + Math.random() * 1.4;
           sparks.push({ x: H.x, y: H.y, z: 0.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 2 + Math.random() * 2.5, life: 1 + Math.random() * 0.6, c: i % 4 });
         }
-        jingle(H.road && ROADHOLES.every(r => r.done));
+        const ready = H.road && ROADHOLES.every(r => r.done);
+        jingle(ready); if (ready) { RT.win = 0; RT.nextRk = 0; }      // koko tie valmis: sama ilotulitus ja peukku kuin Mikkolassa (proute.js)
       }
     }
   }
@@ -514,6 +528,7 @@ function update(dt) {
   dragHold -= dt; toolSnd('drag', 'raahaus', dragHold > 0, 0.5, true);          // raahaus: floraphonic, Pixabay (saumaton silmukka)
   if (scene === 'snow') { updateSnow(dt); return; }
   time += dt;
+  if (RT.win >= 0) celebStep(dt);
   gridBuild();
   for (const m of machines) drive(m, dt, m === active);
   armsStep(dt);

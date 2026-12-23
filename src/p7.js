@@ -15,11 +15,7 @@ function lightTri(a, b, c, css) {
 function hullShadow(a0, b0, a1, b1, z0, z1) {
   const pts = [];
   for (const [x, y] of [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]) for (const z of [z0, z1]) pts.push(P([x - 0.16 * z, y + 0.45 * z, 0]));
-  pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
-  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
-  for (const p of pts) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
-  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
-  const h = lo.slice(0, -1).concat(up.slice(0, -1));
+  const h = hull2(pts);
   ctx.beginPath(); h.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill();
 }
 /* staattiset varjot (rakennukset, puut, lippu) piirretään kerran omaan canvasiin: ei laskentaa joka kehyksessä */
@@ -32,21 +28,13 @@ function bakeShadows() {
         const q0 = P([s.x, s.y, 0]); if (q0[0] < -260 || q0[0] > SCW / SRS + 260 || q0[1] < -200 || q0[1] > SCH / SRS + 200) continue;   /* leivotaan koko kartan kokoiselle kankaalle: karsinta kartan, ei ruudun, mukaan */
         const pts = []; for (const [z, r] of s.rings) for (let k = 0; k < 10; k++) { const t = k / 10 * 6.283; pts.push(P([s.x + Math.cos(t) * r - 0.16 * z, s.y + Math.sin(t) * r + 0.45 * z, 0])); }
         if (s.tip != null) pts.push(P([s.x - 0.16 * s.tip, s.y + 0.45 * s.tip, 0]));
-        pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
-        const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
-        for (const p of pts) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
-        for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
-        const hull = lo.slice(0, -1).concat(up.slice(0, -1));
+        const hull = hull2(pts);
         ctx.globalAlpha = s.al || 1; ctx.beginPath(); hull.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; continue;
       }
       if (s.poly) { if (s.al) ctx.globalAlpha = s.al; ctx.beginPath(); s.poly.forEach(([x, y, z], i) => { const q = P([x - 0.16 * z, y + 0.45 * z, 0]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; continue; }
       const [a0, b0, a1, b1] = s.u, dx = -0.16 * s.h, dy = 0.45 * s.h, pts = [];
       for (const [x, y] of [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]) { pts.push(P([x, y, 0]), P([x + dx, y + dy, 0])); }
-      pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
-      const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
-      for (const p of pts) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
-      for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
-      const hull = lo.slice(0, -1).concat(up.slice(0, -1));
+      const hull = hull2(pts);
       ctx.beginPath(); hull.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill();
     }
     // ambient occlusion: a soft dark rim on the ground around every building (nested rings, darkest at the wall)
@@ -116,15 +104,7 @@ function render() {
   for (const H of HOLES) ctx.drawImage(H.done ? H.patch : H.spr, OX + H.bx, OY + H.by);
   ctx.drawImage(tracks, OX, OY);
 
-  ctx.fillStyle = 'rgba(40,30,20,0.28)';
-  drawShadow(loader, -1.7, 0.05, 0.95);
-  drawShadow({ x: loader.x, y: loader.y, h: loader.h + loader.steer }, -0.05, Math.max(1.35, 0.35 + 1.6 * Math.cos(loader.alpha) + 0.6), 0.95);
-  drawShadow(CR, -2.85, 1.6, 1.05);
-  ctx.fillStyle = 'rgba(40,30,20,0.18)';
-  drawShadow(CR, 1.6, 4.7, 0.5);
-  ctx.fillStyle = 'rgba(40,30,20,0.28)';
-  drawShadow(truck, -2.15, 2.25, 1.0);
-  drawShadow(exc, -1.65, 1.3, 1.0);
+  yardShadows();
   if (active === exc && !(exc.state === 3 && (exc.rock || exc.slots.some(Boolean)))) {      // dashed guide (hidden while the red drop circle is shown) on the ground: where the bucket points
     const a = exc.h + exc.swing, c = Math.cos(a), s = Math.sin(a), q0 = P([exc.x + c * 3.3, exc.y + s * 3.3, 0]), q1 = P([exc.x + c * 7.5, exc.y + s * 7.5, 0]);
     ctx.save(); ctx.strokeStyle = 'rgba(255,250,225,0.9)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
@@ -312,7 +292,8 @@ function render() {
   ctx.globalAlpha = 1;
   if (snowy) drawHoldBar();                    // irroitus-palkki
   if (active !== david) drawPointer(active);   // Davidilla ei pientä osoitinnuolta (säkki- ja ovinuolet riittävät)
-  if (snowy) { drawDavidGuide(); drawCelebration(); }
+  if (snowy) drawDavidGuide();
+  drawCelebration();
 }
 
 const dustSpr = [[232, 214, 178], [234, 242, 255]].map(([r, g, b]) => {      // hiekan- ja lumenvärinen pehmeä pilvi
@@ -329,10 +310,10 @@ for (let i = 0; i < SMK_N; i++) {              // tumma -> vaaleampi harmaa, reu
 }
 /* ---------- levels and the start menu ---------- */
 const hint = document.getElementById('hint');
-const HINT_SNOW = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> työkalu / vaihto · <b>pidä pohjassa</b> irrota · <b>Del PgDn</b> lingon suunta · <b class="num">1 2</b> traktori · <b>M</b> valikko';
-const HINT_DAVID_RR = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> kippaa · <b>pidä pohjassa</b> irrota · <b>Del PgDn</b> lingon suunta · <b class="num">1 2</b> traktori · <b>M</b> valikko';
-const HINT_DAVID = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> poimi / laske · <b>pidä pohjassa</b> irrota · <b>Del PgDn</b> kääntö · <b class="num">1 2</b> traktori · <b>M</b> valikko';
-const hintYard = m => '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (m === truck ? 'lava' : m === exc ? 'kaiva / tiputa' : 'kauha') + (m === exc ? ' · <b>Del PgDn</b> tornin kääntö' : '') + ' · <b class="num">1 2 3</b> vaihtaa konetta · <b>M</b> valikko';
+const HINT_SNOW = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> työkalu / vaihto · <b>pidä pohjassa</b> irrota · <b>Del&nbsp;PgDn</b> lingon suunta · <b class="num">1 2</b> traktori · <b>M</b> valikko';
+const HINT_DAVID_RR = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> kippaa · <b>pidä pohjassa</b> irrota · <b>Del&nbsp;PgDn</b> lingon suunta · <b class="num">1 2</b> traktori · <b>M</b> valikko';
+const HINT_DAVID = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> poimi / laske · <b>pidä pohjassa</b> irrota · <b>Del&nbsp;PgDn</b> kääntö · <b class="num">1 2</b> traktori · <b>M</b> valikko';
+const hintYard = m => '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (m === truck ? 'lava' : m === exc ? 'kaiva / tiputa' : 'kauha') + (m === exc ? ' · <b>Del&nbsp;PgDn</b> tornin kääntö' : '') + ' · <b class="num">1 2 3</b> vaihtaa konetta · <b>M</b> valikko';
 let hintKey = '';
 function hintStep() { const k = scene === 'snow' ? (active === david ? 'snowD' + (david.rr || '') : 'snow') : String(machines.indexOf(active)); if (k === hintKey) return; hintKey = k; hint.innerHTML = scene === 'snow' ? (active === david ? (david.rr ? HINT_DAVID_RR : HINT_DAVID) : HINT_SNOW) : hintYard(active); }
 hint.innerHTML = hintYard(active);
@@ -345,6 +326,7 @@ function setScene(s) {
   else { scene = 'yard'; setActive(lastYard && lastYard !== tractor && lastYard !== david ? lastYard : loader); }
   const sn = scene === 'snow';
   document.body.classList.toggle('snowmode', sn);
+  if (RT.win >= 0) { RT.win = -2; RT.sparks.length = RT.rockets.length = 0; }   // ilotulitus ei jatku toisessa kentässä
   camInit = false;
   ZOOM = sn ? 0.8 : 1; resize();
   hintKey = ''; hintStep();
@@ -378,6 +360,7 @@ function startLevel(lv, el) {
 function showMenu() {
   if (!started) return;
   started = false; startEl.hidden = false; for (const k in keys) keys[k] = 0;
+  if (AC) AC.suspend();                                // valikossa on hiljaista ja peli odottaa (frame)
   const c = cards[scene === 'snow' ? 1 : 0]; if (c) c.focus();
 }
 cards.forEach(c => c.addEventListener('click', () => startLevel(c.dataset.lv, c)));
@@ -428,7 +411,18 @@ for (const el of document.querySelectorAll('.btn[data-k]')) {
 const act = document.getElementById('act');
 act.addEventListener('pointerdown', e => { e.preventDefault(); firstInput(); actPress(); act.classList.add('on'); });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) act.addEventListener(ev, () => { act.classList.remove('on'); actRelease(); });
-document.getElementById('reset').addEventListener('click', e => { e.currentTarget.blur(); if (scene === 'snow') resetSnow(); else reset(); });
+/* aloita alusta: nappia pidetään pohjassa sekunti, ettei vahinkonapautus pyyhi kaikkea */
+{
+  const rb = document.getElementById('reset'); let ht = 0;
+  const off = () => { clearTimeout(ht); ht = 0; rb.classList.remove('hold'); };
+  rb.addEventListener('pointerdown', e => { e.preventDefault(); off(); if (!started) return; rb.classList.add('hold'); ht = setTimeout(() => { off(); if (scene === 'snow') resetSnow(); else reset(); }, 1100); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) rb.addEventListener(ev, off);
+}
+/* taustalle siirtyminen: äänet hiljaa ja napit irti */
+document.addEventListener('visibilitychange', () => {
+  for (const k in keys) keys[k] = 0; AH.on = false; AH.bar = 0;
+  if (!AC) return; if (document.hidden) AC.suspend(); else if (started) AC.resume();
+});
 document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('gesturestart', e => e.preventDefault());
@@ -467,7 +461,7 @@ function gpPoll() {
   if (faceEdge) { firstInput(); actPress(); }
   else if (faceUp) actRelease();
 }
-addEventListener('gamepadconnected', () => { try { firstInput(); } catch (_) {} });
+addEventListener('gamepadconnected', () => { try { if (started) firstInput(); } catch (_) {} });
 addEventListener('gamepaddisconnected', () => { for (const k in gpHeld) if (gpHeld[k]) keys[k] = 0; if (gpPrev.face) actRelease(); gpHeld = {}; keys.steerAxis = keys.swAxis = 0; gpPrev = { start: 0, back: 0, face: 0, nav: 0 }; });
 addEventListener('blur', () => { gpHeld = {}; });
 
@@ -495,10 +489,10 @@ function playTick(real) {
 }
 function frame(t) {
   const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); playTick((t - last) / 1000); last = t; ptEl.hidden = !started;
-  if (PF.active()) { const a = performance.now(); gpPoll(); update(dt); const b = performance.now(); render(); PF.fx(); if (ctx.glFlush) ctx.glFlush(); PF.frame(t, b - a, performance.now() - b); }
-  else { gpPoll(); update(dt); render(); if (ctx.glFlush) ctx.glFlush(); }
+  if (PF.active()) { const a = performance.now(); gpPoll(); if (started || !AC) update(dt); const b = performance.now(); render(); PF.fx(); if (ctx.glFlush) ctx.glFlush(); PF.frame(t, b - a, performance.now() - b); }
+  else { gpPoll(); if (started || !AC) update(dt); render(); if (ctx.glFlush) ctx.glFlush(); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, HB, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, rocks, balls, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
+window.__game = { update, render, hits, reset, resetSnow, SF, BALL_MAX, digAt, digFree, audioState: () => AC && AC.state, get active() { return active; }, get started() { return started; }, get scene() { return scene; }, machines, dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, get rocks() { return rocks; }, get balls() { return balls; }, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
 })();

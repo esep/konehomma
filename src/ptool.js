@@ -29,6 +29,7 @@ function toolsReset() {
   Object.assign(david, { rr: null, tip: false, rpm: 0, aug: 0, chute: Math.PI / 2, clr: 0, em: 0 });
   Object.assign(TL.blower, { on: true, own: T, armed: true });
   Object.assign(TL.trailer, { on: false, own: null, x: TRAILER_START.x, y: TRAILER_START.y, h: TRAILER_START.h, roll: 0, tilt: 0, load: 0, armed: true, trk: 0, dumpAcc: 0 });
+  TL.blower.pass = TL.trailer.pass = null;
   AH.on = false; AH.bar = 0; rearLock = null; frontLock = false;
   T.rect[0] = -3.95; T.rect[1] = 2.3; david.rect[0] = -2.2;
   syncObst();
@@ -221,10 +222,12 @@ function pushLoose(T, prev, dt) {
   const front = T === tractor && T.fr === 'bucket' && T.bl > 1.0 ? 1.75 : T.rect[1];          // nostettu kauha kulkee kärryn laidan yli: vain konepelti työntää
   const bodyAt = (x, y, h) => ({ x, y, h, rect: [T.rect[0], front, T.rect[2]] });
   const now = bodyAt(T.x, T.y, T.h), old = bodyAt(prev[0], prev[1], prev[2]);
+  T.wedge = Math.max(0, (T.wedge || 0) - 0.5 * dt);
   const disp = Math.hypot(T.x - prev[0], T.y - prev[1]), allow = disp + 2 * dt;
   for (const [o, ob] of [[TL.blower, BLW_OBST], [TL.trailer, TRL_OBST]]) {
     if (o.on) continue;
-    const m = mtvRects(now, ob); if (!m) continue;
+    const m = mtvRects(now, ob); if (!m) { o.pass = null; continue; }
+    if (o.pass === T) continue;                                 // kiilautunut: ajetaan yli kunnes ollaan irti
     const len = Math.hypot(m[0], m[1]), k = Math.min(1, allow / len), mx = m[0] * k, my = m[1] * k;
     let ok = false;
     for (const [dx, dy] of [[mx, my], [mx, 0], [0, my]]) if (Math.hypot(dx, dy) > 1e-4 && looseFree(ob, o.x + dx, o.y + dy)) {
@@ -235,7 +238,7 @@ function pushLoose(T, prev, dt) {
     }
     if (!ok) {                                                  // kärry/linko ei liiku (seinä takana): kone pysähtyy, ellei se vain ole jo sisällä ja peräänny
       const m0 = mtvRects(old, ob), l0 = m0 ? Math.hypot(m0[0], m0[1]) : 0;
-      if (len > l0 + 0.001) { T.x = prev[0]; T.y = prev[1]; T.h = prev[2]; T.steer = prev[3]; T.speed = 0; return; }
+      if (len > l0 + 0.001) { T.wedge = (T.wedge || 0) + 1.5 * dt; if (T.wedge > 1.2 && T === active) { T.wedge = 0; o.pass = T; } T.x = prev[0]; T.y = prev[1]; T.h = prev[2]; T.steer = prev[3]; T.speed = 0; return; }
     }
   }
 }

@@ -31,14 +31,18 @@ function glMake(cv) {
     gl = cv.getContext('webgl', { alpha: false, antialias: !/[?&]glaa=0\b/.test(location.search), stencil: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
     if (!gl) return null;
   } catch (e) { return null; }
-  const prog = build(gl); gl.useProgram(prog);
-  const uR = gl.getUniformLocation(prog, 'R'); gl.uniform1i(gl.getUniformLocation(prog, 's'), 0);
-  gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   const CAP = 30000, F = new Float32Array(CAP * 5), U = new Uint32Array(F.buffer);   // kärki: x, y, u, v, väri (premultiplied RGBA tavuina)
-  const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, F.byteLength, gl.DYNAMIC_DRAW);
-  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 20, 0);
-  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 8);
-  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 20, 16);
+  let uR = null;
+  const setup = () => {                          // GL-tila alusta: käynnistyksessä ja kun kadonnut konteksti palautuu
+    const prog = build(gl); gl.useProgram(prog);
+    uR = gl.getUniformLocation(prog, 'R'); gl.uniform1i(gl.getUniformLocation(prog, 's'), 0);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, F.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 8);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 20, 16);
+  };
+  setup();
   let n = 0, curTex = null, bound = null, curBlend = 0, lastW = 0, lastH = 0, clipOn = false;
   const stat = { fsten: 0, fclip: 0, ftex: 0, fbig: 0, fcap: 0, flushes: 0, verts: 0, uploads: 0, upBytes: 0 };
 
@@ -58,7 +62,12 @@ function glMake(cv) {
   };
   let atl = newAtlas();
   const WU = 1 / AS, WH = { t: atl.t, u: WU, v: WU };               // valkoinen texel: yksiväriset piirrot jakavat erän spritejen kanssa
-  const IM = new WeakMap();
+  let IM = new WeakMap();
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); });   // puhelin vapautti grafiikkamuistin: pyydetään konteksti takaisin
+  cv.addEventListener('webglcontextrestored', () => {                      // tekstuurit rakentuvat uudelleen lähdecanvaseista
+    n = 0; curTex = bound = null; curBlend = 0; lastW = lastH = 0; clipOn = false; atlases.length = 0; IM = new WeakMap();
+    setup(); atl = newAtlas(); WH.t = atl.t; if (typeof glRestored === 'function') glRestored();
+  });
   const info = img => {
     let r = IM.get(img); if (r) return r;
     const w = img.width, h = img.height;

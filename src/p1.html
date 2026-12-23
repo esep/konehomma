@@ -45,8 +45,8 @@ body.touch.exc .pad.sw,body.touch.snowmode .pad.sw{display:flex}
 .loading i:nth-child(2){animation-delay:.15s}.loading i:nth-child(3){animation-delay:.3s}
 @keyframes ldb{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
 .hint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:rgba(42,36,32,.85);color:var(--paper);
-  padding:8px 14px;border-radius:4px;font-size:15px;letter-spacing:.02em;white-space:nowrap;max-width:calc(100% - 32px);
-  overflow:hidden;text-overflow:ellipsis;transition:opacity .8s;pointer-events:none}
+  padding:8px 14px;border-radius:4px;font-size:15px;line-height:1.35;letter-spacing:.02em;text-align:center;text-wrap:balance;width:max-content;box-sizing:border-box;max-width:calc(100% - 32px);
+  transition:opacity .8s;pointer-events:none}
 .hint b{color:var(--yellow);font-weight:700}
 .hint b.num{font-family:ui-monospace,"Courier New",monospace}
 .hint.gone{opacity:0}
@@ -55,10 +55,13 @@ body.touch .hint{display:none}
 .routebar{display:none;position:absolute;top:16px;left:50%;transform:translateX(-50%);width:min(34vw,300px);height:24px;border:3px solid var(--ink);border-radius:6px;
   background:#e5352b;box-shadow:0 4px 0 var(--ink);overflow:hidden;justify-content:flex-start;pointer-events:none}
 body.snowmode .routebar{display:flex}
+@media (max-width:560px){.routebar{top:calc(12px + var(--m) + 18px);left:max(12px,env(safe-area-inset-left,0px));transform:none;width:38vw}}
 body.davidmode .routebar{display:none}
 .routebar i{display:block;height:100%;width:0;background:#38c850;box-shadow:inset 0 -5px 0 rgba(0,0,0,.18),inset 0 5px 0 rgba(255,255,255,.25);transition:width .25s linear}
 .reset{position:absolute;top:12px;right:max(12px,env(safe-area-inset-right,0px));width:40px;height:40px;padding:0;
   border:3px solid var(--ink);border-radius:6px;background:rgba(255,244,214,.75);display:grid;place-items:center;cursor:pointer}
+.reset#reset{touch-action:none;background:linear-gradient(var(--red),var(--red)) bottom/100% 0% no-repeat rgba(255,244,214,.75);transition:background-size .15s}
+.reset#reset.hold{background-size:100% 100%;transition:background-size 1.1s linear}
 .reset svg{width:60%;height:60%;fill:var(--ink)}
 .reset:focus-visible{outline:3px solid var(--paper);outline-offset:2px}
 .mpick{position:absolute;top:12px;left:max(12px,env(safe-area-inset-left,0px));display:flex;gap:10px}
@@ -152,7 +155,7 @@ body.snowmode .mb[data-s]{display:grid}
   <button class="reset fsb" id="fsbtn" aria-label="Koko näyttö" hidden><svg viewBox="0 0 10 10"><path id="fsicon" d="M1 1H4V2.2H2.2V4H1ZM6 1H9V4H7.8V2.2H6ZM1 6H2.2V7.8H4V9H1ZM7.8 6H9V9H6V7.8H7.8Z"/></svg></button>
   <div class="ptime" id="ptime" hidden>Peliaika 00:00</div>
   <button class="reset menub" id="menubtn" aria-label="Valikko"><svg viewBox="0 0 10 10"><path d="M1 2H9V3.4H1ZM1 4.3H9V5.7H1ZM1 6.6H9V8H1Z"/></svg><i class="mk">M</i></button>
-  <button class="reset" id="reset" aria-label="Aloita alusta"><svg viewBox="0 0 10 10"><path d="M5 1A4 4 0 1 0 9 5H7.4A2.4 2.4 0 1 1 5 2.6V4.2L7.6 1.8L5 -0.6Z"/></svg></button>
+  <button class="reset" id="reset" aria-label="Aloita alusta: pidä pohjassa"><svg viewBox="0 0 10 10"><path d="M5 1A4 4 0 1 0 9 5H7.4A2.4 2.4 0 1 1 5 2.6V4.2L7.6 1.8L5 -0.6Z"/></svg></button>
 </div>
 
 <script>

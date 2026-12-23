@@ -296,6 +296,38 @@ function buildCrusher(parts) {
   for (let q = bh0; q < parts.length; q++) parts[q].bu = 4.3;
 }
 
+/* heittovarjot (Tietyö): kappaleen pisteet siirretään maahan valon suunnan mukaan ja ympärille vedetään kupera kuori */
+function hull2(pts) {
+  pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+  for (const p of pts) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+const boxPts = (u0, u1, v0, v1, w0, w1) => { const o = []; for (const u of [u0, u1]) for (const v of [v0, v1]) for (const w of [w0, w1]) o.push([u, v, w]); return o; };
+function castHull(m, pts) {                    // lisää osan varjon nykyiseen polkuun (osat täytetään yhdessä, ettei päällekkäisyys tummene)
+  const c = Math.cos(m.h), s = Math.sin(m.h);
+  hull2(pts.map(([u, v, w]) => P([m.x + u * c - v * s - 0.16 * w, m.y + u * s + v * c + 0.45 * w, 0]))).forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]));
+  ctx.closePath();
+}
+function yardShadows() {
+  const L = loader, F = { x: L.x, y: L.y, h: L.h + L.steer }, fr = loaderFrame(), T = truck, ct = Math.cos(T.tilt), st = Math.sin(T.tilt), E = exc, U = { x: E.x, y: E.y, h: E.h + E.swing }, G = excGeo(E);
+  ctx.fillStyle = 'rgba(40,30,20,0.3)';
+  ctx.beginPath();                             // murskain ja hihna
+  castHull(CR, boxPts(-2.75, 1.5, -0.88, 0.88, 0, 1.75)); castHull(CR, boxPts(-2.98, -1.12, -1.0, 1.0, 1.28, 2.05));
+  castHull(CR, [...boxPts(1.1, 1.3, -0.42, 0.42, 0.5, 0.75), ...boxPts(4.3, 4.65, -0.42, 0.42, 1.95, 2.6)]); ctx.fill();
+  ctx.beginPath();                             // kuormaaja
+  castHull(L, boxPts(-1.62, 0.05, -0.9, 0.9, 0, 0.98)); castHull(L, boxPts(-1.0, 0, -0.55, 0.55, 0.9, 1.84));
+  castHull(F, boxPts(-0.05, 1.28, -0.9, 0.9, 0, 0.98));
+  castHull(F, [...boxPts(0.4, 0.5, -0.62, 0.62, 0.9, 1.05), ...boxPts(fr.Tu, fr.Tu + 0.8, -0.85, 0.85, Math.max(0, fr.Tw - 0.35), fr.Tw + 0.35)]); ctx.fill();
+  ctx.beginPath();                             // kuorma-auto, lava kallistuu
+  castHull(T, boxPts(-2.1, 2.25, -0.95, 0.95, 0, 0.9)); castHull(T, boxPts(1.12, 2.25, -0.92, 0.92, 0.8, 2.1));
+  castHull(T, boxPts(0, BED_LEN, -0.95, 0.95, 0, 0.8).map(([p, v, q]) => [BED_HU + p * ct - q * st, v, BED_HW + p * st + q * ct])); ctx.fill();
+  ctx.beginPath();                             // kaivuri: alusta, ylävaunu, puomi, varsi ja kauha
+  castHull(E, boxPts(-1.35, 1.35, -0.88, 0.88, 0, 0.85)); castHull(U, [...boxPts(-1.2, 0.95, -0.8, 0.8, 0.8, 1.6), ...boxPts(-0.2, 0.86, 0.08, 0.86, 2.0, 2.24)]);
+  castHull(U, [...boxPts(EX_P0[0] - 0.1, EX_P0[0] + 0.1, EX_V - 0.15, EX_V + 0.15, 1.3, 1.6), ...boxPts(G.p1[0] - 0.1, G.p1[0] + 0.1, EX_V - 0.15, EX_V + 0.15, G.p1[1] - 0.1, G.p1[1] + 0.1)]);
+  castHull(U, [...boxPts(G.p1[0] - 0.1, G.p1[0] + 0.1, EX_V - 0.1, EX_V + 0.1, G.p1[1] - 0.1, G.p1[1] + 0.1), ...boxPts(G.p2[0] - 0.15, G.p2[0] + 0.15, EX_V - 0.38, EX_V + 0.38, Math.max(0, G.p2[1] - 0.2), G.p2[1] + 0.1)]); ctx.fill();
+}
 function drawShadow(m, u0, u1, vm) {
   const c = Math.cos(m.h), s = Math.sin(m.h);
   const sh = [[u0, -vm], [u1, -vm], [u1, vm], [u0, vm]].map(([u, v]) => P([m.x + u * c - v * s + 0.08, m.y + u * s + v * c - 0.12, 0]));

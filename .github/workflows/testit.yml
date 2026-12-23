@@ -1,0 +1,17 @@
+name: Testit
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: ['src/**', 'v2/**', 'tests/v2/run.py', '.github/workflows/testit.yml']
+
+jobs:
+  testit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --break-system-packages playwright
+      - run: python3 tests/v2/run.py
