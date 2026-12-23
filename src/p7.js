@@ -313,10 +313,12 @@ const hint = document.getElementById('hint');
 const HINT_SNOW = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> työkalu / vaihto · <b>pidä pohjassa</b> irrota · <b>Del&nbsp;PgDn</b> lingon suunta · <b class="num">1 2 3</b> kone · <b>M</b> valikko';
 const HINT_DAVID_RR = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> kippaa · <b>pidä pohjassa</b> irrota · <b>Del&nbsp;PgDn</b> lingon suunta · <b class="num">1 2 3</b> kone · <b>M</b> valikko';
 const HINT_DAVID = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> poimi / laske · <b>pidä pohjassa</b> irrota · <b>Del&nbsp;PgDn</b> kääntö · <b class="num">1 2 3</b> kone · <b>M</b> valikko';
-const HINT_QUAD = '<b>← → ↑ ↓</b> ajaminen · <b class="num">1 2 3</b> vaihtaa konetta · <b>M</b> valikko';
+const HINT_QUAD_RR = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> kippaa · <b>pidä pohjassa</b> irrota · <b class="num">1 2 3</b> vaihtaa konetta · <b>M</b> valikko';
+const HINT_QUAD = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> kärry kiinni · <b class="num">1 2 3</b> vaihtaa konetta · <b>M</b> valikko';
 const hintYard = m => '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (m === truck ? 'lava' : m === exc ? 'kaiva / tiputa' : 'kauha') + (m === exc ? ' · <b>Del&nbsp;PgDn</b> tornin kääntö' : '') + ' · <b class="num">1 2 3</b> vaihtaa konetta · <b>M</b> valikko';
 let hintKey = '';
-function hintStep() { const k = scene === 'snow' ? (active === quad ? 'snowQ' : active === david ? 'snowD' + (david.rr || '') : 'snow') : String(machines.indexOf(active)); if (k === hintKey) return; hintKey = k; hint.innerHTML = scene === 'snow' ? (active === quad ? HINT_QUAD : active === david ? (david.rr ? HINT_DAVID_RR : HINT_DAVID) : HINT_SNOW) : hintYard(active); }
+function hintStep() { if (active === quad) document.body.classList.toggle('quadact', !!quad.rr || ringInfo(quad).some(r => r.near));   // toimintonappi näkyy vain kun kärry on kiinni tai lähellä
+  const k = scene === 'snow' ? (active === quad ? 'snowQ' + (quad.rr || '') : active === david ? 'snowD' + (david.rr || '') : 'snow') : String(machines.indexOf(active)); if (k === hintKey) return; hintKey = k; hint.innerHTML = scene === 'snow' ? (active === quad ? (quad.rr ? HINT_QUAD_RR : HINT_QUAD) : active === david ? (david.rr ? HINT_DAVID_RR : HINT_DAVID) : HINT_SNOW) : hintYard(active); }
 hint.innerHTML = hintYard(active);
 let lastYard = null;
 function setScene(s) {

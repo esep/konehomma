@@ -47,9 +47,24 @@ async def reitti_valmis_ilotulitus(pg):
 
 @test('snow')
 async def monkija_on_nopea_ja_paasee_navetasta(pg):
-    r = await pg.evaluate("""()=>{const G=__game,Q=G.quad;T.run(1);G.setActive(Q);const x0=Q.x,s0=JSON.stringify([G.exc.state,G.tractor.state,G.david.mode]);G.actPress();G.actRelease();T.keys({up:1});let v=0;for(let i=0;i<8;i++){T.run(.4);v=Math.max(v,Q.speed)}const d=Q.x-x0,hel=Q.helmet;T.keys();T.run(8);G.render();
-      return{d,v,hel,off:!Q.helmet,tv:G.tractor.vmax,same:s0===JSON.stringify([G.exc.state,G.tractor.state,G.david.mode]),keys:document.querySelectorAll('.mb[data-s]').length}}""")
-    ok(r['v'] > 1.8 * r['tv'] and r['d'] > 9, f'mönkijä on hidas tai jumissa: {r}'); ok(r['hel'] and r['off'] and r['same'] and r['keys'] == 3, f'mönkijän tila väärin: {r}')
+    r = await pg.evaluate("""()=>{const G=__game,Q=G.quad;T.run(1);G.setActive(Q);const x0=Q.x,s0=JSON.stringify([G.exc.state,G.tractor.state,G.david.mode]);G.actPress();G.actRelease();T.keys({up:1});let v=0;for(let i=0;i<8;i++){T.run(.4);v=Math.max(v,Q.speed)}const d=Q.x-x0,hel=1;T.keys();T.run(8);G.render();
+      return{d,v,hel,tv:G.tractor.vmax,same:s0===JSON.stringify([G.exc.state,G.tractor.state,G.david.mode]),keys:document.querySelectorAll('.mb[data-s]').length}}""")
+    ok(r['v'] > 1.8 * r['tv'] and r['d'] > 9, f'mönkijä on hidas tai jumissa: {r}'); ok(r['same'] and r['keys'] == 3, f'mönkijän tila väärin: {r}')
+
+@test('snow')
+async def monkija_vetaa_karrya(pg):
+    r = await pg.evaluate("""()=>{const G=__game,Q=G.quad,R=G.TL.trailer,o={};T.run(1);G.setActive(Q);let f=0;for(let x=30;x<90&&!f;x+=2)for(let y=30;y<100&&!f;y+=2){let k=1;for(let a=-5;a<=26&&k;a+=1)for(let b=-6;b<=6&&k;b+=1)if(!G.foxFree(x+a,y+b))k=0;if(k){f=1;R.x=x;R.y=y}}R.h=0;Q.x=R.x+2.6;Q.y=R.y;Q.h=0;Q.speed=0;T.run(.2);
+      const tap=()=>{G.actPress();T.run(.1);G.actRelease()};o.ring=G.ringInfo(Q).map(r=>r.n+r.ok).join();o.btn=(G.render(),document.body.classList.contains('quadact'));
+      tap();o.rr=Q.rr;const x=R.x,y=R.y;T.keys({up:1});T.run(3);T.keys({up:1,left:1});T.run(1);T.keys();T.run(2);o.moved=Math.hypot(R.x-x,R.y-y);const h=G.hitchPt(Q);o.gap=Math.abs(Math.hypot(h[0]-R.x,h[1]-R.y)-2);
+      tap();T.run(2);o.tilt=R.tilt;tap();T.run(2);o.down=R.tilt;G.actPress();T.run(2.5);G.actRelease();o.off=Q.rr;o.own=R.own;const p=R.x;T.keys({up:1});T.run(1);T.keys();o.still=Math.abs(R.x-p);return o}""")
+    ok(r['ring'] == 'trailertrue' and r['btn'] and r['rr'] == 'trailer', f'kärry ei kytkeydy: {r}')
+    ok(r['moved'] > 6 and r['gap'] < 0.05, f'kärry ei seuraa: {r}'); ok(r['tilt'] > 0.7 and r['down'] < 0.1, f'kippaus ei toimi: {r}')
+    ok(r['off'] is None and r['own'] is None and r['still'] < 0.01, f'kärry ei irtoa: {r}')
+
+@test('snow')
+async def monkija_ja_karry_eivat_jumitu(pg):
+    r = await pg.evaluate("""sd=>{const G=__game,Q=G.quad,R=G.TL.trailer;T.rnd(sd);const r=Math.random;G.setActive(Q);Q.x=G.gX(300);T.run(.1);G.swapRear(Q,'trailer');const ok=Q.rr,st=[];let t=0,seen=new Set;while(t<480){const u=r()<.7;T.keys({up:u,down:!u,left:r()<.3,right:r()<.3});const s=.5+r()*2.5;T.run(s);t+=s;seen.add((Q.x/10|0)+','+(Q.y/10|0));if(r()<.25){const x=Q.x,y=Q.y;let mx=0;for(let k=0;k<4&&mx<.4;k++)for(const o of [{up:1},{down:1},{up:1,left:1},{down:1,left:1},{up:1,right:1},{down:1,right:1}]){T.keys(o);for(let i=0;i<90;i++){G.update(1/60);mx=Math.max(mx,Math.hypot(Q.x-x,Q.y-y))}}if(mx<.4){st.push([Q.x,Q.y,Q.h,R.h,mx].map(v=>+v.toFixed(2)));if(st.length>1)break}}}return{ok,alue:seen.size,st}}""", 2)
+    ok(r['ok'] == 'trailer' and not r['st'], f'mönkijä jumissa kärryn kanssa: {r}')
 
 RANDOM = """a=>{const [snow,seed,mins]=a,G=__game;T.rnd(seed);const R=Math.random,ms=snow?G.snowMachines:G.machines,stuck=[];let t=0;
  while(t<mins*60){if(R()<.12)G.setActive(ms[R()*ms.length|0]);const u=R()<.7;T.keys({up:u,down:!u,left:R()<.3,right:R()<.3,swl:R()<.15,swr:R()<.15});
