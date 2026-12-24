@@ -66,6 +66,24 @@ async def monkija_ja_karry_eivat_jumitu(pg):
     r = await pg.evaluate("""sd=>{const G=__game,Q=G.quad,R=G.TL.trailer;T.rnd(sd);const r=Math.random;G.setActive(Q);Q.x=G.gX(300);T.run(.1);G.swapRear(Q,'trailer');const ok=Q.rr,st=[];let t=0,seen=new Set;while(t<480){const u=r()<.7;T.keys({up:u,down:!u,left:r()<.3,right:r()<.3});const s=.5+r()*2.5;T.run(s);t+=s;seen.add((Q.x/10|0)+','+(Q.y/10|0));if(r()<.25){const x=Q.x,y=Q.y;let mx=0;for(let k=0;k<4&&mx<.4;k++)for(const o of [{up:1},{down:1},{up:1,left:1},{down:1,left:1},{up:1,right:1},{down:1,right:1}]){T.keys(o);for(let i=0;i<90;i++){G.update(1/60);mx=Math.max(mx,Math.hypot(Q.x-x,Q.y-y))}}if(mx<.4){st.push([Q.x,Q.y,Q.h,R.h,mx].map(v=>+v.toFixed(2)));if(st.length>1)break}}}return{ok,alue:seen.size,st}}""", 2)
     ok(r['ok'] == 'trailer' and not r['st'], f'mönkijä jumissa kärryn kanssa: {r}')
 
+CHASE = """([kind,tow,ani])=>{const G=__game,M=G[kind],F=G[ani],O=G[ani==='FOX'?'STAG':'FOX'],R=G.TL.trailer;T.rnd(3);G.setActive(M);const r=Math.random;let min=9,dist=0;
+ const free=()=>{for(;;){const x=30+r()*55,y=30+r()*65;let k=1;for(let a=-4;a<=4&&k;a++)for(let b=-4;b<=4&&k;b++)if(!G.foxFree(x+a,y+b))k=0;if(k)return[x,y]}};
+ const gap=(o,q)=>{const c=Math.cos(o.h),s=Math.sin(o.h),u=(F.x-o.x)*c+(F.y-o.y)*s,v=-(F.x-o.x)*s+(F.y-o.y)*c;return Math.hypot(Math.max(q[0]-u,0,u-q[1]),Math.max(Math.abs(v)-q[2],0))};
+ if(tow)G.swapRear(M,'trailer');
+ for(let n=0;n<15;n++){let p=free();[M.x,M.y]=free();M.speed=M.wsp=M.lx=M.ly=M.steer=0;for(let q=0;q<400;q++){const e=free(),d=Math.hypot(e[0]-M.x,e[1]-M.y);if(d>11&&d<18){p=e;break}}
+  M.h=Math.atan2(p[1]-M.y,p[0]-M.x);if(tow){R.h=M.h;const H=G.hitchPt(M);R.x=H[0]-2*Math.cos(M.h);R.y=H[1]-2*Math.sin(M.h)}
+  O.st='done';O.idle=0;O.nextAt=1e9;Object.assign(F,{st:ani==='FOX'?'path':'go',esc:0,fleeT:0,x:p[0],y:p[1],wp:[[p[0]+20,p[1],0]],wi:0,flee:false,t:0,pause:1,stuck:0});
+  for(let i=0;i<720;i++){let a=Math.atan2(F.y-M.y,F.x-M.x)-M.h;a=Math.atan2(Math.sin(a),Math.cos(a));T.keys(i%240>205&&Math.abs(M.speed)<.4?{down:1,left:a<0,right:a>0}:{up:1,left:a>.08,right:a<-.08});G.update(1/60);if(i%15==0)G.render();
+   if(F.st==='done'||F.st==='wait')break;dist+=Math.abs(M.speed)/60;min=Math.min(min,gap(M,M.rect),tow?gap(R,[-1.15,1.15,.92]):9)}}
+ T.keys();return{min,dist}}"""
+for ani, name, gap in (('FOX', 'kettuun', .7), ('STAG', 'hirveen', 1.45)):
+    for kind, tow in (('quad', 0), ('quad', 1), ('tractor', 0), ('david', 0)):
+        async def ei_voi_ajaa(pg, kind=kind, tow=tow, ani=ani, gap=gap):
+            r = await pg.evaluate(CHASE, [kind, tow, ani])
+            ok(r['min'] > gap, f'kone tuli liian lähelle: {r}'); ok(r['dist'] > 100, f'kone ei pääse liikkeelle: {r}')
+        ei_voi_ajaa.__name__ = f'{name}_ei_voi_ajaa_{kind}' + ('_karry' if tow else '')
+        TESTS.append((ei_voi_ajaa, 'snow', True, {}))
+
 RANDOM = """a=>{const [snow,seed,mins]=a,G=__game;T.rnd(seed);const R=Math.random,ms=snow?G.snowMachines:G.machines,stuck=[];let t=0;
  while(t<mins*60){if(R()<.12)G.setActive(ms[R()*ms.length|0]);const u=R()<.7;T.keys({up:u,down:!u,left:R()<.3,right:R()<.3,swl:R()<.15,swr:R()<.15});
   if(R()<.35){G.actPress();T.run(R()<.15?2.4:.13);G.actRelease()}const s=.5+R()*2;T.run(s);t+=s;

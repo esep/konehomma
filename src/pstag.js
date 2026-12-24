@@ -2,7 +2,7 @@
 // Samaa tapaa kuin kettu (pfox.js), mutta eri suunnasta: kettu tulee oikealta yläkulmasta, hirvi ruudun alareunasta tai vasemmalta
 // ja kulkee vinosti poikki. Se pysähtyy kesken matkan syömään (eat), väistää traktoria (juoksee pois päin) ja jättää kaviojäljet lumeen.
 // Spritet: Forest Animals (mmorwynn; mallit Quaternius, CC0), valkoinen kaula-alue maalattu ruumiin väriseksi ja koko tummennettu (data: pstagpack.js).
-const STAGC = { WALK: 1.5, TROT: 4.4, SHY: 10, NEAR: 14, BODY: 4.2, STEP: 1.2, LIFE: 14, FADE: 5, WAIT: 12, Z: 2, ZY: 1.12 };   // ZY: korkeussuunnan lisäkerroin (hirvi on korkeajalkaisempi ja lyhytselkäisempi kuin saksanhirvi)   // BODY: näin lähelle koneen keskipistettä hirvi ei koskaan jää
+const STAGC = { WALK: 1.5, TROT: 4.4, SHY: 10, NEAR: 14, STEP: 1.2, LIFE: 14, FADE: 5, WAIT: 12, Z: 2, ZY: 1.12 };   // ZY: korkeussuunnan lisäkerroin (hirvi on korkeajalkaisempi ja lyhytselkäisempi kuin saksanhirvi)
 const STAG = { st: 'wait', x: 0, y: 0, h: 0, ph: 0, t: 0, et: 0, mv: 0, stride: 0, side: 1, flee: false, fleeT: 0, idle: 0, nextAt: 0, wt: 0, wp: [], wi: 0, pause: 0, stuck: 0, sx: 0, sy: 0, ex: 0, ey: 0, retry: 0 };
 const STAGPR = [];                                          // kaviojäljet: { x, y, h, a (ikä, s) }
 
@@ -56,20 +56,22 @@ function stagStep(dt) {
     if (r.skip) { S.wi++; if (S.wi >= S.wp.length) { if (animalGone(S, 90)) return; } }
   }
   if (S.esc > 0) S.esc -= dt;                                // karkaa pois: ei pelästy uudelleen ennen kuin on päässyt ohi
-  if (d < shy && !(S.esc > 0)) S.flee = true;
+  const tv = Math.abs(T.speed || 0), sg = Math.sign(T.speed || 0), mx = Math.cos(T.h) * sg, my = Math.sin(T.h) * sg, rx = S.x - T.x, ry = S.y - T.y, fast = tv > 2.6 && rx * mx + ry * my > 0;   // nopea kone tulossa kohti
+  if (d < shy && (!(S.esc > 0) || (fast && d < 7))) S.flee = true;
   if (S.flee) {                                             // pelästyy: juoksee pois päin koneesta, valitsee vapaan suunnan (ei jää seinän tai puun taakse jumiin)
     if (d > shy + 4) S.flee = false;
     else {
-      const ax = (S.x - T.x) / (d || 1), ay = (S.y - T.y) / (d || 1), ot = orbitT(S, ax, ay, dir); let best = -9, bx = ax, by = ay;
+      const ax = (S.x - T.x) / (d || 1), ay = (S.y - T.y) / (d || 1), ot = orbitT(S, ax, ay, dir); let best = -9, bx = ax, by = ay, px = ax + 0.9 * ot[0], py = ay + 0.9 * ot[1];
+      if (fast) { const sd = mx * ry - my * rx; if (!S.dodge || Math.abs(sd) > 1.8) S.dodge = sd >= 0 ? 1 : -1; px = (-my * S.dodge * 0.92 + mx * 0.4) * 1.5; py = (mx * S.dodge * 0.92 + my * 0.4) * 1.5; } else S.dodge = 0;   // spurtti sivuun ajolinjalta
       for (let k = 0; k < 16; k++) {
         const th = k / 16 * 6.283, cx = Math.cos(th), cy = Math.sin(th);
-        let sc = cx * ax + cy * ay + 0.9 * (cx * ot[0] + cy * ot[1]) + (dir ? 0.35 * (cx * dir[0] + cy * dir[1]) : 0) + (Math.cos(th - S.h) > 0 ? 0.15 : 0);
+        let sc = cx * px + cy * py + (dir ? 0.35 * (cx * dir[0] + cy * dir[1]) : 0) + (Math.cos(th - S.h) > 0 ? 0.15 : 0);
         for (const L of [1.6, 3.2, 5]) if (!stagFree(S.x + cx * L, S.y + cy * L)) { sc -= 3 / L * 1.6; break; }
         if (cx * ax + cy * ay < -0.2) sc -= 2;                    // ei koneen suuntaan
         if (sc > best) { best = sc; bx = cx; by = cy; }
       }
-      if (S.fdT > 0 && S.fd) { S.fdT -= dt; bx = S.fd[0]; by = S.fd[1]; } else { S.fd = [bx, by]; S.fdT = 0.5; }   // pitää valitun suunnan hetken: ei pyöri paikallaan
-      dir = [bx, by]; sp = STAGC.TROT; S.pause = 0;
+      if (S.fdT > 0 && S.fd) { S.fdT -= dt; bx = S.fd[0]; by = S.fd[1]; } else { S.fd = [bx, by]; S.fdT = fast ? 0.25 : 0.5; }   // pitää valitun suunnan hetken: ei pyöri paikallaan
+      dir = [bx, by]; sp = fast ? Math.max(STAGC.TROT, Math.min(6.8, tv * 1.25)) : STAGC.TROT; S.pause = 0;
       S.fleeT += dt; if (S.fleeT > 5) { S.fleeT = 0; S.flee = false; S.esc = 12; S.route = null; S.wi = S.wp.length - 1; S.fd = null; }   // liikaa kiusaamista: lähtee reittiä pois (ei pelästy 12 s)
     }
   }
@@ -89,10 +91,6 @@ function stagStep(dt) {
     if (Math.hypot(S.x - S.sx, S.y - S.sy) > 0.8) { S.sx = S.x; S.sy = S.y; S.stuck = 0; }
     else if (S.stuck > 3) { S.stuck = 0; S.orb = -(S.orb || 1); S.wi++; if (S.wi >= S.wp.length) { if (animalGone(S, 90)) return; } }
   } else { S.mv = 0; S.stuck = 0; S.sx = S.x; S.sy = S.y; }
-  for (const M of snowMachines) {                       // kone ei voi ajaa hirven päälle: työntää pois (hirvi väistää ensin itse, tämä on varmistus)
-    const ex = S.x - M.x, ey = S.y - M.y, dd = Math.hypot(ex, ey);
-    if (dd < STAGC.BODY) { const k = (STAGC.BODY - dd + 0.05) / (dd || 1); if (!stagMove(ex * k, ey * k)) { S.x += ex * k; S.y += ey * k; } S.flee = true; }
-  }
   const q = P([S.x, S.y, 0]); if (S.t > 3 && (q[0] < -150 || q[0] > IW + 150 || q[1] < -150 || q[1] > IH + 170)) S.st = 'done';   // poissa ruudulta
 }
 

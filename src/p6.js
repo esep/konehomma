@@ -198,6 +198,7 @@ function blowStep(T, dt) {                      // rear blower cuts the snow beh
 }
 
 function updateSnow(dt) {
+  aniFrameStart();
   time += dt;
   const T = tractor, D = david, TA = active === T;
   const hideFor = (b, M) => { const m = 2.4, inside = M.x > b.x0 - m && M.x < b.x1 + m && M.y > b.y0 - m && M.y < b.y1 + m;
@@ -214,7 +215,7 @@ function updateSnow(dt) {
   routeStep(dt);
   foxStep(dt); stagStep(dt);
   const ch0 = T.chute;
-  toolStep(dt);                                                  // peräkärry seuraa, kytkentä, välilyönnin pito
+  toolStep(dt); aniFrameEnd();                                                  // peräkärry seuraa, kytkentä, välilyönnin pito
   const tm = toolTargets(dt);                                    // etutyökalun varret (1 = levy ylhäällä), kauhan kallistus, linko (1 = alhaalla), kärryn kippaus
   if (TA && T.rr === 'blower' && (keys.swl !== keys.swr || keys.swAxis)) T.chute = Math.max(CH_MIN, Math.min(CH_MAX, T.chute + (keys.swl !== keys.swr ? (keys.swl ? 1 : -1) : -keys.swAxis) * 1.1 * dt));      // only the rear half circle: never towards the front
   if (active === D && D.rr === 'blower' && (keys.swl !== keys.swr || keys.swAxis)) D.chute = Math.max(CH_MIN, Math.min(CH_MAX, D.chute + (keys.swl !== keys.swr ? (keys.swl ? 1 : -1) : -keys.swAxis) * 1.1 * dt));   // Davidilla käännön napit kääntävät lingon suuntaa kun perässä on linko

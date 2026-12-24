@@ -186,13 +186,18 @@ function foxStep(dt) {
     else dir = r.dir;
     if (r.skip) { F.wi++; if (F.wi >= F.wp.length) { if (F.st === 'enter') foxGo('sniff', []); else if (F.st === 'path') foxGo('loiter', []); else if (animalGone(F, 50)) return; } }
   }
-  if (d < FOXC.SHY) F.flee = true;
+  const tv = Math.abs(T.speed || 0), shy = FOXC.SHY + Math.min(5, Math.max(0, tv - 2.4) * 1.7);     // nopea kone pelästyttää kauempaa
+  if (d < shy) F.flee = true;
   if (F.flee) {                                             // pelästyy: hölkkää pois traktorin luota (reitin suuntaan, jos se ei ole traktoria kohti)
-    if (d > FOXC.NEAR) F.flee = false;
+    if (d > FOXC.NEAR + shy - FOXC.SHY) F.flee = false;
     else {
       const ax = (F.x - T.x) / (d || 1), ay = (F.y - T.y) / (d || 1);
       const t = orbitT(F, ax, ay, dir); let vx = ax * 0.8 + t[0] * 1.1, vy = ay * 0.8 + t[1] * 1.1; if (dir && dir[0] * ax + dir[1] * ay > -0.3) { vx += dir[0] * 0.6; vy += dir[1] * 0.6; }   // pakenee kiertäen koneen ympäri, ei suoraan taakse
       const vl = Math.hypot(vx, vy) || 1; dir = [vx / vl, vy / vl]; sp = FOXC.TROT;
+      if (tv > 2.6) {                                       // nopea kone: spurtti sivuun ajolinjalta
+        sp = Math.min(7, tv * 1.25); const sg = Math.sign(T.speed), mx = Math.cos(T.h) * sg, my = Math.sin(T.h) * sg, rx = F.x - T.x, ry = F.y - T.y, sd = mx * ry - my * rx;
+        if (rx * mx + ry * my > 0) { if (!F.dodge || Math.abs(sd) > 1.5) F.dodge = sd >= 0 ? 1 : -1; dir = [-my * F.dodge * 0.92 + mx * 0.4, mx * F.dodge * 0.92 + my * 0.4]; }
+      } else F.dodge = 0;
       F.fleeT += dt; if (F.fleeT > 6 && !lv) { F.fleeT = 0; F.flee = false; foxLeave(); return; }   // liikaa kiusaamista: lähtee pois
     }
   }
@@ -200,7 +205,7 @@ function foxStep(dt) {
     dir = F.flee ? wallSteer(F, dir, dt, foxFree) : pathSteer(F, dir, wp, dt, foxFree);
     const ox = F.x, oy = F.y, a = Math.atan2(dir[1], dir[0]);
     let dh = a - F.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
-    F.h += dh * Math.min(1, dt * 7);
+    F.h += dh * Math.min(1, dt * (sp > FOXC.TROT ? 14 : 7));
     foxMove(Math.cos(F.h) * sp * dt, Math.sin(F.h) * sp * dt);
     if (!lv) { F.x = Math.max(1, Math.min(118, F.x)); F.y = Math.max(1, Math.min(118, F.y)); }
     const mv = Math.hypot(F.x - ox, F.y - oy);

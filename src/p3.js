@@ -210,6 +210,7 @@ function drive(m, dt, on) {
     m.wsp = Math.max(m.speed - spin, Math.min(m.speed + spin, m.wsp));
     m.slip = target !== 0 ? m.wsp - m.speed : 0;
   } else { m.speed = approach(m.speed, target, (target === 0 ? 2.8 : 1.8) * dt); m.wsp = m.speed; m.slip = 0; m.lx = m.ly = 0; }
+  if (slick && m === active) aniBrake(m);
   if (m.art) {
     // bending: both halves swing around the centre joint
     m.h -= (m.steer - s0) / 2;
