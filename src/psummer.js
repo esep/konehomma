@@ -180,7 +180,7 @@ const START_R = { x: gX(-85) + 1.55, y: gY(612) + 2.2, h: Math.PI / 2 };     // 
 const START_F = { x: gX(-44) - 2.0, y: START_S.y, h: Math.PI / 2 };
 const START_M = { x: START_D.x, y: START_D.y, h: Math.PI };     // Murray Ladossa, keula ovea kohti
 function summerReset() {                                       // resetSnow kutsuu tätä kesällä: Fiatissa kauha valmiina, ei linkoa eikä levyä
-  swiftReset(); resetMachine(tractor, START_F); BAGS = []; david.x = david.y = -300;      // David ja halkosäkit eivät ole kesällä mukana
+  swiftReset(); insectReset(); resetMachine(tractor, START_F); BAGS = []; david.x = david.y = -300;      // David ja halkosäkit eivät ole kesällä mukana
   resetMachine(murray, START_M); Object.assign(murray, { rr: null, smk: 0, off: false, pop: 0, jolt: 0, still: 0, drove: false });
   Object.assign(tractor, { fr: 'bucket', rr: null, state: 0, bl: 0, bb: 0, bw: 0, load: 0 });
   TL.plate.on = TL.bucket.on = true; Object.assign(TL.blower, { on: true, own: 'ei' });
@@ -211,7 +211,7 @@ function summerStep(dt) {
   }
   R.smk += (Math.abs(R.speed) > 0.1 ? 3 : active === R ? 1 : 0) * dt;
   if (R.smk >= 1) { R.smk = 0; const rc = Math.cos(R.h), rs = Math.sin(R.h); if (smoke.length < 160) smoke.push({ x: R.x - 1.4 * rc - 0.2 * rs, y: R.y - 1.4 * rs + 0.2 * rc, z: 0.4, vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.25, vz: 0.35 + Math.random() * 0.2, age: 0, life: 0.8 + Math.random() * 0.4, sz: 2, a: 0.35 }); }
-  murrayStep(dt); soilStep(dt); swiftStep(dt);
+  murrayStep(dt); soilStep(dt); swiftStep(dt); insectStep(dt);
 }
 const RCOL = { OR: [242, 118, 30], ORD: [206, 92, 22], DECK: [92, 95, 100], DK: [50, 51, 56], SEAT: [40, 40, 45], PLAID: [70, 66, 92], PL1: [176, 150, 140], PL2: [140, 62, 62], PANT: [142, 142, 144], SHOE: [46, 40, 36], SKIN: [226, 170, 140], HAIR: [186, 186, 188], CAP: [52, 54, 52] };
 function buildReino(parts) {
@@ -301,6 +301,7 @@ function heapParts(parts, x, y, R, H, seed) {
 function summerParts(parts) {
   PILES.forEach((m, i) => heapParts(parts, m.x, m.y, m.r, m.h, 1 + i * 4));
   SOIL.forEach((z, i) => { if (z.amt > 0) { const f = Math.ceil(Math.cbrt(Math.min(1.2, z.amt / z.cap)) * 14) / 14; heapParts(parts, z.x, z.y, 1.5 * f, 1.05 * f, 20 + i * 9); } });
+  insectParts(parts);
   const grow = SOIL[1].done ? 1.25 : 1;                          // penkki kukoistaa kun se on saanut mullan
   for (const b of BLOOMS) {
     const q = P([b.x, b.y, b.z]); if (q[0] < -20 || q[0] > IW + 20 || q[1] < -10 || q[1] > IH + 30) continue;
@@ -497,4 +498,43 @@ function drawSwifts() {
 function drawSwiftShadows() {
   ctx.fillStyle = 'rgba(20,40,34,0.22)';
   for (const b of SWIFTS) { if (b.st === 'home' || b.z < 6) continue; const x = b.x - 0.16 * b.z, y = b.y + 0.45 * b.z; if (inBld(x, y)) continue; const q = P([x, y, 0]); ctx.beginPath(); ctx.ellipse(q[0], q[1], 7, 2.5, 0, 0, 6.283); ctx.fill(); }
+}
+
+/* ---- perhosia ja pieniä hyönteisiä ajettavan koneen ympärillä: pelkkää eloa, eivät vaikuta mihinkään ---- */
+const BFLY = [['#ffe45c', '#d9b52e'], ['#ffffff', '#c9d2dc'], ['#ff9440', '#5a3020'], ['#8fc0ff', '#4f7fd0']].map(([a, b]) => [
+  pix(['aa...aa', 'aabdbaa', '.abdba.', '.ba.ab.'], { a, b, d: '#3a2c26' }), pix(['..aa.', '.aab.', '.dab.', '..d..'], { a, b, d: '#3a2c26' })]);      // siivet auki / ylhäällä
+const BUG = [pix(['d'], { d: '#2a2420' }), pix(['wd'], { d: '#2a2420', w: '#dfe8ee' }), pix(['yd'], { d: '#3a2a18', y: '#f0bc2c' })];
+const INSECTS = Array.from({ length: 24 }, (_, i) => ({ b: i < 9, c: i % (i < 9 ? 4 : 3), x: 0, y: 0, z: 1, h: 0, t: 0, st: 'fly', f: i * 1.7, cx: 0, cy: 0 }));
+function insectPlace(o, first) {                               // uusi hyönteinen ilmestyy ruudun ulkopuolelle ja lentelee kuvaan (kentän alussa minne vain)
+  for (let k = 0; k < 12; k++) {
+    const a = Math.random() * 6.283, r = first ? 2 + Math.random() * 14 : 12 + Math.random() * 10; o.x = active.x + Math.cos(a) * r; o.y = active.y + Math.sin(a) * r;
+    const q = P([o.x, o.y, 1]); if (!inBld(o.x, o.y) && (first || q[0] < -5 || q[0] > IW + 5 || q[1] < -5 || q[1] > IH + 5)) break;
+  }
+  o.h = Math.atan2(active.y - o.y, active.x - o.x) + (Math.random() - 0.5) * 1.6; o.cx = o.x; o.cy = o.y; o.z = 0.5 + Math.random(); o.st = 'fly'; o.t = 2 + Math.random() * 6;
+}
+function insectReset() { for (const o of INSECTS) o.st = 'new'; }
+function insectStep(dt) {
+  for (const o of INSECTS) {
+    if (o.st === 'new') { insectPlace(o, true); continue; }
+    const dx = o.x - active.x, dy = o.y - active.y, d = Math.hypot(dx, dy); if (d > 24) { insectPlace(o, false); continue; }
+    o.t -= dt; const scare = d < 2.4;
+    if (o.b) {
+      if (o.st === 'sit') { o.f += 3 * dt; if (scare || o.t <= 0) { o.st = 'fly'; o.t = 4 + Math.random() * 7; } continue; }                 // lepää ruohikossa
+      o.f += 17 * dt; o.h += (Math.random() - 0.5) * 9 * dt; if (scare) o.h += wrapA(Math.atan2(dy, dx) - o.h) * Math.min(1, 6 * dt);
+      const v = (scare ? 3.2 : 1.15) * dt, nx = o.x + Math.cos(o.h) * v, ny = o.y + Math.sin(o.h) * v;
+      if (inBld(nx, ny)) o.h += Math.PI * 0.6; else { o.x = nx; o.y = ny; }
+      const land = o.t <= 0, tz = land ? 0.12 : 0.95 + 0.4 * Math.sin(o.f * 0.21) + 0.12 * Math.sin(o.f); o.z += (tz - o.z) * Math.min(1, 3 * dt);
+      if (land && o.z < 0.2) { if (o.x < riverEdge(o.y) - 0.3) { o.st = 'sit'; o.t = 1.5 + Math.random() * 4; } else o.t = 3; }
+    } else {                                                   // kärpäset ja mehiläiset: nopeaa pyörimistä hitaasti ajelehtivan pisteen ympärillä
+      o.f += dt; if (o.t <= 0) { o.h = Math.random() * 6.283; o.t = 1 + Math.random() * 3; }
+      const nx = o.cx + Math.cos(o.h) * 0.8 * dt, ny = o.cy + Math.sin(o.h) * 0.8 * dt; if (inBld(nx, ny)) o.h += 2; else { o.cx = nx; o.cy = ny; }
+      o.x = o.cx + 0.5 * Math.sin(o.f * 3.1 + o.c) + 0.18 * Math.sin(o.f * 11.3); o.y = o.cy + 0.5 * Math.cos(o.f * 2.3) + 0.18 * Math.cos(o.f * 9.1 + o.c); o.z = 0.9 + 0.4 * Math.sin(o.f * 2.7 + o.c) + 0.12 * Math.sin(o.f * 13);
+    }
+  }
+}
+function insectParts(parts) {
+  for (const o of INSECTS) {
+    if (o.st === 'new') continue; const q = P([o.x, o.y, o.z]); if (q[0] < -8 || q[0] > IW + 8 || q[1] < -8 || q[1] > IH + 8) continue;
+    const spr = o.b ? BFLY[o.c][Math.sin(o.f) > -0.1 ? 0 : 1] : BUG[o.c]; parts.push({ k: o.x + o.y + 0.8 * o.z + 0.3, deco: { p: [o.x, o.y], z: o.z, spr, ax: spr.width >> 1, ay: spr.height >> 1, sc: 1 } });
+  }
 }

@@ -19,7 +19,7 @@ function loadSounds() {
 }
 // one state machine per engine: idle -> start -> run -> decel -> idle (the excavator also has a digging rev)
 // työkaluäänet (kauha, levy, linko) ja törmäys: leikkeet Pixabay-äänistä; pidetään hiljaisina
-const TB = {}, TS = {}; let lastBump = -9, bumpN = 0, dragHold = 0;     // dragHold: raahausääni soi niin kauan kuin tämä on > 0 (lohkare tai irrallinen linko/kärry liikkuu työnnettynä)
+const TB = {}, TS = {}; let lastBump = -9, bumpN = 0, bumpReq = 0, dragHold = 0;     // dragHold: raahausääni soi niin kauan kuin tämä on > 0 (lohkare tai irrallinen linko/kärry liikkuu työnnettynä)
 function toolSnd(key, name, on, vol, loop) {
   if (!AC || !TB[name]) return; const o = TS[key], t = AC.currentTime;
   if (on && !o) {
@@ -47,6 +47,7 @@ function rockSnd(kind, v, noThump) {                          // kivi putoaa lav
   }
 }
 function bump(sp) {                                  // törmäys: kone pysähtyi esteeseen
+  if (sp >= 0.6) bumpReq++;                             // (testeille: pyydetyt kolahdukset myös ilman ääntä)
   if (!AC || !TB.hit || sp < 0.6) return; const t = AC.currentTime; if (t - lastBump < 1.2) return; lastBump = t; bumpN++;
   const s = AC.createBufferSource(); s.buffer = TB.hit; const g = AC.createGain(); g.gain.value = 0.4 + 0.45 * Math.min(1, sp / 3);
   s.connect(g).connect(master); s.start(t);

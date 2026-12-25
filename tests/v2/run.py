@@ -88,6 +88,17 @@ async def fiat_nopeampi_ilman_linkoa(pg):
     ok(r[0] < 2.45 and r[1] > 3.4 and r[2] > 3.4, f'Fiatin vauhti väärin: {r}')
 
 @test('summer')
+async def multakasa_ei_kolahda(pg):
+    r = await pg.evaluate("""()=>{const G=__game,o={};for(const M of [G.tractor,G.reino,G.murray])for(const [i,p] of G.PILES.entries()){G.snowMachines.forEach((q,j)=>{q.x=20;q.y=20+7*j});G.setActive(M);T.keys();M.x=p.x+7;M.y=p.y;M.h=Math.PI;M.speed=M.steer=0;const n=G.bumpReq();T.keys({up:1});T.run(6);T.keys();T.run(1);o[M.kind+i]=[G.bumpReq()-n,+(M.x-p.x).toFixed(1)]}
+      const M=G.murray;G.setActive(M);M.x=G.gX(136)+6;M.y=G.gY(600);M.h=Math.PI;M.speed=0;const n=G.bumpReq();T.keys({up:1});T.run(5);T.keys();o.seina=G.bumpReq()-n;return o}""")
+    ok(r.pop('seina') > 0, 'seinään osuminen ei enää kolahda'); ok(all(v[0] == 0 and 1 < v[1] < 4.5 for v in r.values()), f'multakasa kolahtaa: {r}')
+
+@test('summer')
+async def hyonteiset(pg):
+    r = await pg.evaluate("""()=>{const G=__game,I=G.INSECTS;let far=0,sit=0;for(let i=0;i<3600;i++){T.keys(i%900<500?{up:1}:{up:1,left:1});G.update(1/60);for(const o of I){far=Math.max(far,Math.hypot(o.x-G.active.x,o.y-G.active.y));if(o.st==='sit')sit++}if(i%200===0)G.render()}T.keys();return{far,sit,nan:I.some(o=>!(o.x+o.y+o.z<1e4)),n:I.length}}""")
+    ok(r['far'] < 26 and r['sit'] > 0 and not r['nan'], f'hyönteiset väärin: {r}')
+
+@test('summer')
 async def reino_mansikkarivien_valissa(pg):
     r = await pg.evaluate("""()=>{const G=__game,M=G.reino,[A,B]=G.BERRY,mid=(A.x+B.x)/2,o={};G.STAG.st=G.FOX.st='done';G.STAG.nextAt=G.FOX.nextAt=1e9;G.setActive(M);
       for(const [n,out] of [['joki',B.x+3.3],['piha',A.x-3.3]]){M.x=mid;M.y=A.y0-3;M.h=Math.PI/2;M.steer=M.speed=0;const b0=G.bumpN(),w=[[mid,A.y0+2],[mid,A.y1+1.6],[(mid+out)/2,A.y1+3.3],[out,A.y1+1],[out,A.y0+1]];let i=0,t=0,hid=0;

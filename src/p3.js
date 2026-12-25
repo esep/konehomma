@@ -259,11 +259,12 @@ function drive(m, dt, on) {
     if (!blocked(...prev) && blocked(m.x, m.y, m.h, m.steer)) {      // jo päällekkäin (esim. työkalun vaihto seinän vieressä): ei lukita, kone pääsee irti
       const nx = m.x, ny = m.y, nh = m.h, ns = m.steer;
       const tries = [[nx, prev[1], nh, ns], [prev[0], ny, nh, ns], [nx, ny, prev[2], prev[3]], [nx, prev[1], prev[2], prev[3]], [prev[0], ny, prev[2], prev[3]], [prev[0], prev[1], nh, ns]];
+      const soft = summer && soilBlocks({ x: nx, y: ny, h: nh, steer: ns, art: m.art, rect: sm }, m);      // multakasa on pehmeä: ei kolahdusta
       let ok = false;
       for (const t of tries) if (!blocked(...t)) { [m.x, m.y, m.h, m.steer] = t; ok = true; break; }
-      if (!ok) { [m.x, m.y, m.h, m.steer] = prev; m.lx = m.ly = 0; if (m === active) bump(Math.abs(m.speed)); trapped(m); }
+      if (!ok) { [m.x, m.y, m.h, m.steer] = prev; m.lx = m.ly = 0; if (m === active && !soft) bump(Math.abs(m.speed)); trapped(m); }
       if (ok && Math.hypot(m.x - prev[0], m.y - prev[1]) < Math.abs(m.speed) * dt * 0.3) trapped(m);      // kärry poikittain seinää vasten: kone vain kääntyilee paikallaan
-      if (ok && m === active) bump(Math.abs(m.speed) >= 1.0 ? Math.abs(m.speed) : 0);   // kovempi osuma seinään kuuluu, hipaisu ei
+      if (ok && m === active && !soft) bump(Math.abs(m.speed) >= 1.0 ? Math.abs(m.speed) : 0);   // kovempi osuma seinään kuuluu, hipaisu ei
       m.speed *= ok ? 0.9 : 0.5;
     }
   } else yardCollide(m, prev, dt);
