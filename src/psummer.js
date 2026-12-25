@@ -14,6 +14,8 @@ const SOIL = [                                                                  
   { id: 'kasvihuone', x: gX(279), y: gY(519), amt: 0, cap: 46, done: false },
   { id: 'penkki', x: gX(119), y: gY(456), amt: 0, cap: 46, done: false }
 ];
+const BERRY = [94, 98.8].map(x => ({ x, y0: 48.6, y1: 55, hw: 0.46 }));                          // kaksi mansikkariviä kasvihuoneen ja kivikasan välissä: Reino mahtuu väliin (3,9) ja kääntymään päissä (kasalle 5,9)
+const inRow = (x, y, m = 0) => BERRY.some(r => Math.abs(x - r.x) < r.hw + m && y > r.y0 - m && y < r.y1 + m);
 const soilF = z => Math.min(1, z.amt / z.cap);
 const heapObst = () => [...PILES.map(m => ({ x: m.x, y: m.y, h: 0, rect: [-1.45, 1.45, 1.45] })), ...SOIL.filter(z => z.amt > 8).map(z => { const r = 0.3 + 0.75 * soilF(z); return { x: z.x, y: z.y, h: 0, rect: [-r, r, r] }; })];
 function soilBlocks(q, m) {                                   // kasoihin ei ajeta sisään, mutta Fiatin kauha ylettyy kasaan
@@ -48,7 +50,7 @@ function zoneAt(x, y) {                                        // 0 joki, 1 rake
   if (inBld(x, y)) return 1;
   const wx = mwx(y), wy = mwy(x);
   if (x > 2 && x < MS - 2 && y > 2 && y < MS - 2 && mikRoad(wx, wy) > 0.5) return 2;
-  if (inBed(x, y) || pileAt(x, y, 2.35)) return 4;
+  if (inBed(x, y) || inRow(x, y, 0.12) || pileAt(x, y, 2.35)) return 4;
   if (inPoly(SAND, wx, wy)) return 3;
   return inPoly(YARD_N, wx, wy) || inPoly(YARD_S, wx, wy) ? 5 : 6;
 }
@@ -118,6 +120,9 @@ const summerTree = t => t.t === 'b' ? BIRCH[Math.abs(Math.floor(t.x * 3.1)) % 2]
 /* ---- kukat: laatikot terassin edessä ja kaiteessa, iso penkki Talon takana ---- */
 const FLOWER = [['#e8364a', '#ffd23f'], ['#ffd23f', '#e07b1c'], ['#ffffff', '#ffd23f'], ['#f47fc0', '#fff2a0'], ['#8a5be0', '#ffe27a'], ['#ff8a2e', '#7a3010']].map(([f, y]) => pix([
   '..f.....f..', '.fyf...fyf.', '..f..f..f..', '..g.fyf.g..', '..g..f..g..', '.ggg.g.ggg.', 'gGgGgggGgGg', '.gGggGggGg.', '..ggGgGgg..'], { f, y, g: '#3f8a34', G: '#62ad48' }));
+const STRAWB = [0, 1, 2].map(v => pix([                       // mansikantaimi: kypsiä marjoja, raakileita ja kukka
+  '....gg...ggg...', '.gg.gGg.gGgg.g.', 'gGggggGggggGggg', 'ggGgdgggGgdgGgg', '.ggagggWgggbgg.', 'ggaAaggYggbBbgg', 'gdaaagdggdbbbdg', '.ddadggcgddbdd.', '..ddgdcCcdgdd..', '....dd.c.dd....'],
+  Object.assign({ g: '#3f8a34', G: '#62ad48', d: '#2b6427', W: '#ffffff', Y: '#ffd23f', a: '#d8232c', A: '#ff6a5e', b: '#d8232c', B: '#ff6a5e', c: '#d8232c', C: '#ff6a5e' }, [{}, { b: '#b9cf6e', B: '#dfe8a6' }, { c: '#f0a08c', C: '#ffd2c0', W: '#d8232c', Y: '#ff6a5e' }][v])));
 const BLOOMS = [], SUM_OBST = [];                             // BLOOMS: kukkaspritet { x, y, z, s, sc, k, bed }
 {
   const ya = gY(527), xa = gX(145), xb = gX(203), sa = gX(160), sb = gX(176), TERRA = [176, 92, 56], WB = [120, 82, 50];
@@ -139,6 +144,11 @@ const BLOOMS = [], SUM_OBST = [];                             // BLOOMS: kukkasp
   const R = rng(5);
   for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283, x = BED.x + Math.cos(a) * BED.rx * 1.04, y = BED.y + Math.sin(a) * BED.ry * 1.04, r = 0.15 + R() * 0.07, g = 150 + R() * 40; wbox(x - r, y - r, 0, x + r, y + r, 0.2 + R() * 0.1, [g, g, g - 6], x + y + 0.1, 0.5, 's'); }
   for (let i = -3; i <= 3; i++) for (let e = -5; e <= 5; e++) { const x = BED.x + i * 0.42 + (R() - 0.5) * 0.12, y = BED.y + e * 0.48 + (i & 1) * 0.24 + (R() - 0.5) * 0.12; if (inBed(x, y, 0.88)) BLOOMS.push({ x, y, z: 0, s: (Math.abs(e + 12) + (i & 1) * 3) % 6, sc: 1.5, k: x + y + 0.25, bed: true }); }
+  for (const r of BERRY) {
+    const n = Math.round((r.y1 - r.y0) / 0.52);
+    for (let i = 0; i < n; i++) { const x = r.x + (R() - 0.5) * 0.16, y = r.y0 + (r.y1 - r.y0) * (i + 0.5) / n; BLOOMS.push({ x, y, z: 0, spr: STRAWB[(R() * 3) | 0], sc: 1.35, k: x + y + 0.25 }); }
+    SUM_OBST.push({ x: r.x, y: (r.y0 + r.y1) / 2, h: 0, rect: [-r.hw, r.hw, (r.y1 - r.y0) / 2] });
+  }
   SUM_OBST.push({ x: BED.x, y: BED.y, h: 0, rect: [-BED.rx, BED.rx, BED.ry] });
 }
 
@@ -294,7 +304,7 @@ function summerParts(parts) {
   const grow = SOIL[1].done ? 1.25 : 1;                          // penkki kukoistaa kun se on saanut mullan
   for (const b of BLOOMS) {
     const q = P([b.x, b.y, b.z]); if (q[0] < -20 || q[0] > IW + 20 || q[1] < -10 || q[1] > IH + 30) continue;
-    const sc = b.sc * (b.bed ? grow : 1); parts.push({ k: b.k, deco: { p: [b.x, b.y], z: b.z, spr: FLOWER[b.s], ax: 5.5 * sc, ay: 9 * sc, sc } });
+    const sc = b.sc * (b.bed ? grow : 1); const spr = b.spr || FLOWER[b.s]; parts.push({ k: b.k, deco: { p: [b.x, b.y], z: b.z, spr, ax: spr.width / 2 * sc, ay: spr.height * sc - (b.spr ? 4 : 0), sc } });
   }
 }
 const soilLoaded = () => tractor.load > 12 || TL.trailer.own === tractor && TL.trailer.load > 12;

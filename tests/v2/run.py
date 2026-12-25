@@ -87,6 +87,13 @@ async def fiat_nopeampi_ilman_linkoa(pg):
     r = await pg.evaluate("""()=>{const G=__game,F=G.tractor,v=()=>{G.setActive(F);F.x=G.gX(245);F.y=G.gY(560);F.h=Math.PI/2;F.steer=0;F.speed=F.wsp=0;let m=0;T.keys({up:1});for(let i=0;i<270;i++){G.update(1/60);m=Math.max(m,F.speed)}T.keys();T.run(2);return m};const o=[v()];G.detachRear(F);G.TL.blower.x=G.gX(245);G.TL.blower.y=G.gY(800);o.push(v());G.setScene('summer');o.push(v());return o}""")
     ok(r[0] < 2.45 and r[1] > 3.4 and r[2] > 3.4, f'Fiatin vauhti väärin: {r}')
 
+@test('summer')
+async def reino_mansikkarivien_valissa(pg):
+    r = await pg.evaluate("""()=>{const G=__game,M=G.reino,[A,B]=G.BERRY,mid=(A.x+B.x)/2,o={};G.STAG.st=G.FOX.st='done';G.STAG.nextAt=G.FOX.nextAt=1e9;G.setActive(M);
+      for(const [n,out] of [['joki',B.x+3.3],['piha',A.x-3.3]]){M.x=mid;M.y=A.y0-3;M.h=Math.PI/2;M.steer=M.speed=0;const b0=G.bumpN(),w=[[mid,A.y0+2],[mid,A.y1+1.6],[(mid+out)/2,A.y1+3.3],[out,A.y1+1],[out,A.y0+1]];let i=0,t=0,hid=0;
+        for(;i<w.length&&t<40;t+=1/60){const a=Math.atan2(w[i][1]-M.y,w[i][0]-M.x)-M.h-M.steer/2,e=Math.atan2(Math.sin(a),Math.cos(a));T.keys({up:1,left:e>.08,right:e<-.08});const s0=M.speed;G.update(1/60);if(M.speed<s0*.95&&s0>1)hid++;if(Math.hypot(w[i][0]-M.x,w[i][1]-M.y)<1.3)i++}T.keys();T.run(1);o[n]=[i,+t.toFixed(1),hid]}G.render();return o}""")
+    ok(all(v[0] == 5 and v[2] == 0 for v in r.values()), f'Reino ei mahdu mansikkarivien väliin tai kääntymään: {r}')
+
 PASS = """()=>{const G=__game,o={},X=G.gX(335)-2.8,Y=G.gY(630);G.STAG.st=G.FOX.st='done';G.STAG.nextAt=G.FOX.nextAt=1e9;const go=(n,M)=>{G.setActive(M);for(const s of [1,-1])for(const x of [X-.1,X-1.6]){for(const q of G.snowMachines)if(q!==M){q.x=60;q.y=60+8*G.snowMachines.indexOf(q)}M.x=x;M.y=Y-9*s;M.h=s*Math.PI/2;M.steer=M.speed=0;M.wsp=M.lx=M.ly=0;const R=G.TL.trailer;if(R.own===M){R.x=x;R.y=M.y-3.9*s;R.h=M.h}T.keys({up:1});T.run(11);T.keys();const k=n+(s>0?'+':'-')+(x>X-1?'ranta':'kasa');o[k]=(M.y-Y)*s>6&&Math.abs(M.x-x)<.1}};
  for(const M of G.snowMachines)go(M.kind,M);if(G.tractor.rr)G.detachRear(G.tractor),G.TL.blower.x=60,G.TL.blower.y=100;G.tractor.x=60;G.tractor.y=60;G.swapRear(G.tractor,'trailer');go('karry'+(G.tractor.rr||''),G.tractor);return o}"""
 for lv in ('summer', 'snow'):
