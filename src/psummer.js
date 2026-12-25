@@ -6,21 +6,23 @@ const SUMMER_BG = '#5f8a3c', SOILC = [72, 56, 43];
 const SOILB = pix(['..wWs..', '.WswWw.', 'wsWwsWs', 'WwsWwsw', '.swsws.'], { w: '#4c3a2c', W: '#66523f', s: '#2a1f17' });
 
 /* ---- multa: kasa Hallin vieressä, kaksi kohdetta ---- */
-const MULTA = { x: gX(-112), y: gY(747), r: 2.1, h: 1.7 };                                   // iso kasa, ei lopu kesken
+const MULTA = { x: gX(-112), y: gY(747), r: 2.1, h: 1.7 };                                   // iso kasa Hallin vieressä, ei lopu kesken
+const PILES = [MULTA, { x: gX(24), y: gY(499), r: 1.95, h: 1.55 }];                           // toinen kasa Kuivaajan länsipuolella
+const pileAt = (x, y, d) => PILES.find(m => Math.hypot(x - m.x, y - m.y) < d);
 const BED = { x: gX(118), y: gY(430), rx: 1.55, ry: 2.7 };                                   // kukkapenkki Talon takana lännessä, lähellä tietä
 const SOIL = [                                                                              // kohteet: amt kasvaa kun multaa putoaa kohdalle, cap = valmis (kaksi kauhallista)
   { id: 'kasvihuone', x: gX(279), y: gY(519), amt: 0, cap: 105, done: false },
   { id: 'penkki', x: gX(119), y: gY(456), amt: 0, cap: 105, done: false }
 ];
 const soilF = z => Math.min(1, z.amt / z.cap);
-const heapObst = () => [{ x: MULTA.x, y: MULTA.y, h: 0, rect: [-1.45, 1.45, 1.45] }, ...SOIL.filter(z => z.amt > 8).map(z => { const r = 0.3 + 0.75 * soilF(z); return { x: z.x, y: z.y, h: 0, rect: [-r, r, r] }; })];
+const heapObst = () => [...PILES.map(m => ({ x: m.x, y: m.y, h: 0, rect: [-1.45, 1.45, 1.45] })), ...SOIL.filter(z => z.amt > 8).map(z => { const r = 0.3 + 0.75 * soilF(z); return { x: z.x, y: z.y, h: 0, rect: [-r, r, r] }; })];
 function soilBlocks(q, m) {                                   // kasoihin ei ajeta sisään, mutta Fiatin kauha ylettyy kasaan
   const a = m === tractor ? Object.assign({}, q, { rect: [q.rect[0], 1.6, q.rect[2]] }) : q;
   return heapObst().some(o => hits(a, o));
 }
-const soilNear = (x, y) => Math.hypot(x - MULTA.x, y - MULTA.y) < 2.2 || SOIL.some(z => Math.hypot(x - z.x, y - z.y) < 1.8);   // eläimet kiertävät
+const soilNear = (x, y) => !!pileAt(x, y, 2.2) || SOIL.some(z => Math.hypot(x - z.x, y - z.y) < 1.8);   // eläimet kiertävät
 function soilLand(x, y) {                                     // putoava multa osui kohteeseen: kasa kasvaa
-  if (Math.hypot(x - MULTA.x, y - MULTA.y) < 2.2) return true;
+  if (pileAt(x, y, 2.2)) return true;
   for (const z of SOIL) if (Math.hypot(x - z.x, y - z.y) < 2.5) {
     z.amt = Math.min(z.cap * 1.3, z.amt + 1);
     if (!z.done && z.amt >= z.cap) { z.done = true; if (RT.win < 0) { RT.win = 0; RT.nextRk = 0; jingle(true); } }      // valmis: sama ilotulitus kuin muuallakin
@@ -29,7 +31,7 @@ function soilLand(x, y) {                                     // putoava multa o
   return false;
 }
 const looseSoil = (x, y) => { const gx = Math.floor(x / BKC), gy = Math.floor(y / BKC); return gx >= 0 && gy >= 0 && gx < BKN && gy < BKN && bankN[gy * BKN + gx] > 1; };
-const atPile = () => { const T = tractor, c = Math.cos(T.h), s = Math.sin(T.h); return [2.5, 3.0].some(u => Math.hypot(T.x + u * c - MULTA.x, T.y + u * s - MULTA.y) < 2.0); };
+const atPile = () => { const T = tractor, c = Math.cos(T.h), s = Math.sin(T.h); return pileAt(T.x + 2.5 * c, T.y + 2.5 * s, 2.0) || pileAt(T.x + 3 * c, T.y + 3 * s, 2.0); };
 function soilStep(dt) {                                       // kauha maassa ja eteenpäin kasaan: täyttyy reilussa sekunnissa
   const T = tractor;
   if (active !== T || !keys.up || T.bl > 0.15 || Math.abs(T.bb) > 0.12 || T.load >= LMAX || !atPile()) { MULTA.on = false; return; }
@@ -46,7 +48,7 @@ function zoneAt(x, y) {                                        // 0 joki, 1 rake
   if (inBld(x, y)) return 1;
   const wx = mwx(y), wy = mwy(x);
   if (x > 2 && x < MS - 2 && y > 2 && y < MS - 2 && mikRoad(wx, wy) > 0.5) return 2;
-  if (inBed(x, y) || Math.hypot(x - MULTA.x, y - MULTA.y) < 2.35) return 4;
+  if (inBed(x, y) || pileAt(x, y, 2.35)) return 4;
   if (inPoly(SAND, wx, wy)) return 3;
   return inPoly(YARD_N, wx, wy) || inPoly(YARD_S, wx, wy) ? 5 : 6;
 }
@@ -224,6 +226,7 @@ function buildReino(parts) {
   box(0.76, 0.98, -0.15, 0.15, 0.4, 0.84, C.OR, 0.12); beam([0.84, 0, 0.82], [0.56, 0, 1.12], 0.045, 0.05, C.DK);
   box(0.42, 0.6, -0.2, 0.2, 1.1, 1.15, C.DK, 0.3);                                             // ratti
   box(-0.32, 0.18, -0.25, 0.25, 0.66, 0.78, C.SEAT, 0.05); box(-0.42, -0.32, -0.25, 0.25, 0.74, 1.2, C.SEAT, 0.02);   // istuin
+  if (active !== M) return;                                        // kuljettaja näkyy vain ajettavassa koneessa
   // kuljettaja: harmaat housut, flanellipaita, harmaat hiukset ja lippalakki
   const k0 = 0.24;
   for (const sg of [1, -1]) {
@@ -286,7 +289,7 @@ function heapParts(parts, x, y, R, H, seed) {
   const s = heapSprite(R, H, seed); parts.push({ k: x + y + 0.35 * H, deco: { p: [x, y], spr: s.c, ax: s.ox, ay: s.up, sc: 1 } });
 }
 function summerParts(parts) {
-  heapParts(parts, MULTA.x, MULTA.y, MULTA.r, MULTA.h, 1);
+  PILES.forEach((m, i) => heapParts(parts, m.x, m.y, m.r, m.h, 1 + i * 4));
   SOIL.forEach((z, i) => { if (z.amt > 0) { const f = Math.ceil(Math.cbrt(Math.min(1.2, z.amt / z.cap)) * 14) / 14; heapParts(parts, z.x, z.y, 1.5 * f, 1.05 * f, 20 + i * 9); } });
   const grow = SOIL[1].done ? 1.25 : 1;                          // penkki kukoistaa kun se on saanut mullan
   for (const b of BLOOMS) {
@@ -297,9 +300,9 @@ function summerParts(parts) {
 const soilLoaded = () => tractor.load > 12 || TL.trailer.own === tractor && TL.trailer.load > 12;
 function drawSoilGround() {
   drawSwiftShadows();
-  ctx.fillStyle = 'rgba(20,40,34,0.26)'; hullShadow(MULTA.x - 1.2, MULTA.y - 1.2, MULTA.x + 1.2, MULTA.y + 1.2, 0, 1.3);
+  ctx.fillStyle = 'rgba(20,40,34,0.26)'; for (const m of PILES) hullShadow(m.x - 1.2, m.y - 1.2, m.x + 1.2, m.y + 1.2, 0, 1.3);
   if (active !== tractor) return;
-  if (tractor.load < LMAX * 0.9) drawRing(MULTA.x, MULTA.y, atPile(), 2.6);
+  if (tractor.load < LMAX * 0.9) for (const m of PILES) drawRing(m.x, m.y, atPile() === m, 2.6);
   ctx.save(); ctx.lineJoin = 'round';
   for (const z of SOIL) {                                        // kohde: punainen katkoviivaympyrä -> vihreä kun multaa on tarpeeksi
     ctx.beginPath(); for (let i = 0; i <= 28; i++) { const an = i / 28 * 6.283, q = P([z.x + Math.cos(an) * 1.9, z.y + Math.sin(an) * 1.9, 0.03]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }
@@ -312,7 +315,8 @@ function drawSoilGround() {
 function drawSoilGuide() {                                       // nuoli: tyhjänä multakasalle, kuorman kanssa kasvihuoneelle (sitten kukkapenkille)
   if (active !== tractor || RT.win >= 0) return;
   const z = SOIL.find(q => !q.done); if (!z) return;
-  const t = soilLoaded() ? z : MULTA; if (Math.hypot(t.x - tractor.x, t.y - tractor.y) > 5) guideArrow(tractor, t.x, t.y);
+  const near = PILES.reduce((a, b) => Math.hypot(b.x - tractor.x, b.y - tractor.y) < Math.hypot(a.x - tractor.x, a.y - tractor.y) ? b : a);      // lähempi kasa
+  const t = soilLoaded() ? z : near; if (Math.hypot(t.x - tractor.x, t.y - tractor.y) > 5) guideArrow(tractor, t.x, t.y);
 }
 const summerHint = () => '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (active === murray ? 'moottori päälle / pois' : active === reino ? 'leikkuupöytä ylös / alas' : 'kauha' + (tractor.rr ? ' / kärry · <b>pidä pohjassa</b> irrota' : '')) + ' · <b class="num">1 2 3</b> kone · <b>M</b> valikko';
 
@@ -355,6 +359,7 @@ function buildMurray(parts) {
   box(0.88, 1.02, -0.56, -0.36, 0.44, 0.54, C.BLK, 0.02);                   // pakoputki oikealla
   beam([0.5, 0, 0.92], [0.28, 0, 1.12], 0.045, 0.05, C.BLK); box(0.14, 0.34, -0.2, 0.2, 1.1, 1.15, C.BLK, 0.3);   // ohjauspylväs ja ratti
   box(-0.62, -0.12, -0.25, 0.25, 0.78, 0.9, COL.DK2, 0.12); box(-0.72, -0.6, -0.25, 0.25, 0.86, 1.22, COL.DK2, 0.12);   // istuin
+  if (active !== M) { PJ[1] = 0; return; }                          // kuljettaja näkyy vain ajettavassa koneessa
   // kuljettaja: harmaanbeige huppari, ruskeanharmaat housut, sininen lippalakki, parta
   const k0 = 0.3;
   for (const sg of [1, -1]) {

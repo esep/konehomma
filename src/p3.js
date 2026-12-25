@@ -199,6 +199,7 @@ function trapped(m) {                          // tukossa sekä eteen että taak
   m.trapF = m.trapB = null; m.ghost = 1.2;
 }
 
+const fiatFast = m => m === tractor && m.rr !== 'blower';     // Fiat on nopeampi ilman linkoa (kesällä aina)
 let SLIP = 0.55;                              // liukkaus Mikkolan talvessa: 0 pois, 0.55 vähän (käytössä), 1 reilusti
 function drive(m, dt, on) {
   const k = on ? keys : { left: 0, right: 0, up: 0, down: 0 };
@@ -215,8 +216,8 @@ function drive(m, dt, on) {
   else if (k.right && !k.left) m.steer = Math.max(-m.maxSteer, m.steer - sr * dt);
   else if (sAx) m.steer = approach(m.steer, -sAx * m.maxSteer, sr * dt);   // gamepad stick: the stick position is the steering angle
   else if (on) m.steer = approach(m.steer, 0, (m.sr || 0.8) * dt * (m.art ? Math.min(1, Math.abs(m.speed) / 0.5) : 1));
-  const target = k.up ? m.vmax * (m === quad && m.rr ? 0.8 : 1) : k.down ? -m.vrev : 0;
-  const slick = scene === 'snow' && !summer && SLIP > 0, ac = m.acc || 1;   // jäinen tie lumen alla: renkaat pyörivät tyhjää ja kone liukuu
+  const quick = fiatFast(m), target = k.up ? quick ? 3.7 : m.vmax * (m === quad && m.rr ? 0.8 : 1) : k.down ? quick ? -2.0 : -m.vrev : 0;
+  const slick = scene === 'snow' && !summer && SLIP > 0, ac = m.acc || (quick ? 1.4 : 1);   // jäinen tie lumen alla: renkaat pyörivät tyhjää ja kone liukuu
   const fo0 = Math.cos(m.h), fo1 = Math.sin(m.h), sp0 = m.speed;
   if (slick) {
     const bare = !snowAt(m.x, m.y), S = SLIP, lerp = (a, b) => a + (b - a) * S;

@@ -82,6 +82,11 @@ async def hallista_suoraan_ulos_ja_piippu_piiloon(pg):
       T.run(1);o.nakyy=G.CHIM.a;R.x=G.gX(128);R.y=G.gY(447);R.speed=0;T.run(1);o.piilo=G.CHIM.a;G.render();R.x=G.gX(279);R.y=G.gY(540);T.run(1);o.taas=G.CHIM.a;return o}""")
     ok(r['rako'] > 1.2 and all(r['reino']) and all(r['tractor']), f'koneet osuvat hallissa: {r}'); ok([r['nakyy'], r['piilo'], r['taas']] == [1, 0, 1], f'piippu ei piiloudu: {r}')
 
+@test('snow')
+async def fiat_nopeampi_ilman_linkoa(pg):
+    r = await pg.evaluate("""()=>{const G=__game,F=G.tractor,v=()=>{G.setActive(F);F.x=G.gX(245);F.y=G.gY(560);F.h=Math.PI/2;F.steer=0;F.speed=F.wsp=0;let m=0;T.keys({up:1});for(let i=0;i<270;i++){G.update(1/60);m=Math.max(m,F.speed)}T.keys();T.run(2);return m};const o=[v()];G.detachRear(F);G.TL.blower.x=G.gX(245);G.TL.blower.y=G.gY(800);o.push(v());G.setScene('summer');o.push(v());return o}""")
+    ok(r[0] < 2.45 and r[1] > 3.4 and r[2] > 3.4, f'Fiatin vauhti väärin: {r}')
+
 @test('summer')
 async def reino_kaantyy_jyrkasti(pg):
     r = await pg.evaluate("""()=>{const G=__game,R=G.reino;G.setActive(R);R.x=G.gX(230);R.y=G.gY(590);R.h=0;T.keys({up:1,left:1});T.run(.7);const s1=R.steer;T.run(2.5);const s2=R.steer;let a=[9e9,-9e9,9e9,-9e9];T.run(1);for(let i=0;i<600;i++){G.update(1/60);a=[Math.min(a[0],R.x),Math.max(a[1],R.x),Math.min(a[2],R.y),Math.max(a[3],R.y)]}T.keys({up:1});T.run(1.5);return{s1,s2,d:Math.max(a[1]-a[0],a[3]-a[2]),suora:Math.abs(R.steer)}}""")
@@ -103,10 +108,10 @@ async def paaskyt_lahtevat_ja_palaavat(pg):
 
 @test('summer')
 async def fiat_vie_multaa(pg):
-    r = await pg.evaluate("""()=>{const G=__game,F=G.tractor,o={fr:F.fr,rr:F.rr,kone:G.snowMachines.map(m=>m.kind).join(),renkaat:G.ringInfo(F).map(r=>r.n).join(),win:[]};const tap=()=>{G.actPress();T.run(.05);G.actRelease()};
-      for(const z of G.SOIL)for(let k=0;k<2;k++){F.x=G.MULTA.x;F.y=G.MULTA.y+6;F.h=-Math.PI/2;F.speed=F.steer=0;T.keys({up:1});T.run(4);T.keys();o.load=F.load;o.gap=F.y-G.MULTA.y;tap();T.run(1.5);
+    r = await pg.evaluate("""()=>{const G=__game,F=G.tractor,o={alku:G.active.kind,fr:F.fr,rr:F.rr,kone:G.snowMachines.map(m=>m.kind).join(),renkaat:G.ringInfo(F).map(r=>r.n).join(),win:[]};const tap=()=>{G.actPress();T.run(.05);G.actRelease()};G.setActive(F);
+      for(const z of G.SOIL)for(let k=0;k<2;k++){const M=G.PILES[k];F.x=M.x;F.y=M.y+(k?-6:6);F.h=k?Math.PI/2:-Math.PI/2;F.speed=F.steer=0;T.keys({up:1});T.run(4);T.keys();o.load=F.load;o.gap=Math.abs(F.y-M.y);tap();T.run(1.5);
         F.x=z.x-5.5*(z.id==='penkki');F.y=z.y+5.5*(z.id!=='penkki');F.h=z.id==='penkki'?0:-Math.PI/2;F.speed=0;T.keys({up:1});for(let i=0;i<200&&Math.hypot(F.x-z.x,F.y-z.y)>3;i++)T.run(1/60);T.keys();T.run(.5);tap();T.run(4);o.win.push([Math.round(z.amt),z.done,G.RT.win>=0]);tap();T.run(9);G.render()}return o}""")
-    ok(r['fr'] == 'bucket' and r['rr'] is None and r['kone'] == 'tractor,reino,murray' and r['renkaat'] == 'trailer', f'kesän kalusto väärin: {r}')
+    ok(r['alku'] == 'reino' and r['fr'] == 'bucket' and r['rr'] is None and r['kone'] == 'tractor,reino,murray' and r['renkaat'] == 'trailer', f'kesän kalusto väärin: {r}')
     ok(r['load'] == 60 and r['gap'] > 2.5, f'kauha ei täyty kasasta: {r}'); ok([w[1:] for w in r['win']] == [[False, False], [True, True]] * 2, f'multa ei kerry: {r}')
 
 @test('summer')
