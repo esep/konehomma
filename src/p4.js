@@ -62,13 +62,26 @@ function tPlay(E, name, loop, fade) {
   if (E.now) { const o = E.now; o.g.gain.cancelScheduledValues(t); o.g.gain.setValueAtTime(Math.max(0.0001, o.g.gain.value), t); o.g.gain.linearRampToValueAtTime(0.0001, t + fade); try { o.s.stop(t + fade + 0.05); } catch (e) {} }
   E.now = { s, g };
 }
+// Ruohonleikkurit (Reino, Murray): yksi silmukka, jonka korkeus seuraa kierroksia. Terä alhaalla = kuormaa: matalampi ja hieman kovempi
+const MOWER = { leikR: { idle: 0.86, run: 1.04 }, leikM: { idle: 0.74, run: 0.92 }, LOAD: 0.84, VOL: 0.62 };
+function mowerRate(E, m) {
+  const o = MOWER[E.id], go = keys.up || keys.down, load = E.id === 'leikR' ? 1 - (1 - MOWER.LOAD) * (1 - m.lift) : 1;      // lift 0 = pöytä alhaalla, 1 = ylhäällä
+  return (go ? o.run + 0.06 * Math.min(1, Math.abs(m.speed) / (m.vmax || 2)) : o.idle) * load;
+}
+function mowerEngine(E, m) {
+  if (!E.now) { tPlay(E, 'leikkuri', true, 0.25); E.st = 'run'; E.now.s.playbackRate.value = 0.45; }         // käynnistyessä kierrokset nousevat
+  E.rate = mowerRate(E, m); E.now.s.playbackRate.setTargetAtTime(E.rate, AC.currentTime, 0.22);
+  setG(tGain, MOWER.VOL * (keys.up || keys.down ? 1 : 0.78) * (E.id === 'leikR' ? 1 + 0.15 * (1 - m.lift) : 1));
+}
 function stopEng(E) {
   if (!E || !E.now || !AC) return; const o = E.now, t = AC.currentTime;
+  if (E.mower) o.s.playbackRate.setTargetAtTime(0.4, t, 0.12);           // kierrokset putoavat sammuessa
   o.g.gain.cancelScheduledValues(t); o.g.gain.setValueAtTime(Math.max(0.0001, o.g.gain.value), t); o.g.gain.linearRampToValueAtTime(0.0001, t + 0.25);
   try { o.s.stop(t + 0.3); } catch (e) {} E.now = null; E.st = 'idle';
 }
 function pickEngine() {
   const ok = B => B.idle && B.start && B.run && B.decel;
+  if ((active === murray || active === reino) && TB.leikkuri) { if (active.off) return null; const E = engOf(active === reino ? 'leikR' : 'leikM', TB, 1); E.mower = true; return E; }
   if (!ok(SB)) return null;
   if (active === murray) return murray.off ? null : engOf('murray', SB, 1.3);
   if (active === reino) return engOf('reino', SB, 1.55);           // pieni leikkurin moottori
@@ -116,7 +129,7 @@ function soundStep(dt, moving, blow) {
   const E = pickEngine(), rec = !!E;                                      // the recorded engine replaces the synthetic one
   if (E !== curEng) { stopEng(curEng); curEng = E; }
   windStep(dt);
-  if (E) recEngine(E, active, dt, blow, excDig); else if (tGain) setG(tGain, 0);
+  if (E && E.mower) mowerEngine(E, active); else if (E) recEngine(E, active, dt, blow, excDig); else if (tGain) setG(tGain, 0);
   setG(engG, rec || active.off ? 0 : 0.05 + 0.05 * sp + (moving ? 0.03 : 0) + blow * 0.03);
   engO.frequency.setTargetAtTime((active === truck ? 38 : active === exc ? 41 : active === tractor ? 34 : active === david ? 31 : active === quad ? 92 : active === reino ? 70 : active === murray ? 58 : 44) + sp * 22 + (moving ? 10 : 0) + blow * 8, AC.currentTime, 0.1);
   setG(hydG, moving ? 0.035 : 0);

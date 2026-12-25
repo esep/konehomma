@@ -196,6 +196,15 @@ async def paaskyjen_aanet(pg):
     n = await pg.evaluate("()=>{const G=__game;Math.random=(r=>()=>r()*.999)(Math.random);const a=G.SWSND.n;T.run(60);return G.SWSND.n-a}")
     ok(5 <= n <= 20, f'pääskyjen ääniä {n} minuutissa')
 
+@test('summer', frozen=False)
+async def leikkurien_aani(pg):
+    await pg.wait_for_function("__game.rsnd()[3].includes('leikkuri')", timeout=20000)
+    r = await pg.evaluate("""()=>{const G=__game,K=G.keys,e=()=>G.engine(),o={};G.setActive(G.reino);K.up=K.down=false;
+      G.reino.deck=1;T.run(1);o.alas=e();G.reino.deck=0;T.run(1);o.ylos=e();K.up=true;T.run(1);o.ajo=e();G.reino.deck=1;T.run(1);o.leikkaa=e();K.up=false;
+      G.setActive(G.murray);T.run(1);o.murray=e();K.up=true;T.run(.5);K.up=false;T.run(8);o.sammui=e();K.up=true;T.run(.5);o.uud=e();K.up=false;G.setActive(G.tractor);T.run(.5);o.fiat=e();return o}""")
+    ok(r['alas']['id'] == 'leikR' and r['murray']['id'] == r['uud']['id'] == 'leikM' and r['sammui'] is None and r['fiat']['id'] == 'tractor', f'väärä moottoriääni: {r}')
+    ok(r['alas']['rate'] < r['ylos']['rate'] * .9 and r['leikkaa']['rate'] < r['ajo']['rate'] * .9 and r['ajo']['rate'] > r['ylos']['rate'], f'terä alhaalla ei madalla ääntä: {r}')
+
 @test('yard', frozen=False)
 async def aani_hiljaa_taustalla_ja_valikossa(pg):
     st = "__game.audioState()"
