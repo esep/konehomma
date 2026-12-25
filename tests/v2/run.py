@@ -83,6 +83,11 @@ async def hallista_suoraan_ulos_ja_piippu_piiloon(pg):
     ok(r['rako'] > 1.2 and all(r['reino']) and all(r['tractor']), f'koneet osuvat hallissa: {r}'); ok([r['nakyy'], r['piilo'], r['taas']] == [1, 0, 1], f'piippu ei piiloudu: {r}')
 
 @test('summer')
+async def reino_kaantyy_jyrkasti(pg):
+    r = await pg.evaluate("""()=>{const G=__game,R=G.reino;G.setActive(R);R.x=G.gX(230);R.y=G.gY(590);R.h=0;T.keys({up:1,left:1});T.run(.7);const s1=R.steer;T.run(2.5);const s2=R.steer;let a=[9e9,-9e9,9e9,-9e9];T.run(1);for(let i=0;i<600;i++){G.update(1/60);a=[Math.min(a[0],R.x),Math.max(a[1],R.x),Math.min(a[2],R.y),Math.max(a[3],R.y)]}T.keys({up:1});T.run(1.5);return{s1,s2,d:Math.max(a[1]-a[0],a[3]-a[2]),suora:Math.abs(R.steer)}}""")
+    ok(r['s1'] < .75 and r['s2'] > 1.1 and r['d'] < 3.7 and r['suora'] < .01, f'Reinon kääntyminen väärin: {r}')
+
+@test('summer')
 async def murray_ajaa_sammuu_ja_poksahtaa(pg):
     r = await pg.evaluate("""()=>{const G=__game,M=G.murray,o={};const tap=()=>{G.actPress();G.actRelease()};G.setActive(M);const x=M.x,y=M.y;T.run(.1);T.keys({up:1});T.run(5);o.ulos=[x-M.x>6,Math.abs(M.y-y)<.05];
       M.x=G.gX(215);M.y=G.gY(560);M.h=0;const n=G.BANG.n;for(let i=0;i<8;i++){T.keys(i%2?{down:1}:{up:1});T.run(1.6);T.keys();T.run(2.5)}o.ajossa=G.BANG.n-n;
@@ -136,7 +141,7 @@ RANDOM = """a=>{const [snow,seed,mins]=a,G=__game;T.rnd(seed);const R=Math.rando
  while(t<mins*60){if(R()<.12)G.setActive(ms[R()*ms.length|0]);const u=R()<.7;T.keys({up:u,down:!u,left:R()<.3,right:R()<.3,swl:R()<.15,swr:R()<.15});
   if(R()<.35){G.actPress();T.run(R()<.15?2.4:.13);G.actRelease()}const s=.5+R()*2;T.run(s);t+=s;
   for(const m of ms)if(!isFinite(m.x+m.y+m.h))return{nan:m.kind};
-  if(R()<.2){const m=G.active,x=m.x,y=m.y;let mx=0;for(let k=0;k<4&&mx<.4;k++)for(const o of [{up:1},{down:1},{up:1,left:1},{down:1,left:1},{up:1,right:1},{down:1,right:1}]){T.keys(o);for(let i=0;i<90;i++){G.update(1/60);mx=Math.max(mx,Math.hypot(m.x-x,m.y-y))}}if(mx<.4){stuck.push([m.kind,m.x,m.y,m.h,mx,ms.concat(G.CR,G.HOLES.filter(h=>!h.done)).filter(o=>o!==m&&Math.hypot(o.x-m.x,o.y-m.y)<5).map(o=>(o.kind||(o.cap?'hole':'CR'))+' '+o.x.toFixed(1)+','+o.y.toFixed(1)).join(' | ')]);if(stuck.length>2)return{stuck}}}}
+  if(R()<.2){if(G.active.off){G.actPress();G.actRelease()}const m=G.active,x=m.x,y=m.y;let mx=0;for(let k=0;k<4&&mx<.4;k++)for(const o of [{up:1},{down:1},{up:1,left:1},{down:1,left:1},{up:1,right:1},{down:1,right:1}]){T.keys(o);for(let i=0;i<90;i++){G.update(1/60);mx=Math.max(mx,Math.hypot(m.x-x,m.y-y))}}if(mx<.4){stuck.push([m.kind,m.x,m.y,m.h,mx,ms.concat(G.CR,G.HOLES.filter(h=>!h.done)).filter(o=>o!==m&&Math.hypot(o.x-m.x,o.y-m.y)<5).map(o=>(o.kind||(o.cap?'hole':'CR'))+' '+o.x.toFixed(1)+','+o.y.toFixed(1)).join(' | ')]);if(stuck.length>2)return{stuck}}}}
  T.keys();G.render();return{stuck,holes:G.HOLES.length,balls:G.balls.length}}"""
 for lv, seeds in (('yard', (1, 2, 3, 4)), ('snow', (2, 3, 4, 15)), ('summer', (1, 2, 3, 4))):
     for seed in seeds:

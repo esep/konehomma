@@ -58,7 +58,7 @@ const quad = {
 };
 // Reino: runko-ohjattu ruohonleikkuri (psummer.js, vain Mikkolan kesä). x/y on keskinivel, h takarungon suunta, steer taittokulma. wheels: [u, v, eturunko, puolileveys]
 const reino = {
-  kind: 'reino', art: true, icon: tractor.icon, rect: [-1.42, 2.05, 1.0], wb: 1.75, R: 0.35, tyre: 0.1, vmax: 2.9, vrev: 1.7, maxSteer: 0.66, sr: 1.5, top: 2.0,
+  kind: 'reino', art: true, icon: tractor.icon, rect: [-1.42, 2.05, 1.0], wb: 1.75, R: 0.35, tyre: 0.1, vmax: 2.9, vrev: 1.7, maxSteer: 1.12, softSteer: 0.62, sr: 1.5, top: 2.0,
   wheels: [[-0.94, 0.58, 0, 0.13], [-0.94, -0.58, 0, 0.13], [0.75, 0.55, 1, 0.12], [0.75, -0.55, 1, 0.12]]
 };
 // Murray: vanha pieni ajoleikkuri, jolla vain ajetaan (psummer.js, vain Mikkolan kesä). Ei taitu, ei leikkaa
@@ -204,7 +204,8 @@ function drive(m, dt, on) {
   const k = on ? keys : { left: 0, right: 0, up: 0, down: 0 };
   const sAx = on ? keys.steerAxis : 0, swD = keys.swl !== keys.swr ? (keys.swl ? 1 : -1) : -keys.swAxis;   // swD: turret direction/amount, 1 = full left
   const prev = [m.x, m.y, m.h, m.steer], s0 = m.steer;
-  const sr = m.sr || (m.art ? 0.9 : 1.5);                    // ohjauksen kääntönopeus
+  let sr = m.sr || (m.art ? 0.9 : 1.5);                      // ohjauksen kääntönopeus
+  { const dir = k.left && !k.right ? 1 : k.right && !k.left ? -1 : -Math.sign(sAx); if (m.softSteer && dir * m.steer > m.softSteer) sr = 0.42; }   // Reino: nappia pitämällä taittuu hitaasti vielä jyrkemmäksi
   m.swung = false;
   if (m.swingable && on && swD && !m.rr) {
     const sw0 = m.swing; m.swing += swD * 0.9 * dt; m.swung = true;
