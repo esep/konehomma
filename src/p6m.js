@@ -438,17 +438,69 @@ for (const o of SNOW_OBST) if (o.rot) { o.h = Math.PI / 2; delete o.rot; }
   SNOW_OBST.push({ x: (gx0 + gx1) / 2, y: ym, h: 0, rect: [-(gx1 - gx0) / 2, (gx1 - gx0) / 2, (gy1 - gy0) / 2] });
   GLH.push({ x0: gx0, y0: gy0, x1: gx1, y1: gy1, e: E, r: Rg, ax: 'x', glass: true });
 }
-/* ---- a heap of stones from the river, on the lawn ---- */
-const STONES = [];
+/* ---- kivikasa joen rannassa: jokainen kivi on kallistettu ellipsoidi, kuva lasketaan pikseli kerrallaan (muotovalo, kivien varjot toisiinsa, tummat raot) ----
+   Pudotus: isoimmat ensin, kukin kivi hakeutuu matalimpaan koloon. Muutama pikkukivi on vierinyt joelle päin. */
+const STONES = [];                                         // { x, y (paikka), list (kivet, suhteessa paikkaan) }
 {
-  const X = gX(306), Y = gY(630), R = rng(77);
-  const place = (dx, dy, lift, sc) => STONES.push({ x: X + dx, y: Y + dy, lift, sc, s: Math.floor(R() * 3) });
-  for (let i = 0; i < 13; i++) { const a = i / 13 * 6.283 + R() * 0.4, r = 0.9 + R() * 1.1; place(Math.cos(a) * r * 1.2, Math.sin(a) * r * 1.0, 0, 1.5 + R() * 0.9); }
-  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + R(), r = 0.3 + R() * 0.7; place(Math.cos(a) * r, Math.sin(a) * r * 0.8, 0.5 + R() * 0.2, 1.3 + R() * 0.7); }
-  place(0.05, 0, 1.0, 1.6); place(-0.4, 0.3, 0.95, 1.2);
-  for (let i = 0; i < 5; i++) place(-1.0 + R() * 2.0, 2.0 + R() * 2.4, 0, 0.9 + R() * 0.7);   // a few that have rolled towards the river
+  const X = gX(306), Y = gY(630), R = rng(77), mk = (x, y, z, r) => {
+    const th = R() * 6.283, tl = (R() - 0.5) * 0.7, ta = R() * 6.283, a = r * (1 + R() * 0.32), b = r * (0.82 + R() * 0.2), c = r * (0.62 + R() * 0.2), ct = Math.cos(th), st = Math.sin(th);
+    const n = [Math.sin(tl) * Math.cos(ta), Math.sin(tl) * Math.sin(ta), Math.cos(tl)]; let u = [ct - n[0] * (ct * n[0] + st * n[1]), st - n[1] * (ct * n[0] + st * n[1]), -n[2] * (ct * n[0] + st * n[1])]; const ul = Math.hypot(...u); u = u.map(v => v / ul);
+    const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+    return { x, y, z, r, m: [...u.map(q => q / a), ...v.map(q => q / b), ...n.map(q => q / c)], t: [[150, 150, 152], [134, 138, 146], [164, 156, 146], [120, 122, 128], [158, 138, 130], [172, 170, 164]][(R() * 6) | 0], s: (R() * 999) | 0 };
+  };
+  const heap = [], N = 64;
+  for (let i = 0; i < N; i++) {
+    const r = i < 14 ? 0.5 + R() * 0.17 : i < 40 ? 0.33 + R() * 0.13 : 0.17 + R() * 0.11; let best = null;
+    for (let k = 0; k < 70; k++) {
+      const an = R() * 6.283, q = Math.pow(R(), 0.6) * (i < 40 ? 1 : 1.18), x = Math.cos(an) * q * (2.15 - r * 0.6), y = Math.sin(an) * q * (1.85 - r * 0.6);
+      let z = r * 0.55; for (const h of heap) { const d = Math.hypot(h.x - x, h.y - y), s = (h.r + r) * 0.86; if (d < s) z = Math.max(z, h.z + Math.sqrt(s * s - d * d) * 0.8); }
+      const sc = z + q * 0.3 + Math.max(0, z - 0.3 - 1.35 * Math.max(0, 1 - Math.hypot(x / 2.1, y / 1.8))) * 8;     // loiva kartio: ylemmät kivet keskemmälle
+       if (!best || sc < best.sc) best = { x, y, z, sc };
+    }
+    heap.push(mk(best.x, best.y, best.z, r));
+  }
+  STONES.push({ x: X, y: Y, list: heap });
+  for (let i = 0; i < 7; i++) { const r = 0.14 + R() * 0.16; STONES.push({ x: X - 1.4 + R() * 3.4, y: Y + 2.3 + R() * 2.2, list: [mk(0, 0, r * 0.5, r)] }); }
   SNOW_OBST.push({ x: X, y: Y, h: 0, rect: [-2.4, 2.4, 2.0] });
 }
+function stoneSprite(S, win) {                                // { c: kivet, g: varjo maahan, ox, oy }; lasketaan kerran vuodenaikaa kohti
+  const key = win ? 'sw' : 'ss'; if (S[key]) return S[key];
+  let ex = 0, zt = 0; for (const s of S.list) { ex = Math.max(ex, Math.hypot(s.x, s.y) + s.r * 1.4); zt = Math.max(zt, s.z + s.r); }
+  const ox = Math.ceil(ex * TW / 2 * 1.42 + zt * 14) + 3, up = Math.ceil(zt * ZH + ex * TH / 2 * 1.42) + 3, w = ox * 2, h = up + Math.ceil(ex * TH / 2 * 1.42 + zt * 6) + 5;
+  const mkc = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, c = mkc(), g = mkc(), ci = c.getContext('2d').createImageData(w, h), gi = g.getContext('2d').createImageData(w, h);
+  const V = [1, 1, TH / ZH], ll = Math.hypot(0.16, 0.45, 1), L = [0.16 / ll, -0.45 / ll, 1 / ll];   // katsoja ja valo (sama suunta kuin rakennusten varjoilla)
+  const cast = (o, d, far) => {                                // far: kauimmainen osuma (lähinnä katsojaa), muuten onko yhtään estettä edessä
+    let bt = -1e9, bs = null;
+    for (const s of S.list) {
+      const m = s.m, x = o[0] - s.x, y = o[1] - s.y, z = o[2] - s.z, p0 = m[0] * x + m[1] * y + m[2] * z, p1 = m[3] * x + m[4] * y + m[5] * z, p2 = m[6] * x + m[7] * y + m[8] * z;
+      const q0 = m[0] * d[0] + m[1] * d[1] + m[2] * d[2], q1 = m[3] * d[0] + m[4] * d[1] + m[5] * d[2], q2 = m[6] * d[0] + m[7] * d[1] + m[8] * d[2];
+      const A = q0 * q0 + q1 * q1 + q2 * q2, B = p0 * q0 + p1 * q1 + p2 * q2, C = p0 * p0 + p1 * p1 + p2 * p2 - 1, D = B * B - A * C; if (D <= 0) continue;
+      const t = (-B + Math.sqrt(D)) / A; if (far) { if (t > bt) { bt = t; bs = s; } } else if (t > 0.02) return (-B - Math.sqrt(D)) / A > -0.05 ? Math.max(0.01, (-B - Math.sqrt(D)) / A) : 0.01;
+    }
+    return far ? bs && { t: bt, s: bs } : 0;
+  };
+  const AO = [[0.7, 0, 0.7], [-0.7, 0, 0.7], [0, 0.7, 0.7], [0, -0.7, 0.7], [0, 0, 1]];
+  const occ = o => { let a = 0; for (const d of AO) { const t = cast(o, d, false); if (t) a += Math.max(0, 1 - t / 0.9); } return a / AO.length; };
+  for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+    const a = (px - ox + 0.5) / (TW / 2), b = (py - up + 0.5) / (TH / 2), o = [(b - a) / 2, (a + b) / 2, 0], H = cast(o, V, true), i = (py * w + px) * 4;
+    if (!H || H.t < 0) {                                      // maa: kasan heittämä varjo ja tumma reuna kivien juuressa
+      const sh = cast(o, L, false), ao = occ(o), al = Math.min(0.62, (sh ? 0.34 : 0) + ao * 0.5); if (al > 0.03) { gi.data[i] = win ? 34 : 18; gi.data[i + 1] = win ? 46 : 32; gi.data[i + 2] = win ? 92 : 26; gi.data[i + 3] = al * 255; } continue;
+    }
+    const s = H.s, m = s.m, p = [o[0] + H.t, o[1] + H.t, H.t * V[2]], x = p[0] - s.x, y = p[1] - s.y, z = p[2] - s.z, l0 = m[0] * x + m[1] * y + m[2] * z, l1 = m[3] * x + m[4] * y + m[5] * z, l2 = m[6] * x + m[7] * y + m[8] * z;
+    let n = [m[0] * l0 + m[3] * l1 + m[6] * l2, m[1] * l0 + m[4] * l1 + m[7] * l2, m[2] * l0 + m[5] * l1 + m[8] * l2]; const nl = Math.hypot(...n); n = n.map(v => v / nl);
+    const f = 5, bu = q => vnoise(l0 * f * s.r * 2 + 20 + q, l1 * f * s.r * 2 + 20 + l2 * 3, s.s) - 0.5, flat = n.slice(); n = [n[0] + bu(0) * 0.5, n[1] + bu(31) * 0.5, n[2] + bu(67) * 0.35]; const nn = Math.hypot(...n); n = n.map(v => v / nn);      // epätasainen pinta
+    const e = [p[0] + flat[0] * 0.03, p[1] + flat[1] * 0.03, p[2] + flat[2] * 0.03], lit0 = Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]), sh = lit0 > 0 && cast(e, L, false), ao = occ(e), gr = hh(px * 5 + s.s, py * 9 + 3);
+    let k = (0.3 + 0.16 * n[2] + lit0 * (sh ? 0.08 : 0.72)) * (1 - ao * 0.85); let col = s.t;
+    if (win && flat[2] > 0.62 + bu(5) * 0.5 && ao < 0.3) { col = [236, 242, 251]; k = 0.62 + lit0 * (sh ? 0.12 : 0.42) - ao * 0.5; }                                    // lunta kivien päällä
+    else {
+      k += (gr > 0.93 ? 0.12 : gr < 0.08 ? -0.12 : (gr - 0.5) * 0.06);                                                                                                      // graniitin täplät
+      if (!win && flat[2] > 0.25 && vnoise(p[0] * 3.1 + 50, p[1] * 3.1 + 50, 7) > 0.7 && gr > 0.25) col = gr > 0.6 ? [116, 138, 74] : [96, 118, 64];                          // sammalta
+    }
+    k = Math.max(0.1, Math.round(k * 11) / 11); ci.data[i] = col[0] * k; ci.data[i + 1] = col[1] * k; ci.data[i + 2] = Math.min(255, col[2] * k + (win ? 6 : 2)); ci.data[i + 3] = 255;
+  }
+  c.getContext('2d').putImageData(ci, 0, 0); g.getContext('2d').putImageData(gi, 0, 0); return S[key] = { c, g, ox, oy: up };
+}
+function drawStoneShadows() { for (const S of STONES) { const q = P([S.x, S.y, 0]); if (q[0] < -180 || q[0] > IW + 180 || q[1] < -120 || q[1] > IH + 120) continue; const s = stoneSprite(S, !summer); ctx.drawImage(s.g, q[0] - s.ox, q[1] - s.oy); } }
 const TREES = [];
 {
   const R = rng(11), add = (X, Y, t, obst) => {

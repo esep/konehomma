@@ -39,7 +39,7 @@ function stagStep(dt) {
   const S = STAG;
   if (S.st === 'wait') { if (tractor.y > HB[0].y1 + 1.0 || quadOut()) { S.wt += dt; if (S.wt > STAGC.WAIT) stagVisit(true, true); } return; }   // ensimmäinen vierailu aina vasemmalta, kun traktori on ollut hallin ulkopuolella 12 s
   if (S.st === 'done') { S.idle += dt; if (S.idle > S.nextAt) stagVisit(); return; }
-  const T = snowMachines.reduce((a, b) => Math.hypot(S.x - b.x, S.y - b.y) < Math.hypot(S.x - a.x, S.y - a.y) ? b : a), d = Math.hypot(S.x - T.x, S.y - T.y), wp = S.wp[S.wi];   // lähin kone hirveen (ei ketun) mukaan
+  shoreWp(S); const T = snowMachines.reduce((a, b) => Math.hypot(S.x - b.x, S.y - b.y) < Math.hypot(S.x - a.x, S.y - a.y) ? b : a), d = Math.hypot(S.x - T.x, S.y - T.y), wp = S.wp[S.wi];   // lähin kone hirveen (ei ketun) mukaan
   const shy = STAGC.SHY + Math.min(4, Math.abs(T.speed || 0) * 1.2);               // nopeasti lähestyvä kone pelästyttää aikaisemmin
   S.t += dt; S.et += dt;
   let sp = 0, dir = null;

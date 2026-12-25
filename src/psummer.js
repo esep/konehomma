@@ -10,9 +10,9 @@ const MULTA = { x: gX(-112), y: gY(747), r: 2.1, h: 1.7 };                      
 const PILES = [MULTA, { x: gX(24), y: gY(499), r: 1.95, h: 1.55 }];                           // toinen kasa Kuivaajan länsipuolella
 const pileAt = (x, y, d) => PILES.find(m => Math.hypot(x - m.x, y - m.y) < d);
 const BED = { x: gX(118), y: gY(430), rx: 1.55, ry: 2.7 };                                   // kukkapenkki Talon takana lännessä, lähellä tietä
-const SOIL = [                                                                              // kohteet: amt kasvaa kun multaa putoaa kohdalle, cap = valmis (kaksi kauhallista)
-  { id: 'kasvihuone', x: gX(279), y: gY(519), amt: 0, cap: 105, done: false },
-  { id: 'penkki', x: gX(119), y: gY(456), amt: 0, cap: 105, done: false }
+const SOIL = [                                                                              // kohteet: amt kasvaa kun multaa putoaa kohdalle, cap = valmis (yksi kauhallinen)
+  { id: 'kasvihuone', x: gX(279), y: gY(519), amt: 0, cap: 46, done: false },
+  { id: 'penkki', x: gX(119), y: gY(456), amt: 0, cap: 46, done: false }
 ];
 const soilF = z => Math.min(1, z.amt / z.cap);
 const heapObst = () => [...PILES.map(m => ({ x: m.x, y: m.y, h: 0, rect: [-1.45, 1.45, 1.45] })), ...SOIL.filter(z => z.amt > 8).map(z => { const r = 0.3 + 0.75 * soilF(z); return { x: z.x, y: z.y, h: 0, rect: [-r, r, r] }; })];

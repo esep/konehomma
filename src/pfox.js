@@ -15,7 +15,7 @@ function foxPath() {                                        // Hallin koillisnur
 const FOX_EXIT = [[64, 40, 0], [63.5, 27, 0], [63.5, -8, 0]];   // Talolta länteen metsän väliin ja pois kartalta
 
 function foxFree(x, y) {
-  if (summer && soilNear(x, y)) return false;
+  if (summer && (soilNear(x, y) || x > riverEdge(y) - 0.7)) return false;             // kesällä joki on sulaa: eläimet kulkevat rantaa pitkin
   for (const f of footU) if (x > f[0] - 0.9 && x < f[2] + 0.9 && y > f[1] - 0.9 && y < f[3] + 0.9) return false;
   for (const o of SNOW_OBST) {                              // seinät, puut ja kivet: suorakaide kääntyneenä suuntaan o.h (kuten traktorin törmäys)
     const c = Math.cos(o.h || 0), s = Math.sin(o.h || 0), u = (x - o.x) * c + (y - o.y) * s, v = -(x - o.x) * s + (y - o.y) * c;
@@ -87,7 +87,9 @@ function animalGone(A, m) {                                   // true = ei näy 
   if (q[0] < -m || q[0] > IW + m || q[1] < -m || q[1] > IH + m) { A.st = 'done'; return true; }
   let dx = A.x - active.x, dy = A.y - active.y, l = Math.hypot(dx, dy);                  // suunta pois kamerasta (kone on kameran keskellä)
   if (l < 1) { dx = Math.cos(A.h || 0); dy = Math.sin(A.h || 0); l = 1; }
-  A.wp.push([A.x + dx / l * 50, A.y + dy / l * 50, 0]); A.wi = A.wp.length - 1; A.route = null; A.stuck = 0; A.holdT = 0; return false;
+  let ex = A.x + dx / l * 50, ey = A.y + dy / l * 50;
+  if (summer && ex > RIVER - 2.5) { ex = RIVER - 2.5; ey = A.y + (dy >= 0 ? 50 : -50); }      // ei joen yli: rantaa pitkin pois
+  A.wp.push([ex, ey, 0]); A.wi = A.wp.length - 1; A.route = null; A.stuck = 0; A.holdT = 0; return false;
 }
 function wallSteer(S, dir, dt, free) {                     // este edessä: käännytään seinän suuntaisesti (ja hieman poispäin), ei jäädä yrittämään seinää vasten
   if (S.avT > 0) { S.avT -= dt; if (S.avT > 0 && S.avD) return S.avD; }
@@ -155,12 +157,15 @@ function pathSteer(S, dir, wp, dt, free) {                  // seuraa A*-reitti�
   else if (r === dir) S.blkT = Math.max(0, (S.blkT || 0) - dt);
   return r;
 }
+function shoreWp(A) {                                       // kesällä reittipiste joessa tai sen takana: kohde siirtyy rantaan, kulkusuuntaan päin
+  const w = A.wp[A.wi]; if (summer && w && w[0] > RIVER - 2.4) A.wp[A.wi] = [RIVER - 2.5, w[1] >= A.y ? Math.max(w[1], A.y + 30) : Math.min(w[1], A.y - 30), w[2] || 0];
+}
 function foxStep(dt) {
   for (let i = FOXPR.length - 1; i >= 0; i--) { FOXPR[i].a += dt; if (FOXPR[i].a > FOXC.LIFE) FOXPR.splice(i, 1); }
   const F = FOX;
   if (F.st === 'done') { F.idle += dt; if (F.idle > F.nextAt) foxVisit(); return; }      // käy välillä kylässä
   if (F.st === 'wait') { if (tractor.y > HB[0].y1 + 1.0) foxSpawn(); else if (quadOut()) { F.st = 'done'; F.idle = 0; F.nextAt = 12; } return; }      // traktori on ajanut ulos hallista
-  const T = foxNear();
+  shoreWp(F); const T = foxNear();
   F.t += dt; F.sniff += dt;
   const d = Math.hypot(F.x - T.x, F.y - T.y), lv = F.st === 'leave', wp = F.wp[F.wi];
   let sp = 0, dir = null;
