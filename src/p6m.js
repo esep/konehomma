@@ -442,7 +442,7 @@ for (const o of SNOW_OBST) if (o.rot) { o.h = Math.PI / 2; delete o.rot; }
    Pudotus: isoimmat ensin, kukin kivi hakeutuu matalimpaan koloon. Muutama pikkukivi on vierinyt joelle päin. */
 const STONES = [];                                         // { x, y (paikka), list (kivet, suhteessa paikkaan) }
 {
-  const X = gX(306), Y = gY(630), R = rng(77), mk = (x, y, z, r) => {
+  const X = gX(290), Y = gY(630), R = rng(77), mk = (x, y, z, r) => {
     const th = R() * 6.283, tl = (R() - 0.5) * 0.7, ta = R() * 6.283, a = r * (1 + R() * 0.32), b = r * (0.82 + R() * 0.2), c = r * (0.62 + R() * 0.2), ct = Math.cos(th), st = Math.sin(th);
     const n = [Math.sin(tl) * Math.cos(ta), Math.sin(tl) * Math.sin(ta), Math.cos(tl)]; let u = [ct - n[0] * (ct * n[0] + st * n[1]), st - n[1] * (ct * n[0] + st * n[1]), -n[2] * (ct * n[0] + st * n[1])]; const ul = Math.hypot(...u); u = u.map(v => v / ul);
     const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
@@ -461,7 +461,7 @@ const STONES = [];                                         // { x, y (paikka), l
   }
   STONES.push({ x: X, y: Y, list: heap });
   for (let i = 0; i < 7; i++) { const r = 0.14 + R() * 0.16; STONES.push({ x: X - 1.4 + R() * 3.4, y: Y + 2.3 + R() * 2.2, list: [mk(0, 0, r * 0.5, r)] }); }
-  SNOW_OBST.push({ x: X, y: Y, h: 0, rect: [-2.4, 2.4, 2.0] });
+  SNOW_OBST.push({ x: X, y: Y, h: 0, rect: [-2.2, 2.2, 1.9] });      // joen ja kasan väliin jää kaista kaikille koneille
 }
 function stoneSprite(S, win) {                                // { c: kivet, g: varjo maahan, ox, oy }; lasketaan kerran vuodenaikaa kohti
   const key = win ? 'sw' : 'ss'; if (S[key]) return S[key];

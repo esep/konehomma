@@ -87,6 +87,13 @@ async def fiat_nopeampi_ilman_linkoa(pg):
     r = await pg.evaluate("""()=>{const G=__game,F=G.tractor,v=()=>{G.setActive(F);F.x=G.gX(245);F.y=G.gY(560);F.h=Math.PI/2;F.steer=0;F.speed=F.wsp=0;let m=0;T.keys({up:1});for(let i=0;i<270;i++){G.update(1/60);m=Math.max(m,F.speed)}T.keys();T.run(2);return m};const o=[v()];G.detachRear(F);G.TL.blower.x=G.gX(245);G.TL.blower.y=G.gY(800);o.push(v());G.setScene('summer');o.push(v());return o}""")
     ok(r[0] < 2.45 and r[1] > 3.4 and r[2] > 3.4, f'Fiatin vauhti väärin: {r}')
 
+PASS = """()=>{const G=__game,o={},X=G.gX(335)-2.8,Y=G.gY(630);G.STAG.st=G.FOX.st='done';G.STAG.nextAt=G.FOX.nextAt=1e9;const go=(n,M)=>{G.setActive(M);for(const s of [1,-1])for(const x of [X-.1,X-1.6]){for(const q of G.snowMachines)if(q!==M){q.x=60;q.y=60+8*G.snowMachines.indexOf(q)}M.x=x;M.y=Y-9*s;M.h=s*Math.PI/2;M.steer=M.speed=0;M.wsp=M.lx=M.ly=0;const R=G.TL.trailer;if(R.own===M){R.x=x;R.y=M.y-3.9*s;R.h=M.h}T.keys({up:1});T.run(11);T.keys();const k=n+(s>0?'+':'-')+(x>X-1?'ranta':'kasa');o[k]=(M.y-Y)*s>6&&Math.abs(M.x-x)<.1}};
+ for(const M of G.snowMachines)go(M.kind,M);if(G.tractor.rr)G.detachRear(G.tractor),G.TL.blower.x=60,G.TL.blower.y=100;G.tractor.x=60;G.tractor.y=60;G.swapRear(G.tractor,'trailer');go('karry'+(G.tractor.rr||''),G.tractor);return o}"""
+for lv in ('summer', 'snow'):
+    async def kivikasan_ja_joen_valista(pg):
+        r = await pg.evaluate(PASS); ok(len(r) == 16 and all(r.values()) and 'karrytrailer+kasa' in r, f'ei mahdu kasan ja joen välistä: {[k for k in r if not r[k]] or list(r)}')
+    kivikasan_ja_joen_valista.__name__ = 'kivikasan_ja_joen_valista_' + lv; TESTS.append((kivikasan_ja_joen_valista, lv, True, {}))
+
 @test('summer')
 async def elaimet_eivat_mene_jokeen(pg):
     r = await pg.evaluate("""()=>{const G=__game,M=G.murray,o={};G.setActive(M);const R=G.gX(335);T.rnd(5);for(const [n,A,O] of [['kettu',G.FOX,G.STAG],['hirvi',G.STAG,G.FOX]]){let mx=0,dist=0,pois=0,upotus=0;for(let k=0;k<8;k++){const y0=35+k*9;O.st='done';O.idle=0;O.nextAt=1e9;A.st='wait';
