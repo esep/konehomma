@@ -382,6 +382,10 @@ for (const o of SNOW_OBST) if (o.rot) { o.h = Math.PI / 2; delete o.rot; }
     SNOW_OBST.push({ x: (xa + xb) / 2, y: (ya + yb) / 2, h: 0, rect: [-(xb - xa) / 2, (xb - xa) / 2, (yb - ya) / 2] });
     // steps down to the yard, in front of the deck near the north end
     const sa = gX(160), sb = gX(176), WS = [150, 108, 68];
+    // varjot maahan: terassi, portaat, kaiteet (rimojen välistä pääsee valoa, siksi haaleampi) ja kesän kukkalaatikot
+    SHAD.push({ u: [xa, ya, xb, yb], h: 0.9 }, { u: [sa, yb, sb, yb + 1.5], h: 0.35 });
+    for (const [a, b] of [[xa, sa], [sb, xb]]) SHAD.push({ poly: [[a, yb, 0.5], [b, yb, 0.5], [b, yb, 1.6], [a, yb, 1.6]], al: 0.55 }, { u: [a + 0.2, yb + 0.32, b - 0.2, yb + 0.78], h: 0.36, on: 's' });
+    SHAD.push({ poly: [[xa, ya, 0.5], [xa, yb, 0.5], [xa, yb, 1.6], [xa, ya, 1.6]], al: 0.55 });
     for (let k = 0; k < 3; k++) wbox(sa, yb + 0.5 * k, 0, sb, yb + 0.5 * (k + 1), zt - 0.17 * (k + 1), WS, (sa + sb) / 2 + yb + 0.5 * k + 0.3, 2);
     SNOW_OBST.push({ x: (sa + sb) / 2, y: yb + 0.75, h: 0, rect: [-(sb - sa) / 2, (sb - sa) / 2, 0.75] });
     // white fence with vertical pickets: south end, front (with a gap for the steps) and north end

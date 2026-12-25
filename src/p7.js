@@ -23,7 +23,8 @@ let shadC = null;
 function bakeShadows() {
   shadC = mkCanvas(); const ctx = shadC.getContext('2d'), ox = OX, oy = OY; OX = 0; OY = 0; ctx.scale(SRS, SRS);
     ctx.fillStyle = summer ? 'rgba(20,40,34,0.26)' : 'rgba(30,44,90,0.2)';
-    for (const s of SHAD) {                                 // building shadows: hull of the footprint and the footprint shifted away from the light
+    for (const s of SHAD) {
+      if (s.on === (summer ? 'w' : 's')) continue;          // building shadows: hull of the footprint and the footprint shifted away from the light
       if (s.rings) {                                       // puun varjo: kehät eri korkeuksilla ja latvan kärki, näiden ympäri vedetty kupera kuori
         const q0 = P([s.x, s.y, 0]); if (q0[0] < -260 || q0[0] > SCW / SRS + 260 || q0[1] < -200 || q0[1] > SCH / SRS + 200) continue;   /* leivotaan koko kartan kokoiselle kankaalle: karsinta kartan, ei ruudun, mukaan */
         const pts = []; for (const [z, r] of s.rings) for (let k = 0; k < 10; k++) { const t = k / 10 * 6.283; pts.push(P([s.x + Math.cos(t) * r - 0.16 * z, s.y + Math.sin(t) * r + 0.45 * z, 0])); }
@@ -40,7 +41,7 @@ function bakeShadows() {
     // ambient occlusion: a soft dark rim on the ground around every building (nested rings, darkest at the wall)
     ctx.fillStyle = 'rgba(18,26,66,0.16)';
     for (const s of SHAD) {
-      if (s.poly || s.rings || s.ao === false) continue;
+      if (s.poly || s.rings || s.ao === false || s.on === (summer ? 'w' : 's')) continue;
       const [a0, b0, a1, b1] = s.u;
       for (let i = 0; i < 7; i++) {
         const d = 0.04 + (6 - i) * 0.09, rr = [[a0 - d, b0 - d], [a1 + d, b0 - d], [a1 + d, b1 + d], [a0 - d, b1 + d]], ii = [[a0, b0], [a0, b1], [a1, b1], [a1, b0]];
@@ -332,6 +333,7 @@ function setScene(s0) {                             // 'yard', 'snow' (Mikkolan 
   const su = s0 === 'summer', s = su ? 'snow' : s0;
   if (s === scene && (s !== 'snow' || su === summer)) return;
   for (const k in keys) keys[k] = 0;
+  if (MUS.on) { MUS.on = false; musicBtn(); }
   M = s === 'snow' ? MS : 60; GW = M * TW; GH = M * TH;           // the Mikkola world is twice as wide as the pit
   if (s === 'snow') { if (scene === 'yard') lastYard = active; scene = 'snow'; setSeason(su); setActive(su ? reino : tractor); }      // kesällä aloitetaan Reinolla
   else { scene = 'yard'; setActive(machines.includes(lastYard) ? lastYard : loader); }
@@ -376,6 +378,7 @@ function showMenu() {
 }
 const cardNav = d => cards[(Math.max(0, cards.indexOf(document.activeElement)) + d + cards.length) % cards.length].focus();
 cards.forEach(c => c.addEventListener('click', () => startLevel(c.dataset.lv, c)));
+document.getElementById('musbtn').addEventListener('click', e => { e.currentTarget.blur(); firstInput(); musicToggle(); });
 document.getElementById('menubtn').addEventListener('click', e => { e.currentTarget.blur(); showMenu(); });
 cards[0].focus();
 function pickMachine(i) { firstInput(); if (scene === 'snow') { if (snowMachines[i]) setActive(snowMachines[i]); return; } setActive(machines[i]); }
@@ -388,6 +391,7 @@ addEventListener('keydown', e => {
     else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); const c = cards[fi < 0 ? 0 : fi]; startLevel(c.dataset.lv, c); }
     return;
   }
+  if ((e.key === 'm' || e.key === 'M') && mowing()) { e.preventDefault(); firstInput(); if (!e.repeat) musicToggle(); return; }      // leikkureilla M = musiikki, valikko Escillä
   if (e.key === 'Escape' || e.key === 'm' || e.key === 'M') { e.preventDefault(); showMenu(); return; }
   if (KEYMAP[e.key]) { keys[KEYMAP[e.key]] = 1; e.preventDefault(); firstInput(); }
   else if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); firstInput(); if (!e.repeat) actPress(); }
@@ -506,5 +510,5 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { engine: () => curEng && { id: curEng.id, rate: curEng.rate, playing: curEng.now ? curEng.now.s.playbackRate.value : 0 }, SWIFTS, SWSND, murray, BANG, HORN, INSECTS, bumpReq: () => bumpReq, reino, CHIM, SOIL, BERRY, MULTA, PILES, get summer() { return summer; }, update, render, hits, reset, resetSnow, SF, BALL_MAX, audioState: () => AC && AC.state, get active() { return active; }, get started() { return started; }, get scene() { return scene; }, machines, dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, quad, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, get rocks() { return rocks; }, get balls() { return balls; }, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
+window.__game = { MUS, musicToggle, engMuffle: () => engLP && [engLP.frequency.value, engDuck.gain.value], engine: () => curEng && { id: curEng.id, rate: curEng.rate, playing: curEng.now ? curEng.now.s.playbackRate.value : 0 }, SWIFTS, SWSND, murray, BANG, HORN, INSECTS, bumpReq: () => bumpReq, reino, CHIM, SOIL, BERRY, MULTA, PILES, get summer() { return summer; }, update, render, hits, reset, resetSnow, SF, BALL_MAX, audioState: () => AC && AC.state, get active() { return active; }, get started() { return started; }, get scene() { return scene; }, machines, dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, quad, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, get rocks() { return rocks; }, get balls() { return balls; }, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
 })();

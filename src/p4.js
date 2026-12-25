@@ -1,10 +1,10 @@
 
 
 /* ---------- recorded tractor engine (idle, pull-away, running, slowing down) and a quiet wind ---------- */
-const SB = {}; let sndLoading = false, tGain = null, wGain = null, wSrc = null, windT = 0, windLv = 0.05;
+const SB = {}; let sndLoading = false, tGain = null, engLP = null, engDuck = null, wGain = null, wSrc = null, windT = 0, windLv = 0.05;
 function loadSounds() {
   if (sndLoading || !AC) return; sndLoading = true;
-  tGain = AC.createGain(); tGain.gain.value = 0; tGain.connect(master);
+  tGain = AC.createGain(); tGain.gain.value = 0; engLP = AC.createBiquadFilter(); engLP.type = 'lowpass'; engLP.frequency.value = 20000; engDuck = AC.createGain(); tGain.connect(engLP).connect(engDuck).connect(master);      // kuulokemusiikki vaimentaa moottorin (pmusic.js)
   wGain = AC.createGain(); wGain.gain.value = 0; wGain.connect(master);
   const total = Object.keys(SND_DATA).length + Object.keys(SND_EXC).length + Object.keys(SND_TOOL).length; let done = 0;
   const ld = document.getElementById('loading'), fin = () => { if (++done >= total && ld) ld.classList.remove('show'); };
@@ -541,7 +541,7 @@ function sparksStep(dt) {
   }
 }
 function update(dt) {
-  riverStep(dt); dustStep(dt); crusherSnd(scene === 'yard');
+  riverStep(dt); musicStep(dt); dustStep(dt); crusherSnd(scene === 'yard');
   dragHold -= dt; toolSnd('drag', 'raahaus', dragHold > 0, 0.5, true);          // raahaus: floraphonic, Pixabay (saumaton silmukka)
   if (scene === 'snow') { updateSnow(dt); return; }
   time += dt;

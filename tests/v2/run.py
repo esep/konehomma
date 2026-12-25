@@ -205,6 +205,20 @@ async def leikkurien_aani(pg):
     ok(r['alas']['id'] == 'leikR' and r['murray']['id'] == r['uud']['id'] == 'leikM' and r['sammui'] is None and r['fiat']['id'] == 'tractor', f'väärä moottoriääni: {r}')
     ok(r['alas']['rate'] < r['ylos']['rate'] * .9 and r['leikkaa']['rate'] < r['ajo']['rate'] * .9 and r['ajo']['rate'] > r['ylos']['rate'], f'terä alhaalla ei madalla ääntä: {r}')
 
+@test('summer', frozen=False)
+async def kuulokemusiikki(pg):
+    await pg.wait_for_function("__game.rsnd()[3].includes('leikkuri')", timeout=20000)
+    await pg.evaluate("()=>{const G=__game;G.setActive(G.reino);T.run(.2)}"); await pg.keyboard.press('m')
+    await pg.wait_for_function("()=>{T.run(.1);return !!__game.MUS.src}", timeout=30000); await pg.wait_for_timeout(1200)
+    a = await pg.evaluate("()=>{const G=__game;T.run(1);return [G.MUS.on,G.MUS.hp,G.started,...G.engMuffle(),G.MUS.buf.duration]}")
+    ok(a[0] and a[1] == 1 and a[2] and a[3] < 900 and a[4] < .4 and a[5] > 100, f'musiikki tai vaimennus ei toimi: {a}')
+    b = await pg.evaluate("()=>{const G=__game,m=G.MUS;G.setActive(G.tractor);T.run(1);const o=[!!m.src,m.pos>.5,document.getElementById('musbtn').offsetWidth];G.setActive(G.murray);T.run(.3);o.push(!!m.src,m.pos>.5);const s=m.src;m.src.onended();o.push(m.i,m.pos);s.stop();return o}")
+    ok(b[:5] == [False, True, 0, True, True] and b[5:] == [1, 0], f'koneen vaihto tai seuraava kappale: {b}')
+    await pg.wait_for_function("()=>{T.run(.1);return !!__game.MUS.src&&__game.MUS.bufI===1}", timeout=30000)
+    c = await pg.evaluate("()=>{const G=__game,m=G.MUS;m.src.onended();const i=m.i;document.getElementById('musbtn').click();T.run(1);return [i,m.on,!!m.src,m.hp]}")
+    ok(c == [0, False, False, 0], f'kappaleet eivät kierrä tai nappi ei sammuta: {c}')
+    await pg.keyboard.press('Escape'); ok(not await pg.evaluate("__game.started"), 'Esc ei avaa valikkoa')
+
 @test('yard', frozen=False)
 async def aani_hiljaa_taustalla_ja_valikossa(pg):
     st = "__game.audioState()"

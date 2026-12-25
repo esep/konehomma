@@ -185,18 +185,22 @@ const START_F = { x: gX(-44) - 2.0, y: START_S.y, h: Math.PI / 2 };
 const START_M = { x: START_D.x, y: START_D.y, h: Math.PI };     // Murray Ladossa, keula ovea kohti
 function summerReset() {                                       // resetSnow kutsuu tätä kesällä: Fiatissa kauha valmiina, ei linkoa eikä levyä
   swiftReset(); insectReset(); resetMachine(tractor, START_F); BAGS = []; david.x = david.y = -300;      // David ja halkosäkit eivät ole kesällä mukana
-  resetMachine(murray, START_M); Object.assign(murray, { rr: null, smk: 0, off: false, pop: 0, jolt: 0, still: 0, drove: false });
+  resetMachine(murray, START_M); Object.assign(murray, { rr: null, arm: 0, handT: 0, smk: 0, off: false, pop: 0, jolt: 0, still: 0, drove: false });
   Object.assign(tractor, { fr: 'bucket', rr: null, state: 0, bl: 0, bb: 0, bw: 0, load: 0 });
   TL.plate.on = TL.bucket.on = true; Object.assign(TL.blower, { on: true, own: 'ei' });
-  resetMachine(reino, START_R); Object.assign(reino, { deck: 1, lift: 0, cut: 0, smk: 0, rr: null });
+  resetMachine(reino, START_R); Object.assign(reino, { deck: 1, deck0: 1, arm: 0, handT: 0, lift: 0, cut: 0, smk: 0, rr: null });
   for (const z of SOIL) { z.amt = 0; z.done = false; }
   syncObst();
 }
 
 /* ---- Reino: leikkaa ruohon kun pöytä on alhaalla ---- */
 const RD_U0 = 1.02, RD_U1 = 1.95, RD_HW = 1.05, RSC = 1.2;     // leikkuuala eturungon suunnassa; RSC = mallin koko
+const smooth01 = t => t * t * (3 - 2 * t);
+const HAND = 0.6;                                              // kuinka kauan oikea käsi on vivulla (s)
 function summerStep(dt) {
   const R = reino, l0 = R.lift;
+  if (R.deck !== R.deck0) { if (R.deck0 !== undefined) R.handT = HAND; R.deck0 = R.deck; }
+  for (const m of [reino, murray]) { m.handT = Math.max(0, (m.handT || 0) - dt); m.arm = approach(m.arm || 0, m.handT > 0 ? 1 : 0, 6 * dt); }      // oikea käsi käy vivulla / töötin napilla
   R.lift = approach(R.lift, R.deck ? 0 : 1, 2.6 * dt); toolSnd('Rd', 'levy', R.lift !== l0, 0.35);
   const a = R.h + R.steer, c = Math.cos(a), s = Math.sin(a), at = (u, v) => [R.x + u * c - v * s, R.y + u * s + v * c];
   if (R.lift < 0.3 && active === R) {
@@ -240,6 +244,8 @@ function buildReino(parts) {
   box(0.76, 0.98, -0.15, 0.15, 0.4, 0.84, C.OR, 0.12); beam([0.84, 0, 0.82], [0.56, 0, 1.12], 0.045, 0.05, C.DK);
   box(0.42, 0.6, -0.2, 0.2, 1.1, 1.15, C.DK, 0.3);                                             // ratti
   box(-0.32, 0.18, -0.25, 0.25, 0.66, 0.78, C.SEAT, 0.05); box(-0.42, -0.32, -0.25, 0.25, 0.74, 1.2, C.SEAT, 0.02);   // istuin
+  const lu = 0.1 + 0.14 * M.lift;                                   // leikkuupöydän nostovipu istuimen oikealla puolella
+  beam([0.12, -0.42, 0.56], [lu, -0.42, 0.84], 0.03, 0.03, C.DK); parts[parts.length - 1].k += 0.1; box(lu - 0.05, lu + 0.05, -0.47, -0.37, 0.82, 0.92, C.DK, 0.14);
   if (active !== M) return;                                        // kuljettaja näkyy vain ajettavassa koneessa
   // kuljettaja: harmaat housut, flanellipaita, harmaat hiukset ja lippalakki
   const k0 = 0.24;
@@ -247,9 +253,10 @@ function buildReino(parts) {
     box(-0.22, 0.36, ...sv(0.07, 0.25, sg), 0.78, 0.95, C.PANT, k0 - 0.04);
     box(0.24, 0.41, ...sv(0.08, 0.25, sg), 0.46, 0.94, C.PANT, k0); box(0.24, 0.56, ...sv(0.08, 0.25, sg), 0.41, 0.5, C.SHOE, k0);
     const i0 = parts.length;
-    beam([-0.18, sg * 0.3, 1.36], [0.12, sg * 0.32, 1.1], 0.07, 0.08, C.PLAID); beam([0.08, sg * 0.32, 1.11], [0.42, sg * 0.18, 1.14], 0.06, 0.07, C.PLAID);
+    const t = sg < 0 ? smooth01(M.arm || 0) : 0, mx = (a, b) => a + (b - a) * t, eu = mx(0.1, -0.12), ev = sg * mx(0.32, 0.4), ez = mx(1.105, 1.06), hu = mx(0.45, lu), hv = sg * mx(0.175, 0.42), hz = mx(1.15, 0.93);      // t = 1: käsi vivulla
+    beam([-0.18, sg * mx(0.3, 0.34), 1.36], [eu + 0.02, ev, ez], 0.07, 0.08, C.PLAID); beam([eu - 0.02, ev, ez], [hu - 0.03, ev, hz - 0.01], 0.06, 0.07, C.PLAID);
     for (let i = i0; i < parts.length; i++) parts[i].k += k0 + 0.1 + (i - i0) * 0.004;
-    box(0.4, 0.5, ...sv(0.12, 0.23, sg), 1.1, 1.2, C.SKIN, k0 + 0.14);
+    box(hu - 0.05, hu + 0.05, hv - 0.055, hv + 0.055, hz - 0.05, hz + 0.05, C.SKIN, k0 + 0.14);
   }
   box(-0.32, -0.04, -0.24, 0.24, 0.9, 1.44, C.PLAID, k0);
   { const kt = parts[parts.length - 1].k, S = RSC, U0 = -0.325, U1 = -0.035, V = 0.245, lo = 0.92, hi = 1.43;     // flanellin ruudut: raidat vain katsojaan päin oleviin sivuihin
@@ -263,6 +270,7 @@ function buildReino(parts) {
   box(-0.26, -0.1, -0.09, 0.09, 1.44, 1.5, C.SKIN, kh); box(-0.29, -0.03, -0.13, 0.13, 1.48, 1.74, C.SKIN, kh);
   box(-0.31, -0.2, -0.145, 0.145, 1.52, 1.72, C.HAIR, kh + 0.01); for (const sg of [1, -1]) box(-0.24, -0.12, ...sv(0.12, 0.142, sg), 1.6, 1.72, C.HAIR, kh + 0.02);
   box(-0.32, 0.0, -0.155, 0.155, 1.72, 1.84, C.CAP, kh + 0.03); box(-0.02, 0.15, -0.125, 0.125, 1.71, 1.755, C.CAP, kh + 0.04);
+  headphones(box, -0.16, 0.155, [1.62, 1.84], kh + 0.06);
 }
 function drawReinoGround() {
   const R = reino; ctx.fillStyle = 'rgba(20,40,34,0.3)'; drawShadow(R, -1.4, 0.1, 0.72); drawShadow({ x: R.x, y: R.y, h: R.h + R.steer }, -0.1, 2.0, 1.0); drawShadow(murray, -1.0, 1.4, 0.76);
@@ -333,13 +341,13 @@ function drawSoilGuide() {                                       // nuoli: tyhj�
   const near = PILES.reduce((a, b) => Math.hypot(b.x - tractor.x, b.y - tractor.y) < Math.hypot(a.x - tractor.x, a.y - tractor.y) ? b : a);      // lähempi kasa
   const t = soilLoaded() ? z : near; if (Math.hypot(t.x - tractor.x, t.y - tractor.y) > 5) guideArrow(tractor, t.x, t.y);
 }
-const summerHint = () => '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (active === murray ? 'töötti' : active === reino ? 'leikkuupöytä ylös / alas' : 'kauha' + (tractor.rr ? ' / kärry · <b>pidä pohjassa</b> irrota' : '')) + ' · <b class="num">1 2 3</b> kone · <b>M</b> valikko';
+const summerHint = () => '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (active === murray ? 'töötti' : active === reino ? 'leikkuupöytä ylös / alas' : 'kauha' + (tractor.rr ? ' / kärry · <b>pidä pohjassa</b> irrota' : '')) + ' · <b class="num">1 2 3</b> kone · ' + (active === tractor ? '<b>M</b> valikko' : '<b>M</b> musiikki · <b>Esc</b> valikko');
 
 /* ---- Murray: vanha, likaisen punainen; vain ajoa, nappi on töötti. 4 s pysähdyksen jälkeen moottori sammuu itsestään ja 2 s siitä poksahtaa; ajonappi käynnistää ja peruu poksahduksen ---- */
 const BANG = { n: 0, STILL: 4, T: 2 };                         // n = poksahduksia, STILL = pysähdyksestä sammumiseen (s), T = sammumisesta poksahdukseen (s)
 const HORN = { n: 0, src: null };
 function murrayHorn() {                                        // uusi painallus katkaisee edellisen töötin, etteivät äänet kasaannu
-  HORN.n++; if (!AC || !TB.tootti) return;
+  HORN.n++; murray.handT = 0.35; if (!AC || !TB.tootti) return;
   if (HORN.src) { try { HORN.src.stop(); } catch (_) {} }
   const s = HORN.src = AC.createBufferSource(), g = AC.createGain(); s.buffer = TB.tootti; g.gain.value = 0.4; s.connect(g).connect(master); s.start(AC.currentTime);
 }
@@ -359,7 +367,7 @@ function murrayStep(dt) {
   if (M.pop > 0 && (M.pop -= dt) <= 0) { M.pop = 0; BANG.n++; M.jolt = 0.25; bangSnd(); for (let i = 0; i < 9; i++) smk(1.8, 0.45 + Math.random() * 0.3); }
   M.jolt = Math.max(0, (M.jolt || 0) - dt);
 }
-const MCOL = { RED: [138, 40, 34], RED2: [112, 34, 30], DIRT: [104, 58, 44], BLK: [44, 42, 44], GRL: [62, 52, 50], CRM: [214, 190, 120], RIM: [186, 172, 152], HOOD: [178, 166, 154], HOOD2: [150, 139, 128], PANT: [100, 88, 86], SHOE: [52, 44, 40], SKIN: [230, 180, 152], BEARD: [150, 104, 72], CAP: [58, 54, 168] };
+const MCOL = { RED: [138, 40, 34], RED2: [112, 34, 30], DIRT: [104, 58, 44], BLK: [44, 42, 44], GRL: [62, 52, 50], CRM: [214, 190, 120], RIM: [186, 172, 152], HOOD: [178, 166, 154], HOOD2: [150, 139, 128], PANT: [100, 88, 86], SHOE: [52, 44, 40], SKIN: [230, 180, 152], BEARD: [150, 104, 72], CAP: [58, 64, 184], CAP2: [36, 38, 122], CAPF: [128, 140, 222] };
 function buildMurray(parts) {
   const M = murray, C = MCOL, FT = Object.create(M), sv = (a, b, sg) => sg > 0 ? [a, b] : [-b, -a]; FT.roll = M.roll * M.R / 0.3;
   PJ[1] = M.jolt > 0 ? (Math.floor(time * 40) % 2 ? -1 : 1) : 0;          // poksahdus tärisyttää
@@ -391,16 +399,19 @@ function buildMurray(parts) {
   for (const sg of [1, -1]) {
     box(-0.5, 0.12, ...sv(0.08, 0.27, sg), 0.9, 1.08, C.PANT, k0 - 0.04); box(0.0, 0.19, ...sv(0.14, 0.33, sg), 0.5, 1.06, C.PANT, k0); box(0.0, 0.34, ...sv(0.14, 0.33, sg), 0.4, 0.51, C.SHOE, k0);
     const i0 = parts.length;
-    beam([-0.42, sg * 0.31, 1.5], [-0.14, sg * 0.34, 1.2], 0.08, 0.09, C.HOOD); beam([-0.18, sg * 0.34, 1.21], [0.14, sg * 0.2, 1.17], 0.07, 0.08, C.HOOD);
+    const t = sg < 0 ? smooth01(M.arm || 0) : 0, mx = (a, b) => a + (b - a) * t, eu = mx(-0.16, -0.06), ez = mx(1.205, 1.1), hu = mx(0.185, 0.4), hz = mx(1.185, 1.03);      // t = 1: käsi ratin alla töötin napilla
+    beam([-0.42, sg * 0.31, 1.5], [eu + 0.02, sg * 0.34, ez], 0.08, 0.09, C.HOOD); beam([eu - 0.02, sg * 0.34, ez], [hu - 0.045, sg * 0.3, hz - 0.015], 0.07, 0.08, C.HOOD);
     for (let i = i0; i < parts.length; i++) parts[i].k += k0 + 0.1;
-    box(0.13, 0.24, ...sv(0.13, 0.25, sg), 1.13, 1.24, C.SKIN, k0 + 0.14);
+    box(hu - 0.055, hu + 0.055, ...sv(0.13, 0.25, sg), hz - 0.055, hz + 0.055, C.SKIN, k0 + 0.14);
   }
   box(-0.6, -0.28, -0.26, 0.26, 1.04, 1.58, C.HOOD, k0); box(-0.605, -0.275, -0.265, 0.265, 1.02, 1.08, C.HOOD2, k0 + 0.1);   // huppari ja resori
   box(-0.66, -0.5, -0.2, 0.2, 1.46, 1.64, C.HOOD2, k0 + 0.04);             // huppu niskassa
   const kh = k0 + 0.08;
   box(-0.55, -0.27, -0.135, 0.135, 1.6, 1.88, C.SKIN, kh); box(-0.42, -0.255, -0.14, 0.14, 1.6, 1.7, C.BEARD, kh + 0.04);
   for (const sg of [1, -1]) box(-0.56, -0.44, ...sv(0.125, 0.145, sg), 1.74, 1.86, C.BEARD, kh + 0.02); box(-0.565, -0.52, -0.13, 0.13, 1.7, 1.86, C.BEARD, kh + 0.01);
-  box(-0.58, -0.24, -0.16, 0.16, 1.86, 2.0, C.CAP, kh + 0.03); box(-0.26, -0.08, -0.13, 0.13, 1.85, 1.9, C.CAP, kh + 0.04);
+  // lippalakki: pyöristyvä kupu kahdessa kerroksessa, vaaleampi etupaneeli, nappi ja pitkä tummempi lippa
+  box(-0.58, -0.25, -0.16, 0.16, 1.85, 1.96, C.CAP, kh + 0.03); box(-0.54, -0.29, -0.125, 0.125, 1.96, 2.04, C.CAP, kh + 0.05); box(-0.44, -0.39, -0.025, 0.025, 2.04, 2.065, C.CAP2, kh + 0.07); headphones(box, -0.42, 0.16, [1.76, 2.04], kh + 0.09);
+  box(-0.26, -0.235, -0.09, 0.09, 1.89, 1.98, C.CAPF, kh + 0.05); box(-0.27, 0.02, -0.135, 0.135, 1.835, 1.87, C.CAP2, kh + 0.06);
   PJ[1] = 0;
 }
 
