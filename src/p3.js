@@ -63,7 +63,7 @@ const reino = {
 };
 // Murray: vanha pieni ajoleikkuri, jolla vain ajetaan (psummer.js, vain Mikkolan kesä). Ei taitu, ei leikkaa
 const murray = {
-  kind: 'murray', icon: 'M7 1H9V8H7Z M4 3H6V5H4V11H12V5H10V3H12V4H13V5H14V11H13V12H12V13H4V12H3V11H2V5H3V4H4Z',   // virtanappi
+  kind: 'murray', icon: 'M1 6H4V10H1Z M4 5H6V11H4Z M6 4H7V12H6Z M7 3H8V13H7Z M8 2H9V14H8Z M10 6H11V10H10Z M12 4H13V5H14V11H13V12H12V10H13V6H12Z',   // töötti
   rect: [-1.05, 1.5, 0.8], wb: 1.6, R: 0.38, tyre: 0.18, vmax: 3.3, vrev: 1.8, maxSteer: 0.56, sr: 1.8, top: 2.0,
   wheels: [[1.02, 0.6, 1, 0.12], [1.02, -0.6, 1, 0.12], [-0.58, 0.6, 0, 0.18], [-0.58, -0.6, 0, 0.18]]
 };
@@ -129,7 +129,7 @@ function setActive(m) {
   mbtns.forEach((b, i) => b.classList.toggle('sel', machines[i] === m));
   sbtns.forEach((b, i) => b.classList.toggle('sel', snowMachines[i] === m));
   if (scene === 'snow') {
-    if (summer) { document.getElementById('act').setAttribute('aria-label', m === reino ? 'Leikkuupöytä ylös tai alas' : m === murray ? 'Moottori päälle tai pois' : 'Kauha'); return; }
+    if (summer) { document.getElementById('act').setAttribute('aria-label', m === reino ? 'Leikkuupöytä ylös tai alas' : m === murray ? 'Töötti' : 'Kauha'); return; }
     const dv = m === david, sw = dv ? ['Käännä nosturia vasemmalle', 'Käännä nosturia oikealle'] : ['Käännä puhallusta vasemmalle', 'Käännä puhallusta oikealle'];
     document.getElementById('swlb').setAttribute('aria-label', sw[0]); document.getElementById('swrb').setAttribute('aria-label', sw[1]);
     document.getElementById('act').setAttribute('aria-label', dv ? 'Nosturi ylös tai alas' : 'Työkalu: vaihda tai nosta ja laske, pitkä painallus irrottaa');
@@ -137,7 +137,7 @@ function setActive(m) {
 }
 function nextMachine() { if (scene === 'snow') setActive(snowMachines[(snowMachines.indexOf(active) + 1) % snowMachines.length]); else setActive(machines[(machines.indexOf(active) + 1) % machines.length]); }
 function action() {
-  if (active === murray) { murrayKey(); return; }                             // moottori pois / päälle
+  if (active === murray) { murrayHorn(); return; }                            // töötti
   if (active === reino) reino.deck = reino.deck ? 0 : 1;                // leikkuupöytä ylös / alas
   else if (active === david || active === tractor || active === quad) machineTap(active);       // ptool.js: vaihto jos rengas on vihreä; muuten David: nosturi ylös/alas, traktori: työkalun asento (ks. cycle())                           // ptool.js: vaihto jos keula on työkalun renkaassa, muuten työkalun asento (ks. cycle())
   else if (active === loader) loader.state = (loader.state + 1) % 3;

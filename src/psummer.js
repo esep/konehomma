@@ -181,7 +181,7 @@ const START_F = { x: gX(-44) - 2.0, y: START_S.y, h: Math.PI / 2 };
 const START_M = { x: START_D.x, y: START_D.y, h: Math.PI };     // Murray Ladossa, keula ovea kohti
 function summerReset() {                                       // resetSnow kutsuu tätä kesällä: Fiatissa kauha valmiina, ei linkoa eikä levyä
   swiftReset(); resetMachine(tractor, START_F); BAGS = []; david.x = david.y = -300;      // David ja halkosäkit eivät ole kesällä mukana
-  resetMachine(murray, START_M); Object.assign(murray, { rr: null, smk: 0, off: false, pop: 0, jolt: 0 });
+  resetMachine(murray, START_M); Object.assign(murray, { rr: null, smk: 0, off: false, pop: 0, jolt: 0, still: 0, drove: false });
   Object.assign(tractor, { fr: 'bucket', rr: null, state: 0, bl: 0, bb: 0, bw: 0, load: 0 });
   TL.plate.on = TL.bucket.on = true; Object.assign(TL.blower, { on: true, own: 'ei' });
   resetMachine(reino, START_R); Object.assign(reino, { deck: 1, lift: 0, cut: 0, smk: 0, rr: null });
@@ -328,15 +328,26 @@ function drawSoilGuide() {                                       // nuoli: tyhj�
   const near = PILES.reduce((a, b) => Math.hypot(b.x - tractor.x, b.y - tractor.y) < Math.hypot(a.x - tractor.x, a.y - tractor.y) ? b : a);      // lähempi kasa
   const t = soilLoaded() ? z : near; if (Math.hypot(t.x - tractor.x, t.y - tractor.y) > 5) guideArrow(tractor, t.x, t.y);
 }
-const summerHint = () => '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (active === murray ? 'moottori päälle / pois' : active === reino ? 'leikkuupöytä ylös / alas' : 'kauha' + (tractor.rr ? ' / kärry · <b>pidä pohjassa</b> irrota' : '')) + ' · <b class="num">1 2 3</b> kone · <b>M</b> valikko';
+const summerHint = () => '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (active === murray ? 'töötti' : active === reino ? 'leikkuupöytä ylös / alas' : 'kauha' + (tractor.rr ? ' / kärry · <b>pidä pohjassa</b> irrota' : '')) + ' · <b class="num">1 2 3</b> kone · <b>M</b> valikko';
 
-/* ---- Murray: vanha, likaisen punainen; vain ajoa. Nappi sammuttaa ja käynnistää; 2 s sammutuksen jälkeen moottori poksahtaa ---- */
-const BANG = { n: 0, T: 2 };                                   // n = poksahduksia, T = viive sammutuksesta (s)
-function murrayKey() {                                         // sammutettuna ei voi ajaa; uusi käynnistys ennen poksahdusta peruu sen
-  const M = murray; M.off = !M.off; M.pop = M.off ? BANG.T : 0; if (!M.off) crank();
+/* ---- Murray: vanha, likaisen punainen; vain ajoa, nappi on töötti. 4 s pysähdyksen jälkeen moottori sammuu itsestään ja 2 s siitä poksahtaa; ajonappi käynnistää ja peruu poksahduksen ---- */
+const BANG = { n: 0, STILL: 4, T: 2 };                         // n = poksahduksia, STILL = pysähdyksestä sammumiseen (s), T = sammumisesta poksahdukseen (s)
+const HORN = { n: 0, src: null };
+function murrayHorn() {                                        // uusi painallus katkaisee edellisen töötin, etteivät äänet kasaannu
+  HORN.n++; if (!AC || !TB.tootti) return;
+  if (HORN.src) { try { HORN.src.stop(); } catch (_) {} }
+  const s = HORN.src = AC.createBufferSource(), g = AC.createGain(); s.buffer = TB.tootti; g.gain.value = 0.4; s.connect(g).connect(master); s.start(AC.currentTime);
+}
+function murrayEngine(dt) {                                    // sammuminen ja käynnistyminen itsestään; ajastin alkaa vasta kun koneella on ajettu
+  const M = murray;
+  if (active !== M) { M.off = M.drove = false; M.still = M.pop = 0; return; }      // toisella koneella ajettaessa Murray ei poksahtele
+  if (keys.up || keys.down) { if (M.off) { M.off = false; crank(); } M.pop = M.still = 0; M.drove = true; return; }
+  if (M.off || !M.drove || Math.abs(M.speed) > 0.06) return;
+  M.still += dt; if (M.still >= BANG.STILL) { M.off = true; M.drove = false; M.still = 0; M.pop = BANG.T; }
 }
 function bangSnd() { oneShot('poks', 0.9); }                   // jälkisytytys: small-explosion-103931 (snd_tool.js)
 function murrayStep(dt) {
+  murrayEngine(dt);
   const M = murray, c = Math.cos(M.h), s = Math.sin(M.h), px = M.x + 0.95 * c + 0.52 * s, py = M.y + 0.95 * s - 0.52 * c, sp = Math.abs(M.speed);     // pakoputki keulan oikealla kyljellä
   const smk = (k, z) => { if (smoke.length < 160) smoke.push({ x: px, y: py, z, vx: s * 0.5 * k + (Math.random() - 0.5) * 0.4 * k, vy: -c * 0.5 * k + (Math.random() - 0.5) * 0.4 * k, vz: 0.35 + Math.random() * 0.4 * k, age: 0, life: 0.8 + Math.random() * 0.7 * k, sz: 1.5 + 2 * k, a: 0.35 + 0.25 * k }); };
   M.smk += (M.off ? 0 : sp > 0.1 ? 4.5 : active === M ? 1.4 : 0) * dt; if (M.smk >= 1) { M.smk = 0; smk(0.7, 0.55); }

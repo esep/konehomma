@@ -118,9 +118,10 @@ async def reino_kaantyy_jyrkasti(pg):
 async def murray_ajaa_sammuu_ja_poksahtaa(pg):
     r = await pg.evaluate("""()=>{const G=__game,M=G.murray,o={};const tap=()=>{G.actPress();G.actRelease()};G.setActive(M);const x=M.x,y=M.y;T.run(.1);T.keys({up:1});T.run(5);o.ulos=[x-M.x>6,Math.abs(M.y-y)<.05];
       M.x=G.gX(215);M.y=G.gY(560);M.h=0;const n=G.BANG.n;for(let i=0;i<8;i++){T.keys(i%2?{down:1}:{up:1});T.run(1.6);T.keys();T.run(2.5)}o.ajossa=G.BANG.n-n;
-      T.keys({up:1});T.run(1);tap();T.run(1.9);o.ennen=G.BANG.n-n;T.run(.2);o.jalkeen=G.BANG.n-n;T.run(2);const x1=M.x;T.run(2);o.seis=Math.abs(M.x-x1)<.01&&M.off;
-      tap();T.run(1.5);o.kaynnissa=M.x-x1>1;T.keys();tap();T.run(1);tap();T.run(4);o.peruttu=G.BANG.n-n;o.ruoho=G.snowAt(G.gX(222),G.gY(560));o.david=G.snowMachines.includes(G.david)||G.BAGS().length>0;G.render();return o}""")
-    ok(all(r['ulos']) and r['kaynnissa'] and r['seis'] and r['ruoho'], f'Murrayn ajo väärin: {r}'); ok([r['ajossa'], r['ennen'], r['jalkeen'], r['peruttu']] == [0, 0, 1, 1], f'poksahdus väärin: {r}'); ok(not r['david'], 'David tai säkit kesällä')
+T.keys({up:1});T.run(1);T.keys();let st=0;while(Math.abs(M.speed)>.06)T.run(1/60);T.run(3.9);o.kay=!M.off;T.run(.2);o.sammui=M.off;T.run(1.7);o.ennen=G.BANG.n-n;T.run(.3);o.jalkeen=G.BANG.n-n;T.run(12);o.kerran=G.BANG.n-n;
+      const x1=M.x;T.keys({up:1});T.run(1.5);o.kaynnissa=M.x-x1>1&&!M.off;T.keys();while(Math.abs(M.speed)>.06)T.run(1/60);T.run(5);o.sammui2=M.off;T.keys({down:1});T.run(1);o.uudestaan=!M.off;T.run(3);o.peruttu=G.BANG.n-n;T.keys();
+      const h=G.HORN.n;tap();tap();o.tootti=G.HORN.n-h;o.vaihto=(()=>{T.run(3);G.setActive(G.reino);T.run(9);return G.BANG.n-n})();G.setActive(M);T.run(9);o.seisoo=G.BANG.n-n;o.ruoho=G.snowAt(G.gX(222),G.gY(560));o.david=G.snowMachines.includes(G.david)||G.BAGS().length>0;G.render();return o}""")
+    ok(all(r['ulos']) and all(r[k] for k in ('kay', 'sammui', 'kaynnissa', 'sammui2', 'uudestaan', 'ruoho')) and r['tootti'] == 2, f'Murrayn ajo väärin: {r}'); ok([r[k] for k in ('ajossa', 'ennen', 'jalkeen', 'kerran', 'peruttu', 'vaihto', 'seisoo')] == [0, 0, 1, 1, 1, 1, 1], f'poksahdus väärin: {r}'); ok(not r['david'], 'David tai säkit kesällä')
 
 @test('summer')
 async def paaskyt_lahtevat_ja_palaavat(pg):
@@ -168,7 +169,7 @@ RANDOM = """a=>{const [snow,seed,mins]=a,G=__game;T.rnd(seed);const R=Math.rando
  while(t<mins*60){if(R()<.12)G.setActive(ms[R()*ms.length|0]);const u=R()<.7;T.keys({up:u,down:!u,left:R()<.3,right:R()<.3,swl:R()<.15,swr:R()<.15});
   if(R()<.35){G.actPress();T.run(R()<.15?2.4:.13);G.actRelease()}const s=.5+R()*2;T.run(s);t+=s;
   for(const m of ms)if(!isFinite(m.x+m.y+m.h))return{nan:m.kind};
-  if(R()<.2){if(G.active.off){G.actPress();G.actRelease()}const m=G.active,x=m.x,y=m.y;let mx=0;for(let k=0;k<4&&mx<.4;k++)for(const o of [{up:1},{down:1},{up:1,left:1},{down:1,left:1},{up:1,right:1},{down:1,right:1}]){T.keys(o);for(let i=0;i<90;i++){G.update(1/60);mx=Math.max(mx,Math.hypot(m.x-x,m.y-y))}}if(mx<.4){stuck.push([m.kind,m.x,m.y,m.h,mx,ms.concat(G.CR,G.HOLES.filter(h=>!h.done)).filter(o=>o!==m&&Math.hypot(o.x-m.x,o.y-m.y)<5).map(o=>(o.kind||(o.cap?'hole':'CR'))+' '+o.x.toFixed(1)+','+o.y.toFixed(1)).join(' | ')]);if(stuck.length>2)return{stuck}}}}
+  if(R()<.2){const m=G.active,x=m.x,y=m.y;let mx=0;for(let k=0;k<4&&mx<.4;k++)for(const o of [{up:1},{down:1},{up:1,left:1},{down:1,left:1},{up:1,right:1},{down:1,right:1}]){T.keys(o);for(let i=0;i<90;i++){G.update(1/60);mx=Math.max(mx,Math.hypot(m.x-x,m.y-y))}}if(mx<.4){stuck.push([m.kind,m.x,m.y,m.h,mx,ms.concat(G.CR,G.HOLES.filter(h=>!h.done)).filter(o=>o!==m&&Math.hypot(o.x-m.x,o.y-m.y)<5).map(o=>(o.kind||(o.cap?'hole':'CR'))+' '+o.x.toFixed(1)+','+o.y.toFixed(1)).join(' | ')]);if(stuck.length>2)return{stuck}}}}
  T.keys();G.render();return{stuck,holes:G.HOLES.length,balls:G.balls.length}}"""
 for lv, seeds in (('yard', (1, 2, 3, 4)), ('snow', (2, 3, 4, 15)), ('summer', (1, 2, 3, 4))):
     for seed in seeds:
@@ -180,7 +181,7 @@ for lv, seeds in (('yard', (1, 2, 3, 4)), ('snow', (2, 3, 4, 15)), ('summer', (1
 
 @test('summer', frozen=False)
 async def paaskyjen_aanet(pg):
-    await pg.wait_for_function("__game.rsnd()[3].filter(k=>k.startsWith('paasky')||k==='poks').length===6", timeout=20000)
+    await pg.wait_for_function("__game.rsnd()[3].filter(k=>k.startsWith('paasky')||k==='poks'||k==='tootti').length===7", timeout=20000)
     n = await pg.evaluate("()=>{const G=__game;Math.random=(r=>()=>r()*.999)(Math.random);const a=G.SWSND.n;T.run(60);return G.SWSND.n-a}")
     ok(5 <= n <= 20, f'pääskyjen ääniä {n} minuutissa')
 
