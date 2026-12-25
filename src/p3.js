@@ -56,8 +56,21 @@ const quad = {
   kind: 'quad', icon: '', rect: [-1.15, 1.2, 0.74], wb: 1.46, R: 0.35, tyre: 0.16, vmax: 5.4, vrev: 2.6, maxSteer: 0.52, sr: 2.8, acc: 2.4, top: 2.1,
   wheels: [[0.74, 0.56, 1, 0.12], [0.74, -0.56, 1, 0.12], [-0.72, 0.56, 0, 0.13], [-0.72, -0.56, 0, 0.13]]
 };
-const snowMachines = [tractor, david, quad];
-loader.phase = 0; truck.phase = 2; exc.phase = 4; tractor.phase = 1; david.phase = 3; quad.phase = 5;
+// Reino: runko-ohjattu ruohonleikkuri (psummer.js, vain Mikkolan kesä). x/y on keskinivel, h takarungon suunta, steer taittokulma. wheels: [u, v, eturunko, puolileveys]
+const reino = {
+  kind: 'reino', art: true, icon: tractor.icon, rect: [-1.42, 2.05, 1.0], wb: 1.75, R: 0.35, tyre: 0.1, vmax: 2.9, vrev: 1.7, maxSteer: 1.12, softSteer: 0.62, sr: 1.5, top: 2.0,
+  wheels: [[-0.94, 0.58, 0, 0.13], [-0.94, -0.58, 0, 0.13], [0.75, 0.55, 1, 0.12], [0.75, -0.55, 1, 0.12]]
+};
+// Murray: vanha pieni ajoleikkuri, jolla vain ajetaan (psummer.js, vain Mikkolan kesä). Ei taitu, ei leikkaa
+const murray = {
+  kind: 'murray', icon: 'M1 6H4V10H1Z M4 5H6V11H4Z M6 4H7V12H6Z M7 3H8V13H7Z M8 2H9V14H8Z M10 6H11V10H10Z M12 4H13V5H14V11H13V12H12V10H13V6H12Z',   // töötti
+  rect: [-1.05, 1.5, 0.8], wb: 1.6, R: 0.38, tyre: 0.18, vmax: 3.3, vrev: 1.8, maxSteer: 0.56, sr: 1.8, top: 2.0,
+  wheels: [[1.02, 0.6, 1, 0.12], [1.02, -0.6, 1, 0.12], [-0.58, 0.6, 0, 0.18], [-0.58, -0.6, 0, 0.18]]
+};
+let summer = false;                             // scene 'snow' = Mikkola; summer kertoo, onko vuodenaika kesä (kenttä 3) vai talvi (kenttä 2)
+const snowMachines = [tractor, david, quad];    // Mikkolan koneet; kesällä tractor, reino, murray (setSeason, psummer.js)
+const smallMachines = () => snowMachines.filter(m => m !== tractor && m !== david);   // mönkijä tai Reino ja Murray
+loader.phase = 0; truck.phase = 2; exc.phase = 4; tractor.phase = 1; david.phase = 3; quad.phase = 5; reino.phase = 2; murray.phase = 4;
 // Rock crusher on tracks with a conveyor that keeps a gravel pile topped up
 const CR = { x: 21, y: 28.5, h: -Math.PI / 4, rect: [-2.75, 2.7, 0.95], roll: 0, phase: 0, timer: 0, belt: 0 };
 const CR_B0 = [1.1, 0, 0.62], CR_B1 = [4.4, 0, 2.3];      // conveyor tail and head (u, v, w)
@@ -112,10 +125,11 @@ const acticon = document.getElementById('acticon');
 const mbtns = [...document.querySelectorAll('.mb[data-m]')], sbtns = [...document.querySelectorAll('.mb[data-s]')];
 function setActive(m) {
   active = m; if (typeof AH !== 'undefined') { AH.on = false; AH.bar = 0; } acticon.setAttribute('d', m.icon);
-  document.body.classList.toggle('exc', !!m.swingable); document.body.classList.toggle('quadmode', m === quad);
+  document.body.classList.toggle('exc', !!m.swingable); document.body.classList.toggle('quadmode', m === quad); document.body.classList.toggle('mower', summer && (m === reino || m === murray));
   mbtns.forEach((b, i) => b.classList.toggle('sel', machines[i] === m));
   sbtns.forEach((b, i) => b.classList.toggle('sel', snowMachines[i] === m));
   if (scene === 'snow') {
+    if (summer) { document.getElementById('act').setAttribute('aria-label', m === reino ? 'Leikkuupöytä ylös tai alas' : m === murray ? 'Töötti' : 'Kauha'); return; }
     const dv = m === david, sw = dv ? ['Käännä nosturia vasemmalle', 'Käännä nosturia oikealle'] : ['Käännä puhallusta vasemmalle', 'Käännä puhallusta oikealle'];
     document.getElementById('swlb').setAttribute('aria-label', sw[0]); document.getElementById('swrb').setAttribute('aria-label', sw[1]);
     document.getElementById('act').setAttribute('aria-label', dv ? 'Nosturi ylös tai alas' : 'Työkalu: vaihda tai nosta ja laske, pitkä painallus irrottaa');
@@ -123,7 +137,9 @@ function setActive(m) {
 }
 function nextMachine() { if (scene === 'snow') setActive(snowMachines[(snowMachines.indexOf(active) + 1) % snowMachines.length]); else setActive(machines[(machines.indexOf(active) + 1) % machines.length]); }
 function action() {
-  if (active === david || active === tractor || active === quad) machineTap(active);       // ptool.js: vaihto jos rengas on vihreä; muuten David: nosturi ylös/alas, traktori: työkalun asento (ks. cycle())                           // ptool.js: vaihto jos keula on työkalun renkaassa, muuten työkalun asento (ks. cycle())
+  if (active === murray) { murrayHorn(); return; }                            // töötti
+  if (active === reino) reino.deck = reino.deck ? 0 : 1;                // leikkuupöytä ylös / alas
+  else if (active === david || active === tractor || active === quad) machineTap(active);       // ptool.js: vaihto jos rengas on vihreä; muuten David: nosturi ylös/alas, traktori: työkalun asento (ks. cycle())                           // ptool.js: vaihto jos keula on työkalun renkaassa, muuten työkalun asento (ks. cycle())
   else if (active === loader) loader.state = (loader.state + 1) % 3;
   else if (active === truck) truck.state = (truck.state + 1) % 2;
   else if (exc.state === 0) exc.state = 1;                              // kaivuri: 1. painallus kauhaisee maasta (laskee, kauhaisee, nousee itsestään)
@@ -142,7 +158,7 @@ function excGeo(E) {
 /* oriented rectangles for machine-to-machine bumping */
 function bodiesOf(m) {
   if (!m.art) return [m];
-  return [{ x: m.x, y: m.y, h: m.h, rect: [-1.65, 0.05, 0.92] }, { x: m.x, y: m.y, h: m.h + m.steer, rect: [-0.05, 1.3, 0.92] }];
+  return [{ x: m.x, y: m.y, h: m.h, rect: [m.rect[0], 0.05, m.rect[2]] }, { x: m.x, y: m.y, h: m.h + m.steer, rect: [-0.05, m.rect[1], m.rect[2]] }];
 }
 function hits(a, b) {
   for (const p of bodiesOf(a)) for (const q of bodiesOf(b)) if (overlap(p, q)) return true;
@@ -183,12 +199,14 @@ function trapped(m) {                          // tukossa sekä eteen että taak
   m.trapF = m.trapB = null; m.ghost = 1.2;
 }
 
+const fiatFast = m => m === tractor && m.rr !== 'blower';     // Fiat on nopeampi ilman linkoa (kesällä aina)
 let SLIP = 0.55;                              // liukkaus Mikkolan talvessa: 0 pois, 0.55 vähän (käytössä), 1 reilusti
 function drive(m, dt, on) {
   const k = on ? keys : { left: 0, right: 0, up: 0, down: 0 };
   const sAx = on ? keys.steerAxis : 0, swD = keys.swl !== keys.swr ? (keys.swl ? 1 : -1) : -keys.swAxis;   // swD: turret direction/amount, 1 = full left
   const prev = [m.x, m.y, m.h, m.steer], s0 = m.steer;
-  const sr = m.sr || (m.art ? 0.9 : 1.5);                    // ohjauksen kääntönopeus
+  let sr = m.sr || (m.art ? 0.9 : 1.5);                      // ohjauksen kääntönopeus
+  { const dir = k.left && !k.right ? 1 : k.right && !k.left ? -1 : -Math.sign(sAx); if (m.softSteer && dir * m.steer > m.softSteer) sr = 0.42; }   // Reino: nappia pitämällä taittuu hitaasti vielä jyrkemmäksi
   m.swung = false;
   if (m.swingable && on && swD && !m.rr) {
     const sw0 = m.swing; m.swing += swD * 0.9 * dt; m.swung = true;
@@ -198,8 +216,8 @@ function drive(m, dt, on) {
   else if (k.right && !k.left) m.steer = Math.max(-m.maxSteer, m.steer - sr * dt);
   else if (sAx) m.steer = approach(m.steer, -sAx * m.maxSteer, sr * dt);   // gamepad stick: the stick position is the steering angle
   else if (on) m.steer = approach(m.steer, 0, (m.sr || 0.8) * dt * (m.art ? Math.min(1, Math.abs(m.speed) / 0.5) : 1));
-  const target = k.up ? m.vmax * (m === quad && m.rr ? 0.8 : 1) : k.down ? -m.vrev : 0;
-  const slick = scene === 'snow' && SLIP > 0, ac = m.acc || 1;   // jäinen tie lumen alla: renkaat pyörivät tyhjää ja kone liukuu
+  const quick = fiatFast(m), target = k.up ? quick ? 3.7 : m.vmax * (m === quad && m.rr ? 0.8 : 1) : k.down ? quick ? -2.0 : -m.vrev : 0;
+  const slick = scene === 'snow' && !summer && SLIP > 0, ac = m.acc || (quick ? 1.4 : 1);   // jäinen tie lumen alla: renkaat pyörivät tyhjää ja kone liukuu
   const fo0 = Math.cos(m.h), fo1 = Math.sin(m.h), sp0 = m.speed;
   if (slick) {
     const bare = !snowAt(m.x, m.y), S = SLIP, lerp = (a, b) => a + (b - a) * S;
@@ -210,7 +228,7 @@ function drive(m, dt, on) {
     m.wsp = Math.max(m.speed - spin, Math.min(m.speed + spin, m.wsp));
     m.slip = target !== 0 ? m.wsp - m.speed : 0;
   } else { m.speed = approach(m.speed, target, (target === 0 ? 2.8 : 1.8) * dt); m.wsp = m.speed; m.slip = 0; m.lx = m.ly = 0; }
-  if (slick && m === active) aniBrake(m);
+  if (scene === 'snow' && m === active) aniBrake(m);
   if (m.art) {
     // bending: both halves swing around the centre joint
     m.h -= (m.steer - s0) / 2;
@@ -232,20 +250,21 @@ function drive(m, dt, on) {
   m.x = Math.max(lo, Math.min(hi, m.x)); m.y = Math.max(loy, Math.min(hiy, m.y));
   if (Math.hypot(m.x - prev[0], m.y - prev[1]) < Math.abs(m.speed) * dt * 0.6 && (m.x === lo || m.x === hi || m.y === loy || m.y === hiy)) { m.speed *= 0.85; trapped(m); }   // kartan reuna: vauhti ei kasva reunaa vasten, peruutus lähtee heti
   if (snow) {                                              // buildings: a slight touch only slows the tractor, and it slides along the wall
-    const shr = q => q === quad ? q.rect : [q.rect[0] + 0.3, q.rect[1] - 0.3, q.rect[2] - 0.25], sm = shr(m), gh = m.ghost > 0;
+    const shr = q => q === quad || q === reino || q === murray ? q.rect : [q.rect[0] + 0.3, q.rect[1] - 0.3, q.rect[2] - 0.25], sm = shr(m), gh = m.ghost > 0;
     if (gh) m.ghost = Math.max(0, m.ghost - dt);
-    const blocked = (x, y, h) => { const q = { x, y, h, rect: sm }; for (const o of SNOW_OBST) { if (gh && (o === BLW_OBST || o === TRL_OBST)) continue; if ((o === BLW_OBST || o === TRL_OBST && (!TL.trailer.own || TL.trailer.own === m))) continue; if (hits(o === TRL_OBST && m === tractor && m.fr === 'bucket' && m.bl > 1.0 ? { x, y, h, rect: [sm[0], 1.45, sm[2]] } : q, o)) return true; } if (!gh && trailerBlocked(m, x, y, h, prev)) return true; if (gh) return false; for (const o of snowMachines) if (o !== m && hits(q, { x: o.x, y: o.y, h: o.h, rect: shr(o) })) return true;   // koneet eivät aja toistensa läpi
-      for (const b of BAGS) if (!b.held && b.z < 0.3) { const o = { x: b.x, y: b.y, h: 0, rect: [-0.5, 0.5, 0.5] }; if (hits(q, o) && !hits({ x: prev[0], y: prev[1], h: prev[2], rect: sm }, o)) return true; }   // wood bags on the ground are in the way (unless we already overlap one)
+    const blocked = (x, y, h, st) => { const q = { x, y, h, steer: st, art: m.art, rect: sm }; if (summer && soilBlocks(q, m)) return true; for (const o of SNOW_OBST) { if (gh && (o === BLW_OBST || o === TRL_OBST)) continue; if ((o === BLW_OBST || o === TRL_OBST && (!TL.trailer.own || TL.trailer.own === m))) continue; if (hits(o === TRL_OBST && m === tractor && m.fr === 'bucket' && m.bl > 1.0 ? { x, y, h, rect: [sm[0], 1.45, sm[2]] } : q, o)) return true; } if (!gh && trailerBlocked(m, x, y, h, prev)) return true; if (gh) return false; for (const o of snowMachines) if (o !== m && hits(q, { x: o.x, y: o.y, h: o.h, steer: o.steer, art: o.art, rect: shr(o) })) return true;   // koneet eivät aja toistensa läpi
+      for (const b of BAGS) if (!b.held && b.z < 0.3) { const o = { x: b.x, y: b.y, h: 0, rect: [-0.5, 0.5, 0.5] }; if (hits(q, o) && !hits({ x: prev[0], y: prev[1], h: prev[2], steer: prev[3], art: m.art, rect: sm }, o)) return true; }   // wood bags on the ground are in the way (unless we already overlap one)
       if (m === david && armHits(x, y, h, m.swing) && !armHits(prev[0], prev[1], prev[2], m.swing)) return true;   // nosturi osuu seinään
       return false; };
-    if (!blocked(prev[0], prev[1], prev[2]) && blocked(m.x, m.y, m.h)) {      // jo päällekkäin (esim. työkalun vaihto seinän vieressä): ei lukita, kone pääsee irti
+    if (!blocked(...prev) && blocked(m.x, m.y, m.h, m.steer)) {      // jo päällekkäin (esim. työkalun vaihto seinän vieressä): ei lukita, kone pääsee irti
       const nx = m.x, ny = m.y, nh = m.h, ns = m.steer;
       const tries = [[nx, prev[1], nh, ns], [prev[0], ny, nh, ns], [nx, ny, prev[2], prev[3]], [nx, prev[1], prev[2], prev[3]], [prev[0], ny, prev[2], prev[3]], [prev[0], prev[1], nh, ns]];
+      const soft = summer && soilBlocks({ x: nx, y: ny, h: nh, steer: ns, art: m.art, rect: sm }, m);      // multakasa on pehmeä: ei kolahdusta
       let ok = false;
-      for (const t of tries) if (!blocked(t[0], t[1], t[2])) { [m.x, m.y, m.h, m.steer] = t; ok = true; break; }
-      if (!ok) { [m.x, m.y, m.h, m.steer] = prev; m.lx = m.ly = 0; if (m === active) bump(Math.abs(m.speed)); trapped(m); }
+      for (const t of tries) if (!blocked(...t)) { [m.x, m.y, m.h, m.steer] = t; ok = true; break; }
+      if (!ok) { [m.x, m.y, m.h, m.steer] = prev; m.lx = m.ly = 0; if (m === active && !soft) bump(Math.abs(m.speed)); trapped(m); }
       if (ok && Math.hypot(m.x - prev[0], m.y - prev[1]) < Math.abs(m.speed) * dt * 0.3) trapped(m);      // kärry poikittain seinää vasten: kone vain kääntyilee paikallaan
-      if (ok && m === active) bump(Math.abs(m.speed) >= 1.0 ? Math.abs(m.speed) : 0);   // kovempi osuma seinään kuuluu, hipaisu ei
+      if (ok && m === active && !soft) bump(Math.abs(m.speed) >= 1.0 ? Math.abs(m.speed) : 0);   // kovempi osuma seinään kuuluu, hipaisu ei
       m.speed *= ok ? 0.9 : 0.5;
     }
   } else yardCollide(m, prev, dt);

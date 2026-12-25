@@ -22,8 +22,9 @@ function hullShadow(a0, b0, a1, b1, z0, z1) {
 let shadC = null;
 function bakeShadows() {
   shadC = mkCanvas(); const ctx = shadC.getContext('2d'), ox = OX, oy = OY; OX = 0; OY = 0; ctx.scale(SRS, SRS);
-    ctx.fillStyle = 'rgba(30,44,90,0.2)';
-    for (const s of SHAD) {                                 // building shadows: hull of the footprint and the footprint shifted away from the light
+    ctx.fillStyle = summer ? 'rgba(20,40,34,0.26)' : 'rgba(30,44,90,0.2)';
+    for (const s of SHAD) {
+      if (s.on === (summer ? 'w' : 's')) continue;          // building shadows: hull of the footprint and the footprint shifted away from the light
       if (s.rings) {                                       // puun varjo: kehät eri korkeuksilla ja latvan kärki, näiden ympäri vedetty kupera kuori
         const q0 = P([s.x, s.y, 0]); if (q0[0] < -260 || q0[0] > SCW / SRS + 260 || q0[1] < -200 || q0[1] > SCH / SRS + 200) continue;   /* leivotaan koko kartan kokoiselle kankaalle: karsinta kartan, ei ruudun, mukaan */
         const pts = []; for (const [z, r] of s.rings) for (let k = 0; k < 10; k++) { const t = k / 10 * 6.283; pts.push(P([s.x + Math.cos(t) * r - 0.16 * z, s.y + Math.sin(t) * r + 0.45 * z, 0])); }
@@ -40,7 +41,7 @@ function bakeShadows() {
     // ambient occlusion: a soft dark rim on the ground around every building (nested rings, darkest at the wall)
     ctx.fillStyle = 'rgba(18,26,66,0.16)';
     for (const s of SHAD) {
-      if (s.poly || s.rings || s.ao === false) continue;
+      if (s.poly || s.rings || s.ao === false || s.on === (summer ? 'w' : 's')) continue;
       const [a0, b0, a1, b1] = s.u;
       for (let i = 0; i < 7; i++) {
         const d = 0.04 + (6 - i) * 0.09, rr = [[a0 - d, b0 - d], [a1 + d, b0 - d], [a1 + d, b1 + d], [a0 - d, b1 + d]], ii = [[a0, b0], [a0, b1], [a1, b1], [a1, b0]];
@@ -75,29 +76,32 @@ function dropPred() {
 }
 function render() {
   hintStep();
-  const snowy = scene === 'snow';
-  ctx.fillStyle = snowy ? SNOW_BG : '#6c8f3e'; ctx.fillRect(0, 0, IW, IH);
+  const snowy = scene === 'snow', winter = snowy && !summer, off = winter ? 's' : 'w', bg0 = winter ? SNOW_BG : snowy ? SUMMER_BG : '#6c8f3e';      // snowy = Mikkola (molemmat vuodenajat)
+  ctx.fillStyle = bg0; ctx.fillRect(0, 0, IW, IH);
   OX = Math.round(IW / 2 - camX); OY = Math.round(IH / 2 - camY);
   {                                              // osapikselikamera: kuva piirretään kokonaisilla pisteillä, jäännös siirretään koko canvasta CSS-transformilla (laitteen pikselin tarkkuudella) -> hidas liike ei tökkää
-    const d = window.devicePixelRatio || 1, tx = Math.round((IW / 2 - camX - OX) * SC * d) / d, ty = Math.round((IH / 2 - camY - OY) * SC * d) / d, bgc = snowy ? SNOW_BG : '#6c8f3e';
+    const d = window.devicePixelRatio || 1, tx = Math.round((IW / 2 - camX - OX) * SC * d) / d, ty = Math.round((IH / 2 - camY - OY) * SC * d) / d, bgc = bg0;
     if (tx !== camTX || ty !== camTY) { camTX = tx; camTY = ty; cv.style.transform = `translate(${tx}px,${ty}px)`; }
     if (stage._bg !== bgc) { stage._bg = bgc; stage.style.backgroundColor = bgc; }
   }
   if (snowy) {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(groundS, OX, OY, GW, GH);
-    ctx.drawImage(sideC, OX, OY + 6, GW, GH);              // the cut edge of the snow layer: deep snow outside the road
-    ctx.drawImage(sideC, OX, OY + 3, GW, GH);
+    if (summer) drawRiver();
+    ctx.drawImage(sideC, OX, OY + (summer ? 4 : 6), GW, GH);              // the cut edge of the snow layer: deep snow outside the road
+    ctx.drawImage(sideC, OX, OY + (summer ? 2 : 3), GW, GH);
     ctx.drawImage(topC, OX, OY, GW, GH);
     ctx.drawImage(banksC, OX, OY, GW, GH);
-    ctx.fillStyle = 'rgba(36,56,120,0.14)'; ctx.fillRect(0, 0, IW, IH);   // winter dusk, so the lights show
+    if (winter) { ctx.fillStyle = 'rgba(36,56,120,0.14)'; ctx.fillRect(0, 0, IW, IH); }   // winter dusk, so the lights show
     if (!shadC) bakeShadows();
     ctx.imageSmoothingEnabled = true; ctx.drawImage(shadC, OX, OY, GW, GH); ctx.imageSmoothingEnabled = false;   // rakennusten ja puiden varjot: paistettu kerran
     ctx.fillStyle = 'rgba(30,44,90,0.3)';
+    drawStoneShadows();
     drawToolsGround();                                      // traktori, työkalut, peräkärry: varjot ja oranssit/vihreät renkaat
-    drawShadow(david, david.rect[0], david.rect[1], 1.2); drawShadow(quad, -1.1, 1.15, 0.7);
+    if (winter) drawShadow(david, david.rect[0], david.rect[1], 1.2); if (winter) drawShadow(quad, -1.1, 1.15, 0.7); else drawReinoGround();
     drawFoxGround(); drawStagGround();
     drawRoute();
+    if (summer) drawSoilGround();
     drawDavidGround();
   } else {
   ctx.drawImage(ground, OX, OY);
@@ -120,17 +124,18 @@ function render() {
 
   const parts = [];
   beacons = []; lamps = [];
-  let tp = null, dp = null, qp = null;
+  let tp = null, dp = null, qp = null, mp4 = null, mrI;
   if (snowy) {
     buildTractor(parts); tp = parts.slice();
-    buildDavid(parts); dp = parts.slice(tp.length); buildQuad(parts); qp = parts.slice(tp.length + dp.length); bagParts(parts); foxParts(parts); stagParts(parts); toolParts(parts);
+    if (winter) buildDavid(parts); dp = parts.slice(tp.length); if (winter) buildQuad(parts); else { buildReino(parts); mrI = parts.length; buildMurray(parts); } qp = parts.slice(tp.length + dp.length, mrI); mp4 = mrI ? parts.slice(mrI) : null; if (summer) summerParts(parts); bagParts(parts); foxParts(parts); stagParts(parts); toolParts(parts);
     for (const t of TREES) {
       const q = P([t.x, t.y, 0]); if (q[0] < -50 || q[0] > IW + 50 || q[1] < -10 || q[1] > IH + 300) continue;
       const b = t.t === 'b';
-      { const spr = b ? BARE_L : spruceFor(t), sc = t.s * (b ? 1.0 : 1.05); parts.push({ k: depth([t.x, t.y, 0.2]), deco: { p: [t.x, t.y], spr, ax: spr.width * sc / 2, ay: (spr.height - 4) * sc, sc } }); }
+      { const spr = summer ? summerTree(t) : b ? BARE_L : spruceFor(t), sc = t.s * (b ? 1.0 : 1.05); parts.push({ k: depth([t.x, t.y, 0.2]), deco: { p: [t.x, t.y], spr, ax: spr.width * sc / 2, ay: (spr.height - 4) * sc, sc } }); }
     }
-    for (const st of STONES) { const q = P([st.x, st.y, 0]); if (q[0] < -40 || q[0] > IW + 40 || q[1] < -40 || q[1] > IH + 60) continue; const spr = ROCKSPR[st.s]; parts.push({ k: depth([st.x, st.y, 0.2 + st.lift]), deco: { p: [st.x, st.y], spr, ax: spr.width * st.sc / 2, ay: spr.height * st.sc * 0.8 + st.lift * ZH, sc: st.sc } }); }
+    for (const st of STONES) { if (st.only === 'g' || st.on === off) continue; const q = P([st.x, st.y, 0]); if (q[0] < -180 || q[0] > IW + 180 || q[1] < -120 || q[1] > IH + 120) continue; const s = stoneSprite(st, winter); parts.push({ k: st.x + st.y + 0.3, deco: { p: [st.x, st.y], spr: s.c, ax: s.ox, ay: s.oy, sc: 1 } }); }
     for (const list of [MINT, MPARTS]) for (const mp of list) {
+      if (mp.on === off || mp.chim && CHIM.a < 0.02) continue;
       if (mp.bi !== undefined) { const ca = HB[mp.bi].a; if (mp.vis === 'full' || mp.vis === 'roof' ? ca > 0.5 : ca <= 0.5) continue; mp._fa = mp.side === 'W' && active.x < HB[mp.bi].x0 || mp.side === 'N' && active.y < HB[mp.bi].y0; }   // a far wall is see-through when the tractor is outside it
       const q = P(mp.c), r = mp.rad * TW + 20;
       if (q[0] > -r && q[0] < IW + r && q[1] > -r - 90 && q[1] < IH + r + 90) parts.push(mp);
@@ -169,7 +174,7 @@ function render() {
   // headlight pools on the ground, under everything standing
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (const l of lamps) {
-    lightTri(P(l.g0), P(l.g1), P(l.g2), l.col || (snowy ? 'rgba(255,236,170,0.17)' : 'rgba(255,236,170,0.07)'));
+    lightTri(P(l.g0), P(l.g1), P(l.g2), l.col || (winter ? 'rgba(255,236,170,0.17)' : 'rgba(255,236,170,0.07)'));
   }
   ctx.restore();
   if (!snowy) {
@@ -203,11 +208,12 @@ function render() {
   ctx.lineWidth = 1; ctx.lineJoin = 'round';
   for (const p of parts) {
     if (p.puff) { const k = p.puff, f = k.age / k.life, r = k.sz * k.sc + f * k.grow, q = P([k.x, k.y, k.z]); ctx.globalAlpha = k.a * (1 - f) * Math.min(1, k.age * 8); ctx.drawImage(dustSpr[k.kind], q[0] - r, q[1] - r, r * 2, r * 2); ctx.globalAlpha = 1; continue; }
-    if (p.flake) { const f = p.flake, q = P([f.x, f.y, f.z]), sz = f.d ? 1 : 2; ctx.fillStyle = f.c || f.sk !== undefined ? '#ffffff' : '#cfdcf0'; ctx.fillRect(q[0], q[1], sz, sz); continue; }
+    if (p.flake) { const f = p.flake, q = P([f.x, f.y, f.z]), sz = f.d ? 1 : 2; ctx.fillStyle = f.g ? f.c ? '#8fbf4a' : '#5f9434' : summer ? f.c ? '#62503f' : '#3a2c22' : f.c || f.sk !== undefined ? '#ffffff' : '#cfdcf0'; ctx.fillRect(q[0], q[1], sz, sz); continue; }
     if (p.wp) {
-      const fa = p._fa, ra = p.rb !== undefined ? 1 - 0.65 * (HB[p.rb].fa || 0) : 1; if (fa) ctx.globalAlpha = 0.4; else if (ra < 1) ctx.globalAlpha = ra;
+      const fa = p._fa, ra = p.chim ? CHIM.a : p.rb !== undefined ? 1 - 0.65 * (HB[p.rb].fa || 0) : 1; if (fa) ctx.globalAlpha = 0.4; else if (ra < 1) ctx.globalAlpha = ra;
       for (const pl of p.polys) {
-        const w = pl.w; ctx.fillStyle = ctx.strokeStyle = pl.col; ctx.beginPath();
+        if (pl.on === off) continue;
+        const w = pl.w; ctx.fillStyle = ctx.strokeStyle = !winter && pl.sc || pl.col; ctx.beginPath();
         for (let i = 0; i < w.length; i++) { const q = P(w[i]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }
         ctx.closePath(); ctx.fill(); if (!fa && ra > 0.99) ctx.stroke();
       }
@@ -215,8 +221,8 @@ function render() {
       continue;
     }
     if (p.rock) { const q = P([p.rock.x, p.rock.y, p.rock.z]); ctx.drawImage(ROCKSPR[p.rock.s], q[0] - 12, q[1] - 13); continue; }
-    if (p.sb) { const q = P(p.sb); ctx.drawImage(SNOWB, q[0] - 4, q[1] - 6, 9, 7); continue; }
-    if (p.deco) { const q = P([p.deco.p[0], p.deco.p[1], 0]); const sc = p.deco.sc || 1; ctx.drawImage(p.deco.spr, q[0] - p.deco.ax, q[1] - p.deco.ay, p.deco.spr.width * sc, p.deco.spr.height * sc); continue; }
+    if (p.sb) { const q = P(p.sb); ctx.drawImage(summer ? SOILB : SNOWB, q[0] - 4, q[1] - 6, 9, 7); continue; }
+    if (p.deco) { const q = P([p.deco.p[0], p.deco.p[1], p.deco.z || 0]); const sc = p.deco.sc || 1; ctx.drawImage(p.deco.spr, q[0] - p.deco.ax, q[1] - p.deco.ay, p.deco.spr.width * sc, p.deco.spr.height * sc); continue; }
     if (p.ball) {
       const b = p.ball, q = P([b.x, b.y, b.z]);
       if (q[0] > -10 && q[1] > -10 && q[0] < IW + 10 && q[1] < IH + 10) {
@@ -236,7 +242,7 @@ function render() {
       ctx.closePath(); ctx.fill(); ctx.stroke();
     }
   }
-  for (const [m, ps] of [[tractor, tp], [david, dp], [quad, qp]]) if (snowy && ps && (occludedAt(m.x, m.y, 1.2) || occludedAt(m.x, m.y, 2.4))) {   // a building is in the way: show the tractor through it
+  for (const [m, ps] of [[tractor, tp], [david, dp], [winter ? quad : reino, qp], [murray, mp4]]) if (snowy && ps && (occludedAt(m.x, m.y, 1.2) || occludedAt(m.x, m.y, 2.4))) {   // a building is in the way: show the tractor through it
     ctx.globalAlpha = 0.55;
     for (const p of ps) if (p.polys) for (const pl of p.polys) {
       const q = pl.pts; ctx.fillStyle = ctx.strokeStyle = pl.col; ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]);
@@ -245,7 +251,7 @@ function render() {
     }
     ctx.globalAlpha = 1;
   }
-  if (snowy) { foxGhost(); stagGhost(); }
+  if (snowy) { foxGhost(); stagGhost(); if (summer) drawSwifts(); }
   // excavator (drawn over the ground pile): with a loaded, raised bucket the next press dumps it - show where it will land
   if (!snowy && exc.state === 3 && (exc.rock || exc.slots.some(Boolean))) {
     const R0 = 0.95, dpr = dropPred(), dp = [dpr.x, dpr.y], rz = dpr.rz;
@@ -258,11 +264,11 @@ function render() {
   const SPC = ['#fff6b0', '#ffd866', '#ff9a3c', '#ffffff', '#d9d2c2', '#a89f8e'];
   for (const k of sparks) { const q = P([k.x, k.y, k.z]), d = k.c >= 4; ctx.globalAlpha = d ? Math.min(1, k.life * 1.4) : 1; ctx.fillStyle = SPC[k.c]; ctx.fillRect(q[0] - 1, q[1] - 1, d ? 3 : 2, d ? 3 : 2); }
   ctx.globalAlpha = 1;
-  if (snowy) drawSnowfall();
+  if (winter) drawSnowfall();
   // beacon light: flashing halo, then a rotating beam
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   const glow = (q, r, a) => { const R = r * 1.9; ctx.globalAlpha = Math.min(1, a * 1.6); ctx.drawImage(BGLOW, q[0] - R, q[1] - R, R * 2, R * 2); ctx.globalAlpha = 1; };   // pehmeä halo: säteisgradienttisprite
-  if (snowy) for (const g of WGLOW) {                                        // ikkunoiden ja lamppujen hehku: leveä himmeä + tiivis kirkkaampi kerros
+  if (winter) for (const g of WGLOW) {                                        // ikkunoiden ja lamppujen hehku: leveä himmeä + tiivis kirkkaampi kerros
     const q = P(g.p), u = Math.abs(P([g.p[0], g.p[1], g.p[2] + 1])[1] - q[1]);
     if (q[0] < -40 || q[1] < -40 || q[0] > IW + 40 || q[1] > IH + 40) continue;
     const R1 = g.r * u * 4.2, R2 = g.r * u * 1.9;
@@ -293,10 +299,11 @@ function render() {
   if (snowy) drawHoldBar();                    // irroitus-palkki
   if (active !== david) drawPointer(active);   // Davidilla ei pientä osoitinnuolta (säkki- ja ovinuolet riittävät)
   if (snowy) drawDavidGuide();
+  if (snowy && summer) drawSoilGuide();
   drawCelebration();
 }
 
-const dustSpr = [[232, 214, 178], [234, 242, 255]].map(([r, g, b]) => {      // hiekan- ja lumenvärinen pehmeä pilvi
+const dustSpr = [[232, 214, 178], [234, 242, 255], [150, 190, 90]].map(([r, g, b]) => {      // hiekan- ja lumenvärinen pehmeä pilvi
   const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'), gr = x.createRadialGradient(24, 24, 0, 24, 24, 24);
   gr.addColorStop(0, `rgba(${r},${g},${b},0.9)`); gr.addColorStop(0.5, `rgba(${r},${g},${b},0.45)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
   x.fillStyle = gr; x.fillRect(0, 0, 48, 48); return c;
@@ -318,24 +325,27 @@ const HINT_QUAD = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> kärry
 const hintYard = m => '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (m === truck ? 'lava' : m === exc ? 'kaiva / tiputa' : 'kauha') + (m === exc ? ' · <b>Del&nbsp;PgDn</b> tornin kääntö' : '') + ' · <b class="num">1 2 3</b> vaihtaa konetta · <b>M</b> valikko';
 let hintKey = '';
 function hintStep() { if (active === quad) document.body.classList.toggle('quadact', !!quad.rr || ringInfo(quad).some(r => r.near));   // toimintonappi näkyy vain kun kärry on kiinni tai lähellä
+  if (scene === 'snow' && summer) { const k = 'S' + active.kind + (active.rr || ''); if (k !== hintKey) { hintKey = k; hint.innerHTML = summerHint(); } return; }
   const k = scene === 'snow' ? (active === quad ? 'snowQ' + (quad.rr || '') : active === david ? 'snowD' + (david.rr || '') : 'snow') : String(machines.indexOf(active)); if (k === hintKey) return; hintKey = k; hint.innerHTML = scene === 'snow' ? (active === quad ? (quad.rr ? HINT_QUAD_RR : HINT_QUAD) : active === david ? (david.rr ? HINT_DAVID_RR : HINT_DAVID) : HINT_SNOW) : hintYard(active); }
 hint.innerHTML = hintYard(active);
 let lastYard = null;
-function setScene(s) {
-  if (s === scene) return;
+function setScene(s0) {                             // 'yard', 'snow' (Mikkolan talvi) tai 'summer' (Mikkolan kesä: scene on 'snow' ja summer true)
+  const su = s0 === 'summer', s = su ? 'snow' : s0;
+  if (s === scene && (s !== 'snow' || su === summer)) return;
   for (const k in keys) keys[k] = 0;
+  if (MUS.on) { MUS.on = false; musicBtn(); }
   M = s === 'snow' ? MS : 60; GW = M * TW; GH = M * TH;           // the Mikkola world is twice as wide as the pit
-  if (s === 'snow') { if (!snowReady) initSnow(); lastYard = active; scene = 'snow'; setActive(tractor); }
+  if (s === 'snow') { if (scene === 'yard') lastYard = active; scene = 'snow'; setSeason(su); setActive(su ? reino : tractor); }      // kesällä aloitetaan Reinolla
   else { scene = 'yard'; setActive(machines.includes(lastYard) ? lastYard : loader); }
   const sn = scene === 'snow';
-  document.body.classList.toggle('snowmode', sn);
+  document.body.classList.toggle('snowmode', sn); document.body.classList.toggle('summer', sn && summer);
   if (RT.win >= 0) { RT.win = -2; RT.sparks.length = RT.rockets.length = 0; }   // ilotulitus ei jatku toisessa kentässä
   camInit = false;
   ZOOM = sn ? 0.8 : 1; resize();
   hintKey = ''; hintStep();
   const lbl = sn ? ['Käännä puhallusta vasemmalle', 'Käännä puhallusta oikealle'] : ['Käännä tornia vasemmalle', 'Käännä tornia oikealle'];
   document.getElementById('swlb').setAttribute('aria-label', lbl[0]); document.getElementById('swrb').setAttribute('aria-label', lbl[1]);
-  document.getElementById('act').setAttribute('aria-label', sn ? 'Vaihda työkalu: linko, ei työkaluja tai puskulevy' : 'Kauha tai lava');
+  if (!(sn && summer)) document.getElementById('act').setAttribute('aria-label', sn ? 'Vaihda työkalu: linko, ei työkaluja tai puskulevy' : 'Kauha tai lava');
 }
 
 /* ---------- input ---------- */
@@ -358,15 +368,18 @@ function startLevel(lv, el) {
   if (started) return;
   firstInput();                                        // unlock the sound inside the tap itself
   const go = () => { setScene(lv); started = true; startEl.hidden = true; el && el.classList.remove('load'); crank(); };
-  if (lv === 'snow' && !snowReady) { el && el.classList.add('load'); setTimeout(go, 50); } else go();
+  if (lv !== 'yard' && !LAYERS[lv]) { el && el.classList.add('load'); setTimeout(go, 50); } else go();
 }
 function showMenu() {
   if (!started) return;
   started = false; startEl.hidden = false; for (const k in keys) keys[k] = 0;
   if (AC) AC.suspend();                                // valikossa on hiljaista ja peli odottaa (frame)
-  const c = cards[scene === 'snow' ? 1 : 0]; if (c) c.focus();
+  const c = cards[scene === 'snow' ? summer ? 2 : 1 : 0]; if (c) c.focus();
 }
+const cardNav = d => cards[(Math.max(0, cards.indexOf(document.activeElement)) + d + cards.length) % cards.length].focus();
 cards.forEach(c => c.addEventListener('click', () => startLevel(c.dataset.lv, c)));
+{ const b = document.getElementById('musbtn'), go = () => { firstInput(); musicToggle(); };      // pointerdown: toimii myös kun toinen sormi on ajonapilla
+  b.addEventListener('pointerdown', e => { e.preventDefault(); go(); }); b.addEventListener('click', e => { b.blur(); if (e.detail === 0) go(); }); }
 document.getElementById('menubtn').addEventListener('click', e => { e.currentTarget.blur(); showMenu(); });
 cards[0].focus();
 function pickMachine(i) { firstInput(); if (scene === 'snow') { if (snowMachines[i]) setActive(snowMachines[i]); return; } setActive(machines[i]); }
@@ -374,11 +387,12 @@ const KEYMAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDow
 addEventListener('keydown', e => {
   if (!started) {
     const fi = cards.indexOf(document.activeElement);
-    if (e.key === '1' || e.key === '2') { e.preventDefault(); startLevel(cards[+e.key - 1].dataset.lv, cards[+e.key - 1]); }
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); cards[fi === 0 ? 1 : 0].focus(); }
+    if (e.key === '1' || e.key === '2' || e.key === '3') { e.preventDefault(); startLevel(cards[+e.key - 1].dataset.lv, cards[+e.key - 1]); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); cardNav(e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1); }
     else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); const c = cards[fi < 0 ? 0 : fi]; startLevel(c.dataset.lv, c); }
     return;
   }
+  if ((e.key === 'm' || e.key === 'M') && mowing()) { e.preventDefault(); firstInput(); if (!e.repeat) musicToggle(); return; }      // leikkureilla M = musiikki, valikko Escillä
   if (e.key === 'Escape' || e.key === 'm' || e.key === 'M') { e.preventDefault(); showMenu(); return; }
   if (KEYMAP[e.key]) { keys[KEYMAP[e.key]] = 1; e.preventDefault(); firstInput(); }
   else if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); firstInput(); if (!e.repeat) actPress(); }
@@ -450,7 +464,7 @@ function gpPoll() {
   gpPrev = { start, back, face, nav };
   if (!started) {                                                  // start screen: left/right picks a level, a face button or Start begins
     gpHeld = {}; keys.steerAxis = keys.swAxis = 0;
-    if (navEdge) { const fi = cards.indexOf(document.activeElement); cards[fi === 0 ? 1 : 0].focus(); }
+    if (navEdge) cardNav(nav);
     if (faceEdge || startEdge) { firstInput(); const c = cards[Math.max(0, cards.indexOf(document.activeElement))]; startLevel(c.dataset.lv, c); }
     return;
   }
@@ -497,5 +511,5 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { update, render, hits, reset, resetSnow, SF, BALL_MAX, audioState: () => AC && AC.state, get active() { return active; }, get started() { return started; }, get scene() { return scene; }, machines, dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, quad, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, get rocks() { return rocks; }, get balls() { return balls; }, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
+window.__game = { MUS, musicToggle, engMuffle: () => engLP && [engLP.frequency.value, engDuck.gain.value], engine: () => curEng && { id: curEng.id, rate: curEng.rate, playing: curEng.now ? curEng.now.s.playbackRate.value : 0 }, SWIFTS, SWSND, murray, BANG, HORN, INSECTS, bumpReq: () => bumpReq, reino, CHIM, SOIL, BERRY, MULTA, PILES, get summer() { return summer; }, update, render, hits, reset, resetSnow, SF, BALL_MAX, audioState: () => AC && AC.state, get active() { return active; }, get started() { return started; }, get scene() { return scene; }, machines, dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, quad, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, get rocks() { return rocks; }, get balls() { return balls; }, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
 })();

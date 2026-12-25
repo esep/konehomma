@@ -66,6 +66,94 @@ async def monkija_ja_karry_eivat_jumitu(pg):
     r = await pg.evaluate("""sd=>{const G=__game,Q=G.quad,R=G.TL.trailer;T.rnd(sd);const r=Math.random;G.setActive(Q);Q.x=G.gX(300);T.run(.1);G.swapRear(Q,'trailer');const ok=Q.rr,st=[];let t=0,seen=new Set;while(t<480){const u=r()<.7;T.keys({up:u,down:!u,left:r()<.3,right:r()<.3});const s=.5+r()*2.5;T.run(s);t+=s;seen.add((Q.x/10|0)+','+(Q.y/10|0));if(r()<.25){const x=Q.x,y=Q.y;let mx=0;for(let k=0;k<4&&mx<.4;k++)for(const o of [{up:1},{down:1},{up:1,left:1},{down:1,left:1},{up:1,right:1},{down:1,right:1}]){T.keys(o);for(let i=0;i<90;i++){G.update(1/60);mx=Math.max(mx,Math.hypot(Q.x-x,Q.y-y))}}if(mx<.4){st.push([Q.x,Q.y,Q.h,R.h,mx].map(v=>+v.toFixed(2)));if(st.length>1)break}}}return{ok,alue:seen.size,st}}""", 2)
     ok(r['ok'] == 'trailer' and not r['st'], f'mönkijä jumissa kärryn kanssa: {r}')
 
+# ---- Mikkolan kesä ----
+@test('summer')
+async def reino_leikkaa_ruohon_ja_poyta_nousee(pg):
+    r = await pg.evaluate("""()=>{const G=__game,R=G.reino,o={};G.setActive(R);const y0=R.y;T.keys({up:1});T.run(9);T.keys();T.run(1);o.ulos=R.y-y0;o.kolari=G.bumpN();
+      const put=(wx,wy)=>{R.x=G.gX(wy);R.y=G.gY(wx);R.h=0;R.steer=0;R.speed=0},ruoho=()=>{let n=0;for(let k=-2;k<=2;k++)for(let u=3;u<6;u+=.5)if(G.snowAt(R.x+u-8,R.y+k*.4))n++;return n};
+      put(560,215);T.keys({up:1});T.run(3.6);o.x=R.x-G.gX(215);T.keys();G.actPress();G.actRelease();T.run(1);o.lift=R.lift;
+      const at=(wx,wy)=>G.snowAt(G.gX(wy),G.gY(wx));o.lyhyt=!at(560,240)&&!at(564,240)&&at(560,205)&&at(575,240);
+      put(590,215);T.keys({up:1});T.run(3);T.keys();o.pitka=at(590,240);G.render();return o}""")
+    ok(r['ulos'] > 15 and not r['kolari'], f'Reino ei pääse hallista suoraan ajamalla: {r}'); ok(r['lyhyt'] and r['lift'] == 1 and r['pitka'], f'leikkuu väärin: {r}')
+
+@test('summer')
+async def hallista_suoraan_ulos_ja_piippu_piiloon(pg):
+    r = await pg.evaluate("""()=>{const G=__game,F=G.tractor,R=G.reino,o={rako:Math.abs(F.x-R.x)-1.3-1};for(const [a,b] of [[R,F],[F,R]]){G.resetSnow();G.setActive(a);const x=a.x,y=a.y,bx=b.x,n=G.bumpN();T.run(.1);let v=9;T.keys({up:1});T.run(1.8);for(let i=0;i<60*5;i++){G.update(1/60);v=Math.min(v,a.speed)}T.keys();o[a.kind]=[a.y-y>10,Math.abs(a.x-x)<.05,v>a.vmax*.95,b.x===bx]}
+      T.run(1);o.nakyy=G.CHIM.a;R.x=G.gX(128);R.y=G.gY(447);R.speed=0;T.run(1);o.piilo=G.CHIM.a;G.render();R.x=G.gX(279);R.y=G.gY(540);T.run(1);o.taas=G.CHIM.a;return o}""")
+    ok(r['rako'] > 1.2 and all(r['reino']) and all(r['tractor']), f'koneet osuvat hallissa: {r}'); ok([r['nakyy'], r['piilo'], r['taas']] == [1, 0, 1], f'piippu ei piiloudu: {r}')
+
+@test('snow')
+async def fiat_nopeampi_ilman_linkoa(pg):
+    r = await pg.evaluate("""()=>{const G=__game,F=G.tractor,v=()=>{G.setActive(F);F.x=G.gX(245);F.y=G.gY(560);F.h=Math.PI/2;F.steer=0;F.speed=F.wsp=0;let m=0;T.keys({up:1});for(let i=0;i<270;i++){G.update(1/60);m=Math.max(m,F.speed)}T.keys();T.run(2);return m};const o=[v()];G.detachRear(F);G.TL.blower.x=G.gX(245);G.TL.blower.y=G.gY(800);o.push(v());G.setScene('summer');o.push(v());return o}""")
+    ok(r[0] < 2.45 and r[1] > 3.4 and r[2] > 3.4, f'Fiatin vauhti väärin: {r}')
+
+@test('summer')
+async def multakasa_ei_kolahda(pg):
+    r = await pg.evaluate("""()=>{const G=__game,o={};for(const M of [G.tractor,G.reino,G.murray])for(const [i,p] of G.PILES.entries()){G.snowMachines.forEach((q,j)=>{q.x=20;q.y=20+7*j});G.setActive(M);T.keys();M.x=p.x+7;M.y=p.y;M.h=Math.PI;M.speed=M.steer=0;const n=G.bumpReq();T.keys({up:1});T.run(6);T.keys();T.run(1);o[M.kind+i]=[G.bumpReq()-n,+(M.x-p.x).toFixed(1)]}
+      const M=G.murray;G.setActive(M);M.x=G.gX(136)+6;M.y=G.gY(600);M.h=Math.PI;M.speed=0;const n=G.bumpReq();T.keys({up:1});T.run(5);T.keys();o.seina=G.bumpReq()-n;return o}""")
+    ok(r.pop('seina') > 0, 'seinään osuminen ei enää kolahda'); ok(all(v[0] == 0 and 1 < v[1] < 4.5 for v in r.values()), f'multakasa kolahtaa: {r}')
+
+@test('summer')
+async def hyonteiset(pg):
+    r = await pg.evaluate("""()=>{const G=__game,I=G.INSECTS;let far=0,sit=0;for(let i=0;i<3600;i++){T.keys(i%900<500?{up:1}:{up:1,left:1});G.update(1/60);for(const o of I){far=Math.max(far,Math.hypot(o.x-G.active.x,o.y-G.active.y));if(o.st==='sit')sit++}if(i%200===0)G.render()}T.keys();return{far,sit,nan:I.some(o=>!(o.x+o.y+o.z<1e4)),n:I.length}}""")
+    ok(r['far'] < 26 and r['sit'] > 0 and not r['nan'], f'hyönteiset väärin: {r}')
+
+@test('summer')
+async def reino_mansikkarivien_valissa(pg):
+    r = await pg.evaluate("""()=>{const G=__game,M=G.reino,[A,B]=G.BERRY,mid=(A.x+B.x)/2,o={};G.STAG.st=G.FOX.st='done';G.STAG.nextAt=G.FOX.nextAt=1e9;G.setActive(M);
+      for(const [n,out] of [['joki',B.x+3.3],['piha',A.x-3.3]]){M.x=mid;M.y=A.y0-3;M.h=Math.PI/2;M.steer=M.speed=0;const b0=G.bumpN(),w=[[mid,A.y0+2],[mid,A.y1+1.6],[(mid+out)/2,A.y1+3.3],[out,A.y1+1],[out,A.y0+1]];let i=0,t=0,hid=0;
+        for(;i<w.length&&t<40;t+=1/60){const a=Math.atan2(w[i][1]-M.y,w[i][0]-M.x)-M.h-M.steer/2,e=Math.atan2(Math.sin(a),Math.cos(a));T.keys({up:1,left:e>.08,right:e<-.08});const s0=M.speed;G.update(1/60);if(M.speed<s0*.95&&s0>1)hid++;if(Math.hypot(w[i][0]-M.x,w[i][1]-M.y)<1.3)i++}T.keys();T.run(1);o[n]=[i,+t.toFixed(1),hid]}G.render();return o}""")
+    ok(all(v[0] == 5 and v[2] == 0 for v in r.values()), f'Reino ei mahdu mansikkarivien väliin tai kääntymään: {r}')
+
+PASS = """()=>{const G=__game,o={},X=G.gX(335)-2.8,Y=G.gY(630);G.STAG.st=G.FOX.st='done';G.STAG.nextAt=G.FOX.nextAt=1e9;const go=(n,M)=>{G.setActive(M);for(const s of [1,-1])for(const x of [X-.1,X-1.6]){for(const q of G.snowMachines)if(q!==M){q.x=60;q.y=60+8*G.snowMachines.indexOf(q)}M.x=x;M.y=Y-9*s;M.h=s*Math.PI/2;M.steer=M.speed=0;M.wsp=M.lx=M.ly=0;const R=G.TL.trailer;if(R.own===M){R.x=x;R.y=M.y-3.9*s;R.h=M.h}T.keys({up:1});T.run(11);T.keys();const k=n+(s>0?'+':'-')+(x>X-1?'ranta':'kasa');o[k]=(M.y-Y)*s>6&&Math.abs(M.x-x)<.1}};
+ for(const M of G.snowMachines)go(M.kind,M);if(G.tractor.rr)G.detachRear(G.tractor),G.TL.blower.x=60,G.TL.blower.y=100;G.tractor.x=60;G.tractor.y=60;G.swapRear(G.tractor,'trailer');go('karry'+(G.tractor.rr||''),G.tractor);return o}"""
+for lv in ('summer', 'snow'):
+    async def kivikasan_ja_joen_valista(pg):
+        r = await pg.evaluate(PASS); ok(len(r) == 16 and all(r.values()) and 'karrytrailer+kasa' in r, f'ei mahdu kasan ja joen välistä: {[k for k in r if not r[k]] or list(r)}')
+    kivikasan_ja_joen_valista.__name__ = 'kivikasan_ja_joen_valista_' + lv; TESTS.append((kivikasan_ja_joen_valista, lv, True, {}))
+
+@test('summer')
+async def elaimet_eivat_mene_jokeen(pg):
+    r = await pg.evaluate("""()=>{const G=__game,M=G.murray,o={};G.setActive(M);const R=G.gX(335);T.rnd(5);for(const [n,A,O] of [['kettu',G.FOX,G.STAG],['hirvi',G.STAG,G.FOX]]){let mx=0,dist=0,pois=0,upotus=0;for(let k=0;k<8;k++){const y0=35+k*9;O.st='done';O.idle=0;O.nextAt=1e9;A.st='wait';
+        let x=R-5;while(!G.foxFree(x,y0)||!G.foxFree(x-1,y0))x-=1;M.x=x-9;M.y=y0+(k%3-1)*4;M.h=0;M.speed=0;
+        Object.assign(A,{st:n==='kettu'?'leave':'go',x,y:y0,h:0,wp:[[R+20,y0+(k%2?25:-25),0]],wi:0,flee:false,t:0,pause:0,stuck:0,fleeT:0,esc:0,route:null,holdT:0,mv:0});let px=A.x,py=A.y;
+        for(let i=0;i<60*40&&A.st!=='done';i++){const a=Math.atan2(A.y-M.y,A.x-M.x)-M.h,b=Math.atan2(Math.sin(a),Math.cos(a));T.keys(i<600?{up:1,left:b>.1,right:b<-.1}:{});G.update(1/60);if(i%30==0)G.render();if(A.st==='done')break;mx=Math.max(mx,A.x);if(A.x>R-.35)upotus++;dist+=Math.hypot(A.x-px,A.y-py);px=A.x;py=A.y}if(A.st==='done')pois++}o[n]={mx:mx-R,dist,pois,upotus}}T.keys();return o}""")
+    for n in ('kettu', 'hirvi'): ok(r[n]['upotus'] == 0 and r[n]['dist'] > 60 and r[n]['pois'] >= 6, f'{n} meni jokeen tai jäi jumiin: {r}')
+
+@test('summer')
+async def reino_kaantyy_jyrkasti(pg):
+    r = await pg.evaluate("""()=>{const G=__game,R=G.reino;G.setActive(R);R.x=G.gX(230);R.y=G.gY(590);R.h=0;T.keys({up:1,left:1});T.run(.7);const s1=R.steer;T.run(2.5);const s2=R.steer;let a=[9e9,-9e9,9e9,-9e9];T.run(1);for(let i=0;i<600;i++){G.update(1/60);a=[Math.min(a[0],R.x),Math.max(a[1],R.x),Math.min(a[2],R.y),Math.max(a[3],R.y)]}T.keys({up:1});T.run(1.5);return{s1,s2,d:Math.max(a[1]-a[0],a[3]-a[2]),suora:Math.abs(R.steer)}}""")
+    ok(r['s1'] < .75 and r['s2'] > 1.1 and r['d'] < 3.7 and r['suora'] < .01, f'Reinon kääntyminen väärin: {r}')
+
+@test('summer')
+async def murray_ajaa_sammuu_ja_poksahtaa(pg):
+    r = await pg.evaluate("""()=>{const G=__game,M=G.murray,o={};const tap=()=>{G.actPress();G.actRelease()};G.setActive(M);const x=M.x,y=M.y;T.run(.1);T.keys({up:1});T.run(5);o.ulos=[x-M.x>6,Math.abs(M.y-y)<.05];
+      M.x=G.gX(215);M.y=G.gY(560);M.h=0;const n=G.BANG.n;for(let i=0;i<8;i++){T.keys(i%2?{down:1}:{up:1});T.run(1.6);T.keys();T.run(2.5)}o.ajossa=G.BANG.n-n;
+T.keys({up:1});T.run(1);T.keys();let st=0;while(Math.abs(M.speed)>.06)T.run(1/60);T.run(3.9);o.kay=!M.off;T.run(.2);o.sammui=M.off;T.run(1.7);o.ennen=G.BANG.n-n;T.run(.3);o.jalkeen=G.BANG.n-n;T.run(12);o.kerran=G.BANG.n-n;
+      const x1=M.x;T.keys({up:1});T.run(1.5);o.kaynnissa=M.x-x1>1&&!M.off;T.keys();while(Math.abs(M.speed)>.06)T.run(1/60);T.run(5);o.sammui2=M.off;T.keys({down:1});T.run(1);o.uudestaan=!M.off;T.run(3);o.peruttu=G.BANG.n-n;T.keys();
+      const h=G.HORN.n;tap();tap();o.tootti=G.HORN.n-h;o.vaihto=(()=>{T.run(3);G.setActive(G.reino);T.run(9);return G.BANG.n-n})();G.setActive(M);T.run(9);o.seisoo=G.BANG.n-n;o.ruoho=G.snowAt(G.gX(222),G.gY(560));o.david=G.snowMachines.includes(G.david)||G.BAGS().length>0;G.render();return o}""")
+    ok(all(r['ulos']) and all(r[k] for k in ('kay', 'sammui', 'kaynnissa', 'sammui2', 'uudestaan', 'ruoho')) and r['tootti'] == 2, f'Murrayn ajo väärin: {r}'); ok([r[k] for k in ('ajossa', 'ennen', 'jalkeen', 'kerran', 'peruttu', 'vaihto', 'seisoo')] == [0, 0, 1, 1, 1, 1, 1], f'poksahdus väärin: {r}'); ok(not r['david'], 'David tai säkit kesällä')
+
+@test('summer')
+async def paaskyt_lahtevat_ja_palaavat(pg):
+    r = await pg.evaluate("""()=>{const G=__game,B=G.SWIFTS,o={koti:B.every(b=>b.st==='home')};const x0=B.map(b=>[b.x,b.y,b.z]);T.run(9);o.ulkona=B.filter(b=>b.st!=='home').length;let far=0,lo=99;for(let i=0;i<3600;i++){G.update(1/60);B.forEach((b,k)=>{far=Math.max(far,Math.hypot(b.x-x0[k][0],b.y-x0[k][1]));if(b.st==='out'&&b.t<18)lo=Math.min(lo,b.z)})}T.run(20);
+      o.matkat=Math.min(...B.map(b=>b.trips));o.far=far;o.lo=lo;o.perilla=B.every((b,k)=>b.st!=='home'||Math.hypot(b.x-x0[k][0],b.y-x0[k][1],b.z-x0[k][2])<.01);G.render();return o}""")
+    ok(r['koti'] and r['ulkona'] == 7 and r['matkat'] >= 1 and r['far'] > 12 and r['lo'] > 7.9 and r['perilla'], f'pääskyt väärin: {r}')
+
+@test('summer')
+async def fiat_vie_multaa(pg):
+    r = await pg.evaluate("""()=>{const G=__game,F=G.tractor,o={alku:G.active.kind,fr:F.fr,rr:F.rr,kone:G.snowMachines.map(m=>m.kind).join(),renkaat:G.ringInfo(F).map(r=>r.n).join(),win:[]};const tap=()=>{G.actPress();T.run(.05);G.actRelease()};G.setActive(F);
+      for(const [k,z] of G.SOIL.entries()){const M=G.PILES[k];F.x=M.x;F.y=M.y+(k?-6:6);F.h=k?Math.PI/2:-Math.PI/2;F.speed=F.steer=0;T.keys({up:1});T.run(4);T.keys();o.load=F.load;o.gap=Math.abs(F.y-M.y);tap();T.run(1.5);
+        F.x=z.x-5.5*(z.id==='penkki');F.y=z.y+5.5*(z.id!=='penkki');F.h=z.id==='penkki'?0:-Math.PI/2;F.speed=0;T.keys({up:1});for(let i=0;i<200&&Math.hypot(F.x-z.x,F.y-z.y)>3;i++)T.run(1/60);T.keys();T.run(.5);tap();T.run(4);o.win.push([Math.round(z.amt),z.done,G.RT.win>=0]);tap();T.run(9);G.render()}return o}""")
+    ok(r['alku'] == 'reino' and r['fr'] == 'bucket' and r['rr'] is None and r['kone'] == 'tractor,reino,murray' and r['renkaat'] == 'trailer', f'kesän kalusto väärin: {r}')
+    ok(r['load'] == 60 and r['gap'] > 2.5, f'kauha ei täyty kasasta: {r}'); ok([w[1:] for w in r['win']] == [[True, True]] * 2, f'multa ei kerry: {r}')
+
+@test('summer')
+async def kentat_sailyvat_vaihdossa(pg):
+    r = await pg.evaluate("""()=>{const G=__game,o=[];G.tractor.x+=5;const x=G.tractor.x;G.setScene('snow');T.run(1);G.render();o.push(G.summer,G.tractor.fr,G.tractor.rr,G.snowMachines[2].kind,Math.abs(G.tractor.x-x)>4);G.TL.trailer.load=9;const b=G.BAGS()[0];
+      G.setScene('yard');T.run(.5);G.render();G.setScene('summer');T.run(.1);G.render();o.push(G.summer,G.tractor.fr,Math.abs(G.tractor.x-x)<.1,G.TL.trailer.load);G.setScene('snow');o.push(G.TL.trailer.load,G.BAGS()[0]===b,G.tractor.fr,G.TL.blower.own===G.tractor);G.render();return o}""")
+    ok(r == [False, 'plate', 'blower', 'quad', True, True, 'bucket', True, 0, 9, True, 'plate', True], f'kenttien tila sekoittuu: {r}')
+
 CHASE = """([kind,tow,ani])=>{const G=__game,M=G[kind],F=G[ani],O=G[ani==='FOX'?'STAG':'FOX'],R=G.TL.trailer;T.rnd(3);G.setActive(M);const r=Math.random;let min=9,dist=0;
  const free=()=>{for(;;){const x=30+r()*55,y=30+r()*65;let k=1;for(let a=-4;a<=4&&k;a++)for(let b=-4;b<=4&&k;b++)if(!G.foxFree(x+a,y+b))k=0;if(k)return[x,y]}};
  const gap=(o,q)=>{const c=Math.cos(o.h),s=Math.sin(o.h),u=(F.x-o.x)*c+(F.y-o.y)*s,v=-(F.x-o.x)*s+(F.y-o.y)*c;return Math.hypot(Math.max(q[0]-u,0,u-q[1]),Math.max(Math.abs(v)-q[2],0))};
@@ -84,19 +172,52 @@ for ani, name, gap in (('FOX', 'kettuun', .7), ('STAG', 'hirveen', 1.45)):
         ei_voi_ajaa.__name__ = f'{name}_ei_voi_ajaa_{kind}' + ('_karry' if tow else '')
         TESTS.append((ei_voi_ajaa, 'snow', True, {}))
 
+async def ei_voi_ajaa_reino(pg):
+    r = await pg.evaluate(CHASE, ['reino', 0, 'FOX']); ok(r['min'] > .7, f'Reino tuli liian lähelle kettua: {r}'); ok(r['dist'] > 100, f'Reino ei pääse liikkeelle: {r}')
+TESTS.append((ei_voi_ajaa_reino, 'summer', True, {}))
+
 RANDOM = """a=>{const [snow,seed,mins]=a,G=__game;T.rnd(seed);const R=Math.random,ms=snow?G.snowMachines:G.machines,stuck=[];let t=0;
  while(t<mins*60){if(R()<.12)G.setActive(ms[R()*ms.length|0]);const u=R()<.7;T.keys({up:u,down:!u,left:R()<.3,right:R()<.3,swl:R()<.15,swr:R()<.15});
   if(R()<.35){G.actPress();T.run(R()<.15?2.4:.13);G.actRelease()}const s=.5+R()*2;T.run(s);t+=s;
   for(const m of ms)if(!isFinite(m.x+m.y+m.h))return{nan:m.kind};
   if(R()<.2){const m=G.active,x=m.x,y=m.y;let mx=0;for(let k=0;k<4&&mx<.4;k++)for(const o of [{up:1},{down:1},{up:1,left:1},{down:1,left:1},{up:1,right:1},{down:1,right:1}]){T.keys(o);for(let i=0;i<90;i++){G.update(1/60);mx=Math.max(mx,Math.hypot(m.x-x,m.y-y))}}if(mx<.4){stuck.push([m.kind,m.x,m.y,m.h,mx,ms.concat(G.CR,G.HOLES.filter(h=>!h.done)).filter(o=>o!==m&&Math.hypot(o.x-m.x,o.y-m.y)<5).map(o=>(o.kind||(o.cap?'hole':'CR'))+' '+o.x.toFixed(1)+','+o.y.toFixed(1)).join(' | ')]);if(stuck.length>2)return{stuck}}}}
  T.keys();G.render();return{stuck,holes:G.HOLES.length,balls:G.balls.length}}"""
-for lv, seeds in (('yard', (1, 2, 3, 4)), ('snow', (2, 3, 4, 15))):
+for lv, seeds in (('yard', (1, 2, 3, 4)), ('snow', (2, 3, 4, 15)), ('summer', (1, 2, 3, 4))):
     for seed in seeds:
         async def satunnaisajo(pg, lv=lv, seed=seed):
-            r = await pg.evaluate(RANDOM, [lv == 'snow', seed, 8])
+            r = await pg.evaluate(RANDOM, [lv != 'yard', seed, 8])
             ok('nan' not in r and not r['stuck'], f'kone jumissa tai rikki: {r}')
         satunnaisajo.__name__ = f'satunnaisajo_{lv}_{seed}'
         TESTS.append((satunnaisajo, lv, True, {}))
+
+@test('summer', frozen=False)
+async def paaskyjen_aanet(pg):
+    await pg.wait_for_function("__game.rsnd()[3].filter(k=>k.startsWith('paasky')||k==='poks'||k==='tootti').length===7", timeout=20000)
+    n = await pg.evaluate("()=>{const G=__game;Math.random=(r=>()=>r()*.999)(Math.random);const a=G.SWSND.n;T.run(60);return G.SWSND.n-a}")
+    ok(5 <= n <= 20, f'pääskyjen ääniä {n} minuutissa')
+
+@test('summer', frozen=False)
+async def leikkurien_aani(pg):
+    await pg.wait_for_function("__game.rsnd()[3].includes('leikkuri')", timeout=20000)
+    r = await pg.evaluate("""()=>{const G=__game,K=G.keys,e=()=>G.engine(),o={};G.setActive(G.reino);K.up=K.down=false;
+      G.reino.deck=1;T.run(1);o.alas=e();G.reino.deck=0;T.run(1);o.ylos=e();K.up=true;T.run(1);o.ajo=e();G.reino.deck=1;T.run(1);o.leikkaa=e();K.up=false;
+      G.setActive(G.murray);T.run(1);o.murray=e();K.up=true;T.run(.5);K.up=false;T.run(8);o.sammui=e();K.up=true;T.run(.5);o.uud=e();K.up=false;G.setActive(G.tractor);T.run(.5);o.fiat=e();return o}""")
+    ok(r['alas']['id'] == 'leikR' and r['murray']['id'] == r['uud']['id'] == 'leikM' and r['sammui'] is None and r['fiat']['id'] == 'tractor', f'väärä moottoriääni: {r}')
+    ok(r['alas']['rate'] < r['ylos']['rate'] * .9 and r['leikkaa']['rate'] < r['ajo']['rate'] * .9 and r['ajo']['rate'] > r['ylos']['rate'], f'terä alhaalla ei madalla ääntä: {r}')
+
+@test('summer', frozen=False)
+async def kuulokemusiikki(pg):
+    await pg.wait_for_function("__game.rsnd()[3].includes('leikkuri')", timeout=20000)
+    await pg.evaluate("()=>{const G=__game;G.setActive(G.reino);T.run(.2)}"); await pg.keyboard.press('m')
+    await pg.wait_for_function("()=>{T.run(.1);return !!__game.MUS.src}", timeout=30000); await pg.wait_for_timeout(1200)
+    a = await pg.evaluate("()=>{const G=__game;T.run(1);return [G.MUS.on,G.MUS.hp,G.started,...G.engMuffle(),G.MUS.buf.duration]}")
+    ok(a[0] and a[1] == 1 and a[2] and a[3] < 900 and a[4] < .4 and a[5] > 100, f'musiikki tai vaimennus ei toimi: {a}')
+    b = await pg.evaluate("()=>{const G=__game,m=G.MUS;G.setActive(G.tractor);T.run(1);const o=[!!m.src,m.pos>.5,document.getElementById('musbtn').offsetWidth];G.setActive(G.murray);T.run(.3);o.push(!!m.src,m.pos>.5);const s=m.src;m.src.onended();o.push(m.i,m.pos);s.stop();return o}")
+    ok(b[:5] == [False, True, 0, True, True] and b[5:] == [1, 0], f'koneen vaihto tai seuraava kappale: {b}')
+    await pg.wait_for_function("()=>{T.run(.1);return !!__game.MUS.src&&__game.MUS.bufI===1}", timeout=30000)
+    c = await pg.evaluate("()=>{const G=__game,m=G.MUS;m.src.onended();const i=m.i;document.getElementById('musbtn').click();T.run(1);return [i,m.on,!!m.src,m.hp]}")
+    ok(c == [0, False, False, 0], f'kappaleet eivät kierrä tai nappi ei sammuta: {c}')
+    await pg.keyboard.press('Escape'); ok(not await pg.evaluate("__game.started"), 'Esc ei avaa valikkoa')
 
 @test('yard', frozen=False)
 async def aani_hiljaa_taustalla_ja_valikossa(pg):

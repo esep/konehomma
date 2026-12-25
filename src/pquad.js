@@ -12,7 +12,7 @@ function quadStep(dt) {
     if (smoke.length < 160) smoke.push({ x: Q.x - 1.05 * c - 0.25 * s, y: Q.y - 1.05 * s + 0.25 * c, z: 0.4, vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.25, vz: 0.35 + Math.random() * 0.2, age: 0, life: 0.8 + Math.random() * 0.5, sz: 2, a: 0.4 });
   }
 }
-function quadOut() { return active === quad && quad.x > gX(268); }     // mönkijä on ajanut ulos navetasta: eläimet voivat tulla käymään
+function quadOut() { return active === quad && quad.x > gX(268) || active === reino && reino.y > HB[0].y1 + 1 || active === murray && murray.x < gX(70); }     // mönkijä on ajanut ulos navetasta: eläimet voivat tulla käymään
 
 function buildQuad(parts) {
   const Q = quad, K = kit(Q, parts), { W, Dv, box, plate, beam, wheel, lamp } = K, C = QCOL, sv = (a, b, sg) => sg > 0 ? [a, b] : [-b, -a];
@@ -51,7 +51,7 @@ function buildQuad(parts) {
     H.box(0.04, 0.12, ...sv(0.28, 0.54, sg), 1.14, 1.3, C.GR, 0.14);                           // käsisuojat
     H.box(-0.02, 0.02, ...sv(0.36, 0.4, sg), 1.25, 1.46, COL.DK, 0.14); H.box(-0.03, 0.02, ...sv(0.34, 0.5, sg), 1.46, 1.62, COL.DK2, 0.15);   // peilit
   }
-  // kuljettaja
+  if (active !== Q) return;                                           // kuljettaja näkyy vain ajettavassa koneessa
   for (const sg of [1, -1]) {
     box(-0.3, 0.24, ...sv(0.13, 0.33, sg), 0.86, 1.04, C.PANT, 0.22);                          // reidet
     box(0.1, 0.27, ...sv(0.24, 0.4, sg), 0.34, 0.92, C.PANT, 0.2); box(0.08, 0.36, ...sv(0.24, 0.41, sg), 0.3, 0.42, COL.DK2, 0.2);   // sääret ja kengät

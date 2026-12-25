@@ -1,10 +1,10 @@
 
 
 /* ---------- recorded tractor engine (idle, pull-away, running, slowing down) and a quiet wind ---------- */
-const SB = {}; let sndLoading = false, tGain = null, wGain = null, wSrc = null, windT = 0, windLv = 0.05;
+const SB = {}; let sndLoading = false, tGain = null, engLP = null, engDuck = null, wGain = null, wSrc = null, windT = 0, windLv = 0.05;
 function loadSounds() {
   if (sndLoading || !AC) return; sndLoading = true;
-  tGain = AC.createGain(); tGain.gain.value = 0; tGain.connect(master);
+  tGain = AC.createGain(); tGain.gain.value = 0; engLP = AC.createBiquadFilter(); engLP.type = 'lowpass'; engLP.frequency.value = 20000; engDuck = AC.createGain(); tGain.connect(engLP).connect(engDuck).connect(master);      // kuulokemusiikki vaimentaa moottorin (pmusic.js)
   wGain = AC.createGain(); wGain.gain.value = 0; wGain.connect(master);
   const total = Object.keys(SND_DATA).length + Object.keys(SND_EXC).length + Object.keys(SND_TOOL).length; let done = 0;
   const ld = document.getElementById('loading'), fin = () => { if (++done >= total && ld) ld.classList.remove('show'); };
@@ -19,7 +19,7 @@ function loadSounds() {
 }
 // one state machine per engine: idle -> start -> run -> decel -> idle (the excavator also has a digging rev)
 // työkaluäänet (kauha, levy, linko) ja törmäys: leikkeet Pixabay-äänistä; pidetään hiljaisina
-const TB = {}, TS = {}; let lastBump = -9, bumpN = 0, dragHold = 0;     // dragHold: raahausääni soi niin kauan kuin tämä on > 0 (lohkare tai irrallinen linko/kärry liikkuu työnnettynä)
+const TB = {}, TS = {}; let lastBump = -9, bumpN = 0, bumpReq = 0, dragHold = 0;     // dragHold: raahausääni soi niin kauan kuin tämä on > 0 (lohkare tai irrallinen linko/kärry liikkuu työnnettynä)
 function toolSnd(key, name, on, vol, loop) {
   if (!AC || !TB[name]) return; const o = TS[key], t = AC.currentTime;
   if (on && !o) {
@@ -47,12 +47,13 @@ function rockSnd(kind, v, noThump) {                          // kivi putoaa lav
   }
 }
 function bump(sp) {                                  // törmäys: kone pysähtyi esteeseen
+  if (sp >= 0.6) bumpReq++;                             // (testeille: pyydetyt kolahdukset myös ilman ääntä)
   if (!AC || !TB.hit || sp < 0.6) return; const t = AC.currentTime; if (t - lastBump < 1.2) return; lastBump = t; bumpN++;
   const s = AC.createBufferSource(); s.buffer = TB.hit; const g = AC.createGain(); g.gain.value = 0.4 + 0.45 * Math.min(1, sp / 3);
   s.connect(g).connect(master); s.start(t);
 }
 const ENG = {}, EXB = {}; let curEng = null, excDig = false;
-function engOf(id, bank, pitch) { return ENG[id] || (ENG[id] = { id, bank, pitch, gm: id === 'exc' ? 1.45 : id === 'quad' ? 0.75 : 1, st: 'idle', T: 0, still: 0, noDig: 0, ramp: 0, now: null }); }
+function engOf(id, bank, pitch) { return ENG[id] || (ENG[id] = { id, bank, pitch, gm: id === 'exc' ? 1.45 : id === 'quad' ? 0.75 : id === 'reino' ? 0.8 : 1, st: 'idle', T: 0, still: 0, noDig: 0, ramp: 0, now: null }); }
 function tPlay(E, name, loop, fade) {
   const b = E.bank[name]; if (!b) return;
   const s = AC.createBufferSource(); s.buffer = b; s.loop = loop; s.playbackRate.value = E.pitch;
@@ -61,14 +62,29 @@ function tPlay(E, name, loop, fade) {
   if (E.now) { const o = E.now; o.g.gain.cancelScheduledValues(t); o.g.gain.setValueAtTime(Math.max(0.0001, o.g.gain.value), t); o.g.gain.linearRampToValueAtTime(0.0001, t + fade); try { o.s.stop(t + fade + 0.05); } catch (e) {} }
   E.now = { s, g };
 }
+// Ruohonleikkurit (Reino, Murray): yksi silmukka, jonka korkeus seuraa kierroksia. Terä alhaalla = kuormaa: matalampi ja hieman kovempi
+const MOWER = { leikR: { idle: 0.86, run: 1.04 }, leikM: { idle: 0.74, run: 0.92 }, LOAD: 0.84, VOL: 0.62 };
+function mowerRate(E, m) {
+  const o = MOWER[E.id], go = keys.up || keys.down, load = E.id === 'leikR' ? 1 - (1 - MOWER.LOAD) * (1 - m.lift) : 1;      // lift 0 = pöytä alhaalla, 1 = ylhäällä
+  return (go ? o.run + 0.06 * Math.min(1, Math.abs(m.speed) / (m.vmax || 2)) : o.idle) * load;
+}
+function mowerEngine(E, m) {
+  if (!E.now) { tPlay(E, 'leikkuri', true, 0.25); E.st = 'run'; E.now.s.playbackRate.value = 0.45; }         // käynnistyessä kierrokset nousevat
+  E.rate = mowerRate(E, m); E.now.s.playbackRate.setTargetAtTime(E.rate, AC.currentTime, 0.22);
+  setG(tGain, MOWER.VOL * (keys.up || keys.down ? 1 : 0.78) * (E.id === 'leikR' ? 1 + 0.15 * (1 - m.lift) : 1));
+}
 function stopEng(E) {
   if (!E || !E.now || !AC) return; const o = E.now, t = AC.currentTime;
+  if (E.mower) o.s.playbackRate.setTargetAtTime(0.4, t, 0.12);           // kierrokset putoavat sammuessa
   o.g.gain.cancelScheduledValues(t); o.g.gain.setValueAtTime(Math.max(0.0001, o.g.gain.value), t); o.g.gain.linearRampToValueAtTime(0.0001, t + 0.25);
   try { o.s.stop(t + 0.3); } catch (e) {} E.now = null; E.st = 'idle';
 }
 function pickEngine() {
   const ok = B => B.idle && B.start && B.run && B.decel;
+  if ((active === murray || active === reino) && TB.leikkuri) { if (active.off) return null; const E = engOf(active === reino ? 'leikR' : 'leikM', TB, 1); E.mower = true; return E; }
   if (!ok(SB)) return null;
+  if (active === murray) return murray.off ? null : engOf('murray', SB, 1.3);
+  if (active === reino) return engOf('reino', SB, 1.55);           // pieni leikkurin moottori
   if (scene === 'snow') return active === tractor ? engOf('tractor', SB, 1.0) : active === david ? engOf('david', SB, 0.9) : engOf('quad', SB, 2.1);   // mönkijä: sama ääni paljon korkeampana; David: hieman matalampi
   if (active === truck) return engOf('truck', SB, 0.72);          // heavy diesel: lower
   if (active === loader) return engOf('loader', SB, 1.22);        // wheel loader: higher
@@ -113,14 +129,14 @@ function soundStep(dt, moving, blow) {
   const E = pickEngine(), rec = !!E;                                      // the recorded engine replaces the synthetic one
   if (E !== curEng) { stopEng(curEng); curEng = E; }
   windStep(dt);
-  if (E) recEngine(E, active, dt, blow, excDig); else if (tGain) setG(tGain, 0);
-  setG(engG, rec ? 0 : 0.05 + 0.05 * sp + (moving ? 0.03 : 0) + blow * 0.03);
-  engO.frequency.setTargetAtTime((active === truck ? 38 : active === exc ? 41 : active === tractor ? 34 : active === david ? 31 : active === quad ? 92 : 44) + sp * 22 + (moving ? 10 : 0) + blow * 8, AC.currentTime, 0.1);
+  if (E && E.mower) mowerEngine(E, active); else if (E) recEngine(E, active, dt, blow, excDig); else if (tGain) setG(tGain, 0);
+  setG(engG, rec || active.off ? 0 : 0.05 + 0.05 * sp + (moving ? 0.03 : 0) + blow * 0.03);
+  engO.frequency.setTargetAtTime((active === truck ? 38 : active === exc ? 41 : active === tractor ? 34 : active === david ? 31 : active === quad ? 92 : active === reino ? 70 : active === murray ? 58 : 44) + sp * 22 + (moving ? 10 : 0) + blow * 8, AC.currentTime, 0.1);
   setG(hydG, moving ? 0.035 : 0);
   setG(blowG, blow * 0.42);
   blowF.frequency.setTargetAtTime(380 + 800 * blow, AC.currentTime, 0.2);
   const m = active;
-  if (m.speed < -0.03 || (keys.down && m.speed < 0.2)) { m.beep += dt; setG(beepG, (m.beep % 0.6) < 0.3 ? 0.0035 : 0); }
+  if (!m.off && (m.speed < -0.03 || (keys.down && m.speed < 0.2))) { m.beep += dt; setG(beepG, (m.beep % 0.6) < 0.3 ? 0.0035 : 0); }
   else { m.beep = 0; setG(beepG, 0); }
 }
 
@@ -136,10 +152,11 @@ function wheelDust(m, snow) {                // pyöristä nousee pölyä: hieka
   for (const w of m.wheels) {
     if (Math.random() > Math.min(0.85, sp * 0.3)) continue;
     const wx = m.x + w[0] * c - w[1] * s, wy = m.y + w[0] * s + w[1] * c;
-    if (snow) { if (!snowAt(wx, wy)) continue; }
+    if (summer && snow) { if (Math.random() < 0.5 || !dryAt(wx, wy)) continue; }     // kesä: hiekkatie pölisee, nurmi ei
+    else if (snow) { if (!snowAt(wx, wy)) continue; }
     else { roadAt(wx, wy); if (RD < HW + 0.05 || gEdge(wx, wy) < 0.2) continue; }
     puff(wx, wy, 0.12, dr * c * sp * 0.12 + (Math.random() - 0.5) * 0.3, dr * s * sp * 0.12 + (Math.random() - 0.5) * 0.3, 0.25 + Math.random() * 0.3,
-      2 + Math.random() * 1.5, 0.8 + Math.random() * 0.6, snow ? 0.7 : 0.75, snow ? 1 : 0);
+      2 + Math.random() * 1.5, 0.8 + Math.random() * 0.6, snow ? summer ? 0.4 : 0.7 : 0.75, snow && !summer ? 1 : 0);
   }
 }
 function spinDust(m, dt) {                   // tyhjää pyörivät takarenkaat sinkoavat lunta taakse
@@ -524,7 +541,7 @@ function sparksStep(dt) {
   }
 }
 function update(dt) {
-  riverStep(dt); dustStep(dt); crusherSnd(scene === 'yard');
+  riverStep(dt); musicStep(dt); dustStep(dt); crusherSnd(scene === 'yard');
   dragHold -= dt; toolSnd('drag', 'raahaus', dragHold > 0, 0.5, true);          // raahaus: floraphonic, Pixabay (saumaton silmukka)
   if (scene === 'snow') { updateSnow(dt); return; }
   time += dt;

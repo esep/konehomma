@@ -26,13 +26,14 @@ const MC = { RED: [190, 48, 40], YEL: [222, 166, 44], WHT: [240, 236, 226], PLIN
 const snowMix = (c, k) => c.map((v, i) => v + ([232, 238, 248][i] - v) * k);
 const FACE = { E: 0.94, S: 0.76 };
 const sh = (c, k) => `rgb(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0})`;
-const pw = (pts, col) => ({ w: pts, col });
+const pw = (pts, col, sc) => ({ w: pts, col, sc });      // sc = väri kesällä (jos eri)
+const only = (on, p) => { p.on = on; return p; };        // on: 'w' = vain talvella, 's' = vain kesällä (monikulmio, osa, hehku tai varjo)
 const MPARTS = [], MINT = [], footU = [], HB = [], SHAD = [], GLH = [], WGLOW = [];   // WGLOW: ikkunoiden ja lamppujen pehmeät hehkut (piirretään p7.js:ssä valon tapaan kaiken päälle)
 const XXMARK = 0;     // GLH: lasiseinät (kasvihuone): lumi pysähtyy niihin mutta ei tartu
 const TRAILER_START = { x: 0, y: 0, h: 0 }, BUCKET_START = { x: 0, y: 0, h: 0 };   // peräkärry ja kauha (ptool.js)
 
-function wbox(x0, y0, z0, x1, y1, z1, col, key, rad = 1) {
-  MPARTS.push({ k: key, wp: true, c: [(x0 + x1) / 2, (y0 + y1) / 2, z1], rad, polys: [
+function wbox(x0, y0, z0, x1, y1, z1, col, key, rad = 1, on) {
+  MPARTS.push({ on, k: key, wp: true, c: [(x0 + x1) / 2, (y0 + y1) / 2, z1], rad, polys: [
     pw([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], sh(col, 1.04)),
     pw([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], sh(col, FACE.E)),
     pw([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], sh(col, FACE.S))] });
@@ -108,6 +109,11 @@ function interiorFrame(pt, top, p, q, zlo, k, polys, upWithA) {   // upWithA: la
   }
 }
 
+const CHIM = { x: 0, y: 0, z: 0, a: 1 };                   // Talon savupiippu: a = näkyvyys, 0 kun kone on sen takana
+function chimStep(dt) {
+  const hid = snowMachines.some(m => m.x + m.y < CHIM.x + CHIM.y && Math.abs((m.y - m.x) - (CHIM.y - CHIM.x)) * TW / 2 < 80 && Math.abs((m.x + m.y - CHIM.x - CHIM.y) * TH / 2 + (CHIM.z - 0.9) * ZH) < 68);
+  CHIM.a = approach(CHIM.a, hid ? 0 : 1, 5 * dt);
+}
 const WALLMAP = { S: 'E', E: 'S', N: 'W', W: 'N' };       // map-frame wall names -> game-frame names
 function buildHouse(h0) {
   const h = Object.assign({}, h0);
@@ -157,17 +163,18 @@ function buildHouse(h0) {
           Q(f.a0 - d, zt, f.a1 + d, zt + 0.14, wt);
           polys.push(pw([pt(f.a0 - d - 0.05, zt + 0.14), pt(f.a1 + d + 0.05, zt + 0.14), pt(c0, zt + 0.14 + 0.38)], wt));
           polys.push(pw([pt(f.a0 - d + 0.1, zt + 0.14), pt(f.a1 + d - 0.1, zt + 0.14), pt(c0, zt + 0.14 + 0.28)], sh(h.wall, k * 0.8)));
-          Q(f.a0, f.z0, f.a1, f.z1, 'rgb(42,30,28)');
+          Q(f.a0, f.z0, f.a1, f.z1, 'rgb(42,30,28)'); polys[polys.length - 1].sc = sh([128, 168, 190], k + 0.1);
           Q(f.a0, f.z1 - 0.3, f.a1, f.z1, 'rgb(232,150,110)');                       // curtain, top
           Q(f.a0, f.z1 - 0.35, f.a1, f.z1 - 0.3, wt);
           Q(f.a0, f.z0, f.a1, f.z0 + 0.22, 'rgb(226,168,150)');                      // curtain, bottom
           for (let i = 0; i < 4; i++) { const x = f.a0 + (i + 0.5) / 4 * (f.a1 - f.a0); Q(x - 0.05, f.z0, x + 0.05, f.z0 + 0.22, 'rgb(246,208,190)'); Q(x - 0.05, f.z1 - 0.3, x + 0.05, f.z1, 'rgb(250,196,150)'); }
           const zs = zc - 0.05, rs = Math.min(0.42, (f.a1 - f.a0) * 0.36), star = [], core = [];
-          if (c0 >= p && c0 < q) WGLOW.push({ p: pt(c0, zs), r: rs * 1.3, a: 1 });                   // pehmeä hehku (ei kovareunaista halo-monikulmiota)
+          if (c0 >= p && c0 < q) WGLOW.push(only('w', { p: pt(c0, zs), r: rs * 1.3, a: 1 }));                   // pehmeä hehku (ei kovareunaista halo-monikulmiota)
           for (let i = 0; i < 10; i++) { const an = Math.PI / 2 + i / 10 * 6.283, r = i % 2 ? rs * 0.45 : rs; star.push(pt(c0 + Math.cos(an) * r, zs + Math.sin(an) * r)); }
-          polys.push(pw(star, 'rgb(255,208,72)'));
+          polys.push(only('w', pw(star, 'rgb(255,208,72)')));      // joulutähti vain talvella
           for (let i = 0; i < 10; i++) { const an = Math.PI / 2 + i / 10 * 6.283, r = i % 2 ? rs * 0.2 : rs * 0.5; core.push(pt(c0 + Math.cos(an) * r, zs + Math.sin(an) * r)); }
-          polys.push(pw(core, 'rgb(255,244,170)'));
+          polys.push(only('w', pw(core, 'rgb(255,244,170)')));
+          for (const [a0, z0, a1, z1] of [[c0 - 0.03, f.z0, c0 + 0.03, f.z1], [f.a0, zc - 0.03, f.a1, zc + 0.03]]) { Q(a0, z0, a1, z1, wt); polys[polys.length - 1].on = 's'; }   // kesällä tavallinen ristikkoikkuna
           return;
         }
         if (h.trim) { Q(f.a0 - d, f.z1 + d, f.a1 + d, f.z1 + d + 0.15, wt); Q(f.a0 - d, f.z1 + d + 0.15, f.a1 + d, f.z1 + d + 0.19, sh([196, 198, 200], k)); }
@@ -240,29 +247,29 @@ function buildHouse(h0) {
   }
   if (!h.noroof) {
   // ---- roof: gable roof in 1-unit slices, far slope first ----
-  const B = Math.max(h.enter ? 6 : 0, (h.ax === 'y' ? x1 - x0 : y1 - y0) / 2 + 0.8), ov = 0.28, og = 0.18, rc = snowMix(h.roof, h.snow ?? 0.5);
+  const B = Math.max(h.enter ? 6 : 0, (h.ax === 'y' ? x1 - x0 : y1 - y0) / 2 + 0.8), ov = 0.28, og = 0.18, rc = snowMix(h.roof, h.snow ?? 0.5), rs = h.roof;
   const fas = [226, 228, 232];
   if (h.ax === 'y') {
     const hw = (x1 - x0) / 2, sl = (Rg - E) / hw, ze = E - ov * sl, ya = y0 - og, yb = y1 + og, n = Math.max(1, Math.ceil((yb - ya) / 1.0));
     for (let i = 0; i < n; i++) {
       const s = ya + (yb - ya) * i / n, t = ya + (yb - ya) * (i + 1) / n, ym2 = (s + t) / 2;
-      MPARTS.push({ ...tag('roof'), k: (x0 + xm) / 2 + ym2 + B, wp: true, c: [(x0 + xm) / 2, ym2, E], rad: hw + 1, polys: [pw([[x0 - ov, s, ze], [xm, s, Rg], [xm, t, Rg], [x0 - ov, t, ze]], sh(rc, 0.8))] });
+      MPARTS.push({ ...tag('roof'), k: (x0 + xm) / 2 + ym2 + B, wp: true, c: [(x0 + xm) / 2, ym2, E], rad: hw + 1, polys: [pw([[x0 - ov, s, ze], [xm, s, Rg], [xm, t, Rg], [x0 - ov, t, ze]], sh(rc, 0.8), sh(rs, 0.8))] });
       MPARTS.push({ ...tag('roof'), k: (xm + x1) / 2 + ym2 + B, wp: true, c: [(xm + x1) / 2, ym2, E], rad: hw + 1, polys: [
-        pw([[xm, s, Rg], [x1 + ov, s, ze], [x1 + ov, t, ze], [xm, t, Rg]], sh(rc, 1.04)),
+        pw([[xm, s, Rg], [x1 + ov, s, ze], [x1 + ov, t, ze], [xm, t, Rg]], sh(rc, 1.04), sh(rs, 1.04)),
         pw([[x1 + ov, s, ze], [x1 + ov, t, ze], [x1 + ov, t, ze - 0.16], [x1 + ov, s, ze - 0.16]], sh(fas, FACE.E))] });
     }
   } else {
     const hw = (y1 - y0) / 2, sl = (Rg - E) / hw, ze = E - ov * sl, xa = x0 - og, xb = x1 + og, n = Math.max(1, Math.ceil((xb - xa) / 1.0));
     for (let i = 0; i < n; i++) {
       const s = xa + (xb - xa) * i / n, t = xa + (xb - xa) * (i + 1) / n, xm2 = (s + t) / 2;
-      MPARTS.push({ ...tag('roof'), k: xm2 + (y0 + ym) / 2 + B, wp: true, c: [xm2, (y0 + ym) / 2, E], rad: hw + 1, polys: [pw([[s, y0 - ov, ze], [s, ym, Rg], [t, ym, Rg], [t, y0 - ov, ze]], sh(rc, 0.78))] });
+      MPARTS.push({ ...tag('roof'), k: xm2 + (y0 + ym) / 2 + B, wp: true, c: [xm2, (y0 + ym) / 2, E], rad: hw + 1, polys: [pw([[s, y0 - ov, ze], [s, ym, Rg], [t, ym, Rg], [t, y0 - ov, ze]], sh(rc, 0.78), sh(rs, 0.78))] });
       MPARTS.push({ ...tag('roof'), k: xm2 + (ym + y1) / 2 + B, wp: true, c: [xm2, (ym + y1) / 2, E], rad: hw + 1, polys: [
-        pw([[s, ym, Rg], [s, y1 + ov, ze], [t, y1 + ov, ze], [t, ym, Rg]], sh(rc, 0.97)),
+        pw([[s, ym, Rg], [s, y1 + ov, ze], [t, y1 + ov, ze], [t, ym, Rg]], sh(rc, 0.97), sh(rs, 0.97)),
         pw([[s, y1 + ov, ze], [t, y1 + ov, ze], [t, y1 + ov, ze - 0.16], [s, y1 + ov, ze - 0.16]], sh(fas, FACE.S))] });
     }
   }
   }
-  if (h.chim) { const cx = gX(h.chim[1]), cy = gY(h.chim[0]), BR2 = [184, 66, 46]; wbox(cx - 0.3, cy - 0.3, Rg - 0.5, cx + 0.3, cy + 0.3, Rg + 1.4, BR2, cx + cy + 8.2, 0.7); wbox(cx - 0.38, cy - 0.38, Rg + 1.4, cx + 0.38, cy + 0.38, Rg + 1.55, [226, 232, 242], cx + cy + 8.3, 0.7); }
+  if (h.chim) { const cx = gX(h.chim[1]), cy = gY(h.chim[0]), BR2 = [184, 66, 46], i0 = MPARTS.length; Object.assign(CHIM, { x: cx, y: cy, z: Rg + 0.5 }); wbox(cx - 0.3, cy - 0.3, Rg - 0.5, cx + 0.3, cy + 0.3, Rg + 1.4, BR2, cx + cy + 8.2, 0.7); wbox(cx - 0.38, cy - 0.38, Rg + 1.4, cx + 0.38, cy + 0.38, Rg + 1.55, [226, 232, 242], cx + cy + 8.3, 0.7, 'w'); wbox(cx - 0.38, cy - 0.38, Rg + 1.4, cx + 0.38, cy + 0.38, Rg + 1.55, [92, 92, 98], cx + cy + 8.3, 0.7, 's'); for (let i = i0; i < MPARTS.length; i++) MPARTS[i].chim = true; }
   if (h.gablet) {                                           // a small pitched roof over the front door
     const yw = y1, xd = (cv('S', h.gablet[0]) + cv('S', h.gablet[1])) / 2, hw = Math.abs(cv('S', h.gablet[1]) - cv('S', h.gablet[0])) / 2 + 0.5, zh = (h.door[0].h) + 0.2, dp = 0.55, ph = 0.8, RB = sh([40, 40, 46], 1);
     MPARTS.push({ k: xd + yw + 0.5, wp: true, c: [xd, yw, zh], rad: 3, polys: [
@@ -337,7 +344,7 @@ for (const o of SNOW_OBST) if (o.rot) { o.h = Math.PI / 2; delete o.rot; }
     }
     wbox(x0, y0, 0, x1, y0 + 0.28, 0.22, DK, kb - 0.04, 3); wbox(x0, y1 - 0.28, 0, x1, y1, 0.22, DK, kb - 0.04, 3);   // bearers
     for (const yy of [y0 + 0.5, (y0 + y1) / 2, y1 - 0.5]) wbox(x0 - 0.05, yy - 0.06, 1.96, x1 + 0.05, yy + 0.06, 2.04, DK, kb + 0.02, 3);   // top sticks
-    wbox(x0 + 0.05, y0 + 0.05, 2.04, x1 - 0.05, y1 - 0.05, 2.18, [240, 244, 250], kb + 0.03, 3);   // snow cap
+    wbox(x0 + 0.05, y0 + 0.05, 2.04, x1 - 0.05, y1 - 0.05, 2.18, [240, 244, 250], kb + 0.03, 3, 'w');   // snow cap
     footU.push([x0, y0, x1, y1]); SHAD.push({ u: [x0, y0, x1, y1], h: 2.4 }, { u: [x0, y0, x1, y1], h: 2.4, ao: false });   // varjo kaksinkertaisena: näkyy lumella yhtä selvästi kuin kärryn varjo
     SNOW_OBST.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, h: 0, rect: [-(x1 - x0) / 2, (x1 - x0) / 2, (y1 - y0) / 2] });
   }
@@ -375,6 +382,10 @@ for (const o of SNOW_OBST) if (o.rot) { o.h = Math.PI / 2; delete o.rot; }
     SNOW_OBST.push({ x: (xa + xb) / 2, y: (ya + yb) / 2, h: 0, rect: [-(xb - xa) / 2, (xb - xa) / 2, (yb - ya) / 2] });
     // steps down to the yard, in front of the deck near the north end
     const sa = gX(160), sb = gX(176), WS = [150, 108, 68];
+    // varjot maahan: terassi, portaat, kaiteet (rimojen välistä pääsee valoa, siksi haaleampi) ja kesän kukkalaatikot
+    SHAD.push({ u: [xa, ya, xb, yb], h: 0.9 }, { u: [sa, yb, sb, yb + 1.5], h: 0.35 });
+    for (const [a, b] of [[xa, sa], [sb, xb]]) SHAD.push({ poly: [[a, yb, 0.5], [b, yb, 0.5], [b, yb, 1.6], [a, yb, 1.6]], al: 0.55 }, { u: [a + 0.2, yb + 0.32, b - 0.2, yb + 0.78], h: 0.36, on: 's' });
+    SHAD.push({ poly: [[xa, ya, 0.5], [xa, yb, 0.5], [xa, yb, 1.6], [xa, ya, 1.6]], al: 0.55 });
     for (let k = 0; k < 3; k++) wbox(sa, yb + 0.5 * k, 0, sb, yb + 0.5 * (k + 1), zt - 0.17 * (k + 1), WS, (sa + sb) / 2 + yb + 0.5 * k + 0.3, 2);
     SNOW_OBST.push({ x: (sa + sb) / 2, y: yb + 0.75, h: 0, rect: [-(sb - sa) / 2, (sb - sa) / 2, 0.75] });
     // white fence with vertical pickets: south end, front (with a gap for the steps) and north end
@@ -431,17 +442,70 @@ for (const o of SNOW_OBST) if (o.rot) { o.h = Math.PI / 2; delete o.rot; }
   SNOW_OBST.push({ x: (gx0 + gx1) / 2, y: ym, h: 0, rect: [-(gx1 - gx0) / 2, (gx1 - gx0) / 2, (gy1 - gy0) / 2] });
   GLH.push({ x0: gx0, y0: gy0, x1: gx1, y1: gy1, e: E, r: Rg, ax: 'x', glass: true });
 }
-/* ---- a heap of stones from the river, on the lawn ---- */
-const STONES = [];
+/* ---- kivikasa joen rannassa: jokainen kivi on kallistettu ellipsoidi, kuva lasketaan pikseli kerrallaan (muotovalo, kivien varjot toisiinsa, tummat raot) ----
+   Pudotus: isoimmat ensin, kukin kivi hakeutuu matalimpaan koloon. Muutama pikkukivi on vierinyt joelle päin. */
+const STONES = [];                                         // { x, y (paikka), list (kivet, suhteessa paikkaan) }; valinnaiset: occ = varjostavat naapurit, on = 's' vain kesällä, only = 'c' pelkkä kivi | 'g' pelkkä varjo
+function mkStone(R, x, y, z, r) {
+    const th = R() * 6.283, tl = (R() - 0.5) * 0.7, ta = R() * 6.283, a = r * (1 + R() * 0.32), b = r * (0.82 + R() * 0.2), c = r * (0.62 + R() * 0.2), ct = Math.cos(th), st = Math.sin(th);
+    const n = [Math.sin(tl) * Math.cos(ta), Math.sin(tl) * Math.sin(ta), Math.cos(tl)]; let u = [ct - n[0] * (ct * n[0] + st * n[1]), st - n[1] * (ct * n[0] + st * n[1]), -n[2] * (ct * n[0] + st * n[1])]; const ul = Math.hypot(...u); u = u.map(v => v / ul);
+    const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+    return { x, y, z, r, m: [...u.map(q => q / a), ...v.map(q => q / b), ...n.map(q => q / c)], t: [[150, 150, 152], [134, 138, 146], [164, 156, 146], [120, 122, 128], [158, 138, 130], [172, 170, 164]][(R() * 6) | 0], s: (R() * 999) | 0 };
+  }
 {
-  const X = gX(306), Y = gY(630), R = rng(77);
-  const place = (dx, dy, lift, sc) => STONES.push({ x: X + dx, y: Y + dy, lift, sc, s: Math.floor(R() * 3) });
-  for (let i = 0; i < 13; i++) { const a = i / 13 * 6.283 + R() * 0.4, r = 0.9 + R() * 1.1; place(Math.cos(a) * r * 1.2, Math.sin(a) * r * 1.0, 0, 1.5 + R() * 0.9); }
-  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + R(), r = 0.3 + R() * 0.7; place(Math.cos(a) * r, Math.sin(a) * r * 0.8, 0.5 + R() * 0.2, 1.3 + R() * 0.7); }
-  place(0.05, 0, 1.0, 1.6); place(-0.4, 0.3, 0.95, 1.2);
-  for (let i = 0; i < 5; i++) place(-1.0 + R() * 2.0, 2.0 + R() * 2.4, 0, 0.9 + R() * 0.7);   // a few that have rolled towards the river
-  SNOW_OBST.push({ x: X, y: Y, h: 0, rect: [-2.4, 2.4, 2.0] });
+  const X = gX(290), Y = gY(630), R = rng(77), mk = (x, y, z, r) => mkStone(R, x, y, z, r);
+  const heap = [], N = 64;
+  for (let i = 0; i < N; i++) {
+    const r = i < 14 ? 0.5 + R() * 0.17 : i < 40 ? 0.33 + R() * 0.13 : 0.17 + R() * 0.11; let best = null;
+    for (let k = 0; k < 70; k++) {
+      const an = R() * 6.283, q = Math.pow(R(), 0.6) * (i < 40 ? 1 : 1.18), x = Math.cos(an) * q * (2.15 - r * 0.6), y = Math.sin(an) * q * (1.85 - r * 0.6);
+      let z = r * 0.55; for (const h of heap) { const d = Math.hypot(h.x - x, h.y - y), s = (h.r + r) * 0.86; if (d < s) z = Math.max(z, h.z + Math.sqrt(s * s - d * d) * 0.8); }
+      const sc = z + q * 0.3 + Math.max(0, z - 0.3 - 1.35 * Math.max(0, 1 - Math.hypot(x / 2.1, y / 1.8))) * 8;     // loiva kartio: ylemmät kivet keskemmälle
+       if (!best || sc < best.sc) best = { x, y, z, sc };
+    }
+    heap.push(mk(best.x, best.y, best.z, r));
+  }
+  STONES.push({ x: X, y: Y, list: heap });
+  for (let i = 0; i < 7; i++) { const r = 0.14 + R() * 0.16; STONES.push({ x: X - 1.4 + R() * 3.4, y: Y + 2.3 + R() * 2.2, list: [mk(0, 0, r * 0.5, r)] }); }
+  SNOW_OBST.push({ x: X, y: Y, h: 0, rect: [-2.2, 2.2, 1.9] });      // joen ja kasan väliin jää kaista kaikille koneille
 }
+function stoneSprite(S, win) {                                // { c: kivet, g: varjo maahan, ox, oy }; lasketaan kerran vuodenaikaa kohti
+  const key = win ? 'sw' : 'ss'; if (S[key]) return S[key];
+  let ex = 0, zt = 0; for (const s of S.list) { ex = Math.max(ex, Math.hypot(s.x, s.y) + s.r * 1.4); zt = Math.max(zt, s.z + s.r); }
+  const ox = Math.ceil(ex * TW / 2 * 1.42 + zt * 14) + 3, up = Math.ceil(zt * ZH + ex * TH / 2 * 1.42) + 3, w = ox * 2, h = up + Math.ceil(ex * TH / 2 * 1.42 + zt * 6) + 5;
+  const mkc = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, c = mkc(), g = mkc(), ci = c.getContext('2d').createImageData(w, h), gi = g.getContext('2d').createImageData(w, h);
+  const V = [1, 1, TH / ZH], ll = Math.hypot(0.16, 0.45, 1), L = [0.16 / ll, -0.45 / ll, 1 / ll];   // katsoja ja valo (sama suunta kuin rakennusten varjoilla)
+  const cast = (o, d, far) => {                                // far: kauimmainen osuma (lähinnä katsojaa), muuten onko yhtään estettä edessä
+    let bt = -1e9, bs = null;
+    for (const s of far ? S.list : S.occ || S.list) {
+      const m = s.m, x = o[0] - s.x, y = o[1] - s.y, z = o[2] - s.z, p0 = m[0] * x + m[1] * y + m[2] * z, p1 = m[3] * x + m[4] * y + m[5] * z, p2 = m[6] * x + m[7] * y + m[8] * z;
+      const q0 = m[0] * d[0] + m[1] * d[1] + m[2] * d[2], q1 = m[3] * d[0] + m[4] * d[1] + m[5] * d[2], q2 = m[6] * d[0] + m[7] * d[1] + m[8] * d[2];
+      const A = q0 * q0 + q1 * q1 + q2 * q2, B = p0 * q0 + p1 * q1 + p2 * q2, C = p0 * p0 + p1 * p1 + p2 * p2 - 1, D = B * B - A * C; if (D <= 0) continue;
+      const t = (-B + Math.sqrt(D)) / A; if (far) { if (t > bt) { bt = t; bs = s; } } else if (t > 0.02) return (-B - Math.sqrt(D)) / A > -0.05 ? Math.max(0.01, (-B - Math.sqrt(D)) / A) : 0.01;
+    }
+    return far ? bs && { t: bt, s: bs } : 0;
+  };
+  const AO = [[0.7, 0, 0.7], [-0.7, 0, 0.7], [0, 0.7, 0.7], [0, -0.7, 0.7], [0, 0, 1]];
+  const occ = o => { let a = 0; for (const d of AO) { const t = cast(o, d, false); if (t) a += Math.max(0, 1 - t / 0.9); } return a / AO.length; };
+  for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+    const a = (px - ox + 0.5) / (TW / 2), b = (py - up + 0.5) / (TH / 2), o = [(b - a) / 2, (a + b) / 2, 0], H = cast(o, V, true), i = (py * w + px) * 4;
+    if (!H || H.t < 0) {                                      // maa: kasan heittämä varjo ja tumma reuna kivien juuressa
+      const sh = cast(o, L, false), ao = occ(o), al = Math.min(0.62, (sh ? 0.34 : 0) + ao * 0.5); if (al > 0.03) { gi.data[i] = win ? 34 : 18; gi.data[i + 1] = win ? 46 : 32; gi.data[i + 2] = win ? 92 : 26; gi.data[i + 3] = al * 255; } continue;
+    }
+    const s = H.s, m = s.m, p = [o[0] + H.t, o[1] + H.t, H.t * V[2]], x = p[0] - s.x, y = p[1] - s.y, z = p[2] - s.z, l0 = m[0] * x + m[1] * y + m[2] * z, l1 = m[3] * x + m[4] * y + m[5] * z, l2 = m[6] * x + m[7] * y + m[8] * z;
+    let n = [m[0] * l0 + m[3] * l1 + m[6] * l2, m[1] * l0 + m[4] * l1 + m[7] * l2, m[2] * l0 + m[5] * l1 + m[8] * l2]; const nl = Math.hypot(...n); n = n.map(v => v / nl);
+    const f = 5, bu = q => vnoise(l0 * f * s.r * 2 + 20 + q, l1 * f * s.r * 2 + 20 + l2 * 3, s.s) - 0.5, flat = n.slice(); n = [n[0] + bu(0) * 0.5, n[1] + bu(31) * 0.5, n[2] + bu(67) * 0.35]; const nn = Math.hypot(...n); n = n.map(v => v / nn);      // epätasainen pinta
+    const e = [p[0] + flat[0] * 0.03, p[1] + flat[1] * 0.03, p[2] + flat[2] * 0.03], lit0 = Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]), sh = lit0 > 0 && cast(e, L, false), ao = occ(e), gr = hh(px * 5 + s.s, py * 9 + 3);
+    let k = (0.3 + 0.16 * n[2] + lit0 * (sh ? 0.08 : 0.72)) * (1 - ao * 0.85); let col = s.t;
+    if (win && flat[2] > 0.62 + bu(5) * 0.5 && ao < 0.3) { col = [236, 242, 251]; k = 0.62 + lit0 * (sh ? 0.12 : 0.42) - ao * 0.5; }                                    // lunta kivien päällä
+    else {
+      k += (gr > 0.93 ? 0.12 : gr < 0.08 ? -0.12 : (gr - 0.5) * 0.06);                                                                                                      // graniitin täplät
+      if (!win && flat[2] > 0.25 && vnoise(p[0] * 3.1 + 50, p[1] * 3.1 + 50, 7) > 0.7 && gr > 0.25) col = gr > 0.6 ? [116, 138, 74] : [96, 118, 64];                          // sammalta
+    }
+    k = Math.max(0.1, Math.round(k * 11) / 11); ci.data[i] = col[0] * k; ci.data[i + 1] = col[1] * k; ci.data[i + 2] = Math.min(255, col[2] * k + (win ? 6 : 2)); ci.data[i + 3] = 255;
+  }
+  c.getContext('2d').putImageData(ci, 0, 0); g.getContext('2d').putImageData(gi, 0, 0); return S[key] = { c, g, ox, oy: up };
+}
+function drawStoneShadows() { for (const S of STONES) { if (S.only === 'c' || S.on === (summer ? 'w' : 's')) continue; const q = P([S.x, S.y, 0]); if (q[0] < -180 || q[0] > IW + 180 || q[1] < -120 || q[1] > IH + 120) continue; const s = stoneSprite(S, !summer); ctx.drawImage(s.g, q[0] - s.ox, q[1] - s.oy); } }
 const TREES = [];
 {
   const R = rng(11), add = (X, Y, t, obst) => {
@@ -451,8 +515,8 @@ const TREES = [];
   };
   for (const [wx, wy, t] of [[485, 112, 'b'], [772, 190, 'b'], [806, 150, 'b'], ])
     add(gX(wy), gY(wx), t, true);
-  // two bare trees west of the Talo, on the line between field and lawn
-  add(gX(160), gY(445), 'b', true); add(gX(214), gY(448), 'b', true);
+  // kaksi koivua Talon takana lännessä (Eskon merkitsemät paikat 25.12.2026): eivät peitä kukkapenkkiä eikä ajoreittiä
+  add(gX(153), gY(414), 'b', true); add(gX(182), gY(415), 'b', true);
   // spruces along the west edge of the field, from the south up to the road
   { const Rw = rng(31); for (let wy = 318; wy > 100; wy -= 17 + Rw() * 6) add(gX(wy), gY(340 + Rw() * 10), 's', true); }
   for (let i = 0; i < 900 && TREES.length < 110; i++) {
@@ -477,16 +541,17 @@ const BARE = (() => {
 })();
 
 /* ---- large tree sprites (the world is twice as wide, so the trees have to be taller too) ---- */
+let makeSpruce;
 const SPRUCE_V = (() => {                                // kuusi: ensin runko, sitten kaartuvat havuoksat kiehkuroina alhaalta ylös, taakse osoittavat ensin; neljä varianttia
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), mix = (h, k) => 'rgb(' + hex(h).map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join() + ')';
-  const make = seed => {
+  const make = (seed, snow = true) => {
     const c = document.createElement('canvas'); c.width = 100; c.height = 210; const g = c.getContext('2d'), R = rng(seed);
     g.lineCap = 'round'; g.lineJoin = 'round';
     // runko: kapenee ylöspäin, valoisa vasen puoli, lumi tyvellä
     const tw = y => 1.0 + (y - 6) / 200 * 4.4;
     g.fillStyle = '#4a3220'; g.beginPath(); g.moveTo(50 - tw(6), 6); g.lineTo(50 + tw(6), 6); g.lineTo(50 + tw(207), 207); g.lineTo(50 - tw(207), 207); g.closePath(); g.fill();
     g.fillStyle = '#6a4d36'; g.beginPath(); g.moveTo(50 - tw(6), 6); g.lineTo(50, 6); g.lineTo(50, 207); g.lineTo(50 - tw(207), 207); g.closePath(); g.fill();
-    g.fillStyle = '#e8eff8'; g.fillRect(50 - 7, 204, 14, 3); g.fillStyle = '#cfdcec'; g.fillRect(50 - 5, 206, 10, 2);
+    if (snow) { g.fillStyle = '#e8eff8'; g.fillRect(50 - 7, 204, 14, 3); g.fillStyle = '#cfdcec'; g.fillRect(50 - 5, 206, 10, 2); }
     // tumma ydin, ettei oksien väleistä näy lunta (vain latvasta ensimmäiseen kiehkuraan asti)
     const N = 17 + (seed % 3), yb = 176 + (R() * 6 - 3), yt = 14 + R() * 4, lean = (R() - 0.5) * 3;
     g.fillStyle = '#173626'; g.beginPath(); g.moveTo(50 + lean * 0.3, yt - 4); g.lineTo(50 + 22, yb - 4); g.lineTo(50 - 22, yb - 4); g.closePath(); g.fill();
@@ -510,7 +575,7 @@ const SPRUCE_V = (() => {                                // kuusi: ensin runko, 
         poly(-0.2, 0.55, mix('#173626', shade * 1.15));                    // varjoisa alareuna
         g.strokeStyle = mix('#173626', shade * 1.1); g.lineWidth = 1.5;     // roikkuvat havut alapuolella
         for (const t of [0.3, 0.5, 0.7, 0.9]) { const q = pts[Math.round(t * 10)]; g.beginPath(); g.moveTo(q[0], q[1] + q[2] * 0.5); g.lineTo(q[0] + (R() - 0.5) * 2, q[1] + q[2] * 0.5 + 2.5 + R() * 3); g.stroke(); }
-        if (o.sn && depth > 0.2) {                                         // lunta oksan päällä, kasautuu kärkeen
+        if (snow && o.sn && depth > 0.2) {                                         // lunta oksan päällä, kasautuu kärkeen
           g.strokeStyle = '#f2f7fd'; g.lineWidth = 2; g.beginPath(); const s0 = 2 + ((R() * 2) | 0), s1 = 7 + ((R() * 2) | 0);
           for (let k = s0; k <= s1; k++) { const q = pts[k]; k === s0 ? g.moveTo(q[0], q[1] - q[2] * 0.5 - 0.5) : g.lineTo(q[0], q[1] - q[2] * 0.5 - 0.5); } g.stroke();
           g.fillStyle = '#dfe9f6'; const q = pts[s1]; g.fillRect(Math.round(q[0]) - 1, Math.round(q[1] - q[2] * 0.4), 3, 2);
@@ -521,11 +586,11 @@ const SPRUCE_V = (() => {                                // kuusi: ensin runko, 
     g.strokeStyle = '#173626'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(50 + lean * 1.1, yt - 6); g.lineTo(50 + lean * 1.1, yt - 11); g.stroke();
     return c;
   };
-  return [5, 17, 29, 41].map(make);
+  makeSpruce = make; return [5, 17, 29, 41].map(s => make(s));
 })();
 const SPRUCE_L = SPRUCE_V[0];
 const spruceFor = t => SPRUCE_V[(Math.abs(Math.floor(t.x * 13.7 + t.y * 7.3)) % 4)];
-const BARE_L = (() => {
+const BARE_L = (() => {                                 // (kesäpuut: psummer.js)
   const c = document.createElement('canvas'); c.width = 130; c.height = 200; const g = c.getContext('2d'), R = rng(8);
   const br = (x, y, a, l, w, d) => {
     if (d < 0) return; const x2 = x + Math.cos(a) * l, y2 = y + Math.sin(a) * l;
@@ -542,8 +607,8 @@ const BARE_L = (() => {
 const SANDC = [176, 150, 108], SAND2 = [160, 136, 98], FLOOR = [96, 92, 88], GRASS = [82, 104, 62], GRASS2 = [70, 92, 52], FIELD = [118, 106, 74], FIELD2 = [102, 92, 64], GRAVEL = [124, 110, 92], GRAV2 = [136, 121, 100], GRAV3 = [112, 100, 86];
 function inBld(x, y) { for (const f of footU) if (x > f[0] && x < f[2] && y > f[1] && y < f[3]) return true; return false; }
 const riverEdge = y => RIVER + 0.22 * Math.sin(y * 1.7) + 0.14 * Math.sin(y * 4.3 + 1);
-const WINTER = true;
 function mikGround(x, y, n) {
+  if (summer) return summerGround(x, y, n);
   if (x > riverEdge(y)) { const rp = hh(Math.floor(x * 3), Math.floor(y * 6)); return x < riverEdge(y) + 0.3 ? [196, 210, 228] : rp > 0.85 ? [92, 124, 150] : n > 0.9 ? [74, 104, 130] : [46, 76, 100]; }
   const wx = mwx(y), wy = mwy(x);
   if (inBld(x, y)) return FLOOR;
@@ -551,7 +616,6 @@ function mikGround(x, y, n) {
   if (inPoly(SAND, wx, wy)) return n < 0.3 ? SAND2 : n > 0.9 ? [190, 165, 122] : SANDC;
   if (inPoly(YARD_N, wx, wy) || inPoly(YARD_S, wx, wy)) {
     const g = n < 0.3 ? GRASS2 : GRASS;
-    if (!WINTER) return g;                                   // (the summer level keeps the plain green lawn)
     const pt = hh(Math.floor(x * 4), Math.floor(y * 4)), pt2 = hh(Math.floor(x * 11) + 7, Math.floor(y * 11) + 3);      // frost and thin snow lie in patches on the lawn
     const f = pt > 0.5 ? 0.35 + (pt - 0.5) * 0.9 : 0, k = Math.max(f * (pt2 > 0.35 ? 1 : 0.35), n > 0.86 ? 0.55 : 0);
     return k > 0 ? [g[0] + (222 - g[0]) * k, g[1] + (230 - g[1]) * k, g[2] + (238 - g[2]) * k] : g;
