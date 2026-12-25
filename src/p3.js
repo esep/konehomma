@@ -58,7 +58,7 @@ const quad = {
 };
 // Reino: runko-ohjattu ruohonleikkuri (psummer.js, vain Mikkolan kesä). x/y on keskinivel, h takarungon suunta, steer taittokulma. wheels: [u, v, eturunko, puolileveys]
 const reino = {
-  kind: 'reino', art: true, icon: tractor.icon, rect: [-1.42, 2.05, 1.0], wb: 1.75, R: 0.35, tyre: 0.1, vmax: 2.9, vrev: 1.7, maxSteer: 1.12, softSteer: 0.62, sr: 1.5, top: 2.0,
+  kind: 'reino', art: true, icon: tractor.icon, rect: [-1.42, 2.05, 1.0], wb: 1.75, R: 0.35, tyre: 0.1, vmax: 2.9, vrev: 1.7, maxSteer: 1.12, softSteer: 0.62, sr: 1.5, sa: 3, sb: 12, top: 2.0,
   wheels: [[-0.94, 0.58, 0, 0.13], [-0.94, -0.58, 0, 0.13], [0.75, 0.55, 1, 0.12], [0.75, -0.55, 1, 0.12]]
 };
 // Murray: vanha pieni ajoleikkuri, jolla vain ajetaan (psummer.js, vain Mikkolan kesä). Ei taitu, ei leikkaa
@@ -85,7 +85,7 @@ const keys = { left: 0, right: 0, up: 0, down: 0, swl: 0, swr: 0, steerAxis: 0, 
 const SNOW_OBST = [], DOORS = [];   // DOORS: oviaukot { horiz, plane, a0, a1 } (nosturi painuu matalaksi niiden kohdalla)
    // later: buildings in the snow yard, each { x, y, h, rect: [u0, u1, vHalf] }
 
-function resetMachine(m, s) { Object.assign(m, { x: s.x, y: s.y, h: s.h, steer: 0, speed: 0, roll: 0, beep: 0, trackAcc: 0, ghost: 0, trapF: null, trapB: null }); }
+function resetMachine(m, s) { Object.assign(m, { x: s.x, y: s.y, h: s.h, steer: 0, speed: 0, roll: 0, beep: 0, trackAcc: 0, ghost: 0, sv: 0, trapF: null, trapB: null }); }
 function reset() {
   resetMachine(loader, START_L); resetMachine(truck, START_T);
   Object.assign(loader, { alpha: ARM[0], beta: BKT[0], state: 0, slots: SLOTS.map(() => null), rk: [null, null], rkT: 0 });
@@ -189,7 +189,7 @@ function yardCollide(m, prev, dt) {
   for (const t of [[x, py, h, steer], [px, y, h, steer], [x, py, ph, ps], [px, y, ph, ps]]) if (!hit(...t) && Math.hypot(t[0] - px, t[1] - py) > Math.abs(m.speed) * dt * 0.25) {
     [m.x, m.y, m.h, m.steer] = t; if (loud && Math.abs(m.speed) >= 1) bump(Math.abs(m.speed)); m.speed *= 0.9; return;
   }
-  [m.x, m.y, m.h, m.steer] = prev; if (loud) bump(Math.abs(m.speed)); m.speed = 0; trapped(m);
+  [m.x, m.y, m.h, m.steer] = prev; m.sv = 0; if (loud) bump(Math.abs(m.speed)); m.speed = 0; trapped(m);
 }
 
 function trapped(m) {                          // tukossa sekä eteen että taakse samassa paikassa: kone pääsee hetken esteen läpi
@@ -201,6 +201,13 @@ function trapped(m) {                          // tukossa sekä eteen että taak
 
 const fiatFast = m => m === tractor && m.rr !== 'blower';     // Fiat on nopeampi ilman linkoa (kesällä aina)
 let SLIP = 0.55;                              // liukkaus Mikkolan talvessa: 0 pois, 0.55 vähän (käytössä), 1 reilusti
+// Pehmeä ohjaus (Reino; m.sa = taittumisen kiihtyvyys, m.sb = oikaisun ja jarrutuksen): kääntyminen alkaa hitaasti, kiihtyy sr:ään ja hidastuu ennen tavoitekulmaa. sv = taittumisen nopeus
+function softTurn(m, goal, sr, dt) {
+  const d = goal - m.steer, want = Math.sign(d) * Math.min(sr, Math.sqrt(2 * m.sa * Math.abs(d))), v = m.sv || 0;
+  m.sv = approach(v, want, (v * want < 0 || Math.abs(want) < Math.abs(v) || m.steer * want < 0 ? m.sb : m.sa) * dt);   // vain taittuminen alkaa hitaasti; pysähtyminen ja oikaisu ovat ripeämpiä, jotta kone tottelee heti
+  const s = m.steer + m.sv * dt;
+  if (d * (goal - s) <= 0 && d * m.sv >= 0) { m.steer = goal; m.sv = 0; } else m.steer = Math.max(-m.maxSteer, Math.min(m.maxSteer, s));
+}
 function drive(m, dt, on) {
   const k = on ? keys : { left: 0, right: 0, up: 0, down: 0 };
   const sAx = on ? keys.steerAxis : 0, swD = keys.swl !== keys.swr ? (keys.swl ? 1 : -1) : -keys.swAxis;   // swD: turret direction/amount, 1 = full left
@@ -212,7 +219,12 @@ function drive(m, dt, on) {
     const sw0 = m.swing; m.swing += swD * 0.9 * dt; m.swung = true;
     if (m === david && scene === 'snow' && armHits(m.x, m.y, m.h, m.swing) && !armHits(m.x, m.y, m.h, sw0)) { m.swing = sw0; m.swung = false; if (m === active) bump(1.2); }   // nosturi ei käänny seinän läpi   // turn the upper structure with its own buttons
   }
-  if (k.left && !k.right) m.steer = Math.min(m.maxSteer, m.steer + sr * dt);
+  if (m.sa) {
+    const dir = k.left && !k.right ? 1 : k.right && !k.left ? -1 : 0, roll = Math.min(1, Math.abs(m.speed) / 0.5);
+    if (!on) m.sv = 0;
+    else if (dir || sAx) softTurn(m, (dir || -sAx) * m.maxSteer, sr, dt);
+    else softTurn(m, roll > 0.02 ? 0 : m.steer, sr * roll, dt);                                  // suoristuu itsestään vain liikkuessa
+  } else if (k.left && !k.right) m.steer = Math.min(m.maxSteer, m.steer + sr * dt);
   else if (k.right && !k.left) m.steer = Math.max(-m.maxSteer, m.steer - sr * dt);
   else if (sAx) m.steer = approach(m.steer, -sAx * m.maxSteer, sr * dt);   // gamepad stick: the stick position is the steering angle
   else if (on) m.steer = approach(m.steer, 0, (m.sr || 0.8) * dt * (m.art ? Math.min(1, Math.abs(m.speed) / 0.5) : 1));

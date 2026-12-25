@@ -126,6 +126,24 @@ async def reino_kaantyy_jyrkasti(pg):
     ok(r['s1'] < .75 and r['s2'] > 1.1 and r['d'] < 3.7 and r['suora'] < .01, f'Reinon kääntyminen väärin: {r}')
 
 @test('summer')
+async def koko_naytto_enintaan_4_3(pg):
+    b = pg.context.browser; o = {}
+    for n, w, h, sw, sh, touch in (('uwqhd', 3440, 1440, 3440, 1440, 0), ('hd', 1920, 1080, 1920, 1080, 0), ('itch', 1280, 1024, 3440, 1440, 0), ('ikkuna', 1800, 900, 3440, 1440, 0), ('puhelin', 915, 412, 915, 412, 1)):
+        cx = await b.new_context(viewport={'width': w, 'height': h}, screen={'width': sw, 'height': sh}, is_mobile=bool(touch), has_touch=bool(touch)); q = await cx.new_page()
+        await q.goto('file://' + PAGE); await q.wait_for_function('window.__game')
+        o[n] = await q.evaluate("()=>{const r=document.getElementById('stage').getBoundingClientRect(),c=document.getElementById('cv').width/document.getElementById('cv').height;return[r.width,r.left,c]}"); await cx.close()
+    ok(o['uwqhd'][:2] == [1920, 760] and o['hd'][:2] == [1440, 240] and abs(o['uwqhd'][2] - 4 / 3) < .02, f'koko näyttö ei ole 4:3: {o}')
+    ok(o['itch'][0] == 1280 and o['ikkuna'][0] == 1800 and o['puhelin'][0] == 915, f'4:3-raja väärässä paikassa: {o}')
+
+@test('summer')
+async def reino_kaantyy_pehmeasti(pg):
+    r = await pg.evaluate("""()=>{const G=__game,R=G.reino,o={};G.setActive(R);const put=()=>{T.keys({up:1});R.x=G.gX(250);R.y=G.gY(400);R.h=R.steer=R.sv=0;R.speed=R.vmax};let j=0,p=0;const go=(k,s)=>{T.keys({up:1,...k});for(let i=0;i<s*60;i++){const a=R.steer;G.update(1/60);const v=(R.steer-a)*60;j=Math.max(j,Math.abs(v-p));p=v}};
+      for(const d of ['left','right']){const n=d==='left'?1:-1;put();p=0;go({[d]:1},.1);const nap=R.steer*n;go({[d]:1},.5);const puoli=R.steer*n;let mx=0,mn=9;T.keys({up:1});for(let i=0;i<120;i++){const a=R.steer;G.update(1/60);const v=(R.steer-a)*60;j=Math.max(j,Math.abs(v-p));p=v;mx=Math.max(mx,R.steer*n);mn=Math.min(mn,R.steer*n)}o[d]={nap,puoli,yli:mx-puoli,ali:mn,suora:Math.abs(R.steer)}}
+      put();go({left:1},.6);T.keys();T.run(3);const s=R.steer;T.run(1);o.seis=[s,R.steer];o.nyk=j;return o}""")
+    for d in ('left', 'right'): ok(0 < r[d]["nap"] < .04 and .25 < r[d]['puoli'] < .6 and r[d]['yli'] < .15 and r[d]['ali'] > -.001 and r[d]['suora'] < .001, f'Reinon ohjaus ei ole pehmeä: {r}')
+    ok(r["nyk"] < .21 and r['seis'][0] == r['seis'][1], f'Reinon ohjaus nykäisee tai kääntyy paikallaan: {r}')
+
+@test('summer')
 async def murray_ajaa_sammuu_ja_poksahtaa(pg):
     r = await pg.evaluate("""()=>{const G=__game,M=G.murray,o={};const tap=()=>{G.actPress();G.actRelease()};G.setActive(M);const x=M.x,y=M.y;T.run(.1);T.keys({up:1});T.run(5);o.ulos=[x-M.x>6,Math.abs(M.y-y)<.05];
       M.x=G.gX(215);M.y=G.gY(560);M.h=0;const n=G.BANG.n;for(let i=0;i<8;i++){T.keys(i%2?{down:1}:{up:1});T.run(1.6);T.keys();T.run(2.5)}o.ajossa=G.BANG.n-n;

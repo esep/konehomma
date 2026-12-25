@@ -22,7 +22,16 @@ let IW = 0, IH = 0, SC = 2, ZOOM = 1;      // ZOOM < 1: kamera kauempaa (Mikkola
 const isTouch = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints || 0) > 0;
 if (isTouch) document.body.classList.add('touch');
 
+// Koko näyttö tietokoneella: kuva enintään 4:3 (leveillä näytöillä tummat reunat). Puhelin ja tabletti (pääosoitin sormi) käyttävät koko näytön.
+// itch.io:n oma koko näytön nappi ei näy fullscreenElementissä, siksi verrataan myös ikkunan kuvasuhdetta näyttöön (kestää sivun zoomin)
+const MAXASP = 4 / 3, phoneLike = matchMedia('(pointer: coarse)').matches;
+function fitStage() {
+  const w = innerWidth, h = innerHeight, fs = document.fullscreenElement || document.webkitFullscreenElement || Math.abs(w / h / (screen.width / screen.height) - 1) < 0.01;
+  const box = !phoneLike && fs && w / h > MAXASP + 0.005;
+  stage.style.width = box ? Math.round(h * MAXASP) + 'px' : ''; stage.style.margin = box ? '0 auto' : ''; document.body.style.background = box ? '#1d1916' : '';
+}
 function resize() {
+  fitStage();
   const W = stage.clientWidth, H = stage.clientHeight, dpr = window.devicePixelRatio || 1;
   SC = Math.max(dpr >= 2 ? 0.8 : 1.1, Math.min(W, H) / 440) * ZOOM;
   if (dpr >= 2) SC = Math.max(1, Math.round(SC * dpr)) / dpr;   // whole device pixels per game pixel
@@ -31,7 +40,8 @@ function resize() {
   cv.style.width = IW * SC + 'px'; cv.style.height = IH * SC + 'px';
   ctx.imageSmoothingEnabled = false;
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize); for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, resize);
+resize();
 
 /* ---------- helpers ---------- */
 function hh(x, y) {
