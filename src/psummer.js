@@ -403,6 +403,7 @@ function swiftAim(b) {                                         // seuraava kaarr
   b.tx = Math.max(12, Math.min(108, c.x + Math.cos(a) * r)); b.ty = Math.max(10, Math.min(110, c.y + Math.sin(a) * r)); b.tz = 8.6 + Math.random() * 3.4; b.aimT = 4;
 }
 function swiftStep(dt) {
+  swiftSndStep(dt);
   for (const b of SWIFTS) {
     b.t -= dt; const H = swiftHome(b.i);
     if (b.st === 'home') { if (b.t <= 0) { b.st = 'out'; b.t = 22 + Math.random() * 14; b.h = (Math.random() - 0.5) * 1.2; swiftAim(b); b.tz = 9.5; } continue; }
@@ -421,6 +422,21 @@ function swiftStep(dt) {
     b.flT -= dt; if (b.flT < -0.9 - (b.i % 3) * 0.25) b.flT = 0.5 + Math.random() * 0.6;          // nopeita siiveniskuja ja liitoa vuorotellen
     if (b.flT > 0) b.fl += 34 * dt;
   }
+}
+/* kirkuna lentäessä: viisi leikettä, satunnainen korkeus; hiljaisempi kaukana, tulee linnun puolelta. Pidetään taustaäänenä */
+const SWSND = { n: 0, t: 2.5, last: 0, MAX: 0.2 };
+function swiftCry(b) {
+  const d = Math.hypot(b.x - active.x, b.y - active.y), vol = SWSND.MAX * Math.max(0, 1 - d / 38) ** 1.5; if (vol < 0.012) return false;
+  let k = 1 + Math.floor(Math.random() * 4); if (k >= SWSND.last) k++; SWSND.last = k; SWSND.n++;          // ei samaa leikettä kahdesti peräkkäin
+  if (!AC || !TB['paasky' + k]) return true;
+  const t = AC.currentTime, s = AC.createBufferSource(), g = AC.createGain(); s.buffer = TB['paasky' + k]; s.playbackRate.value = 0.93 + Math.random() * 0.14; g.gain.value = vol;
+  let e = s.connect(g); if (AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = Math.max(-0.7, Math.min(0.7, ((b.y - active.y) - (b.x - active.x)) / 24)); e = e.connect(p); }
+  e.connect(master); s.start(t); return true;
+}
+function swiftSndStep(dt) {
+  SWSND.t -= dt; if (SWSND.t > 0) return;
+  const out = SWIFTS.filter(b => b.st !== 'home').sort((p, q) => Math.hypot(p.x - active.x, p.y - active.y) - Math.hypot(q.x - active.x, q.y - active.y));
+  SWSND.t = out.length && swiftCry(out[Math.floor(Math.random() * Math.min(3, out.length))]) ? 3 + Math.random() * 6 : 1;      // lähimmistä linnuista joku
 }
 function drawSwifts() {
   const S = 0.72;
