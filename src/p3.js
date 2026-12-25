@@ -63,11 +63,13 @@ const reino = {
 };
 // Murray: vanha pieni ajoleikkuri, jolla vain ajetaan (psummer.js, vain Mikkolan kesä). Ei taitu, ei leikkaa
 const murray = {
-  kind: 'murray', icon: '', rect: [-1.05, 1.5, 0.8], wb: 1.6, R: 0.38, tyre: 0.18, vmax: 3.3, vrev: 1.8, maxSteer: 0.56, sr: 1.8, top: 2.0,
+  kind: 'murray', icon: 'M7 1H9V8H7Z M4 3H6V5H4V11H12V5H10V3H12V4H13V5H14V11H13V12H12V13H4V12H3V11H2V5H3V4H4Z',   // virtanappi
+  rect: [-1.05, 1.5, 0.8], wb: 1.6, R: 0.38, tyre: 0.18, vmax: 3.3, vrev: 1.8, maxSteer: 0.56, sr: 1.8, top: 2.0,
   wheels: [[1.02, 0.6, 1, 0.12], [1.02, -0.6, 1, 0.12], [-0.58, 0.6, 0, 0.18], [-0.58, -0.6, 0, 0.18]]
 };
 let summer = false;                             // scene 'snow' = Mikkola; summer kertoo, onko vuodenaika kesä (kenttä 3) vai talvi (kenttä 2)
-const snowMachines = [tractor, david, quad];    // Mikkolan koneet; kesällä kolmas on reino ja neljäs murray (setSeason, psummer.js)
+const snowMachines = [tractor, david, quad];    // Mikkolan koneet; kesällä tractor, reino, murray (setSeason, psummer.js)
+const smallMachines = () => snowMachines.filter(m => m !== tractor && m !== david);   // mönkijä tai Reino ja Murray
 loader.phase = 0; truck.phase = 2; exc.phase = 4; tractor.phase = 1; david.phase = 3; quad.phase = 5; reino.phase = 2; murray.phase = 4;
 // Rock crusher on tracks with a conveyor that keeps a gravel pile topped up
 const CR = { x: 21, y: 28.5, h: -Math.PI / 4, rect: [-2.75, 2.7, 0.95], roll: 0, phase: 0, timer: 0, belt: 0 };
@@ -123,11 +125,11 @@ const acticon = document.getElementById('acticon');
 const mbtns = [...document.querySelectorAll('.mb[data-m]')], sbtns = [...document.querySelectorAll('.mb[data-s]')];
 function setActive(m) {
   active = m; if (typeof AH !== 'undefined') { AH.on = false; AH.bar = 0; } acticon.setAttribute('d', m.icon);
-  document.body.classList.toggle('exc', !!m.swingable); document.body.classList.toggle('quadmode', m === quad); document.body.classList.toggle('noact', m === murray);
+  document.body.classList.toggle('exc', !!m.swingable); document.body.classList.toggle('quadmode', m === quad);
   mbtns.forEach((b, i) => b.classList.toggle('sel', machines[i] === m));
   sbtns.forEach((b, i) => b.classList.toggle('sel', snowMachines[i] === m));
   if (scene === 'snow') {
-    if (summer) { document.getElementById('act').setAttribute('aria-label', m === reino ? 'Leikkuupöytä ylös tai alas' : m === david ? 'Nosturi ylös tai alas' : 'Kauha'); return; }
+    if (summer) { document.getElementById('act').setAttribute('aria-label', m === reino ? 'Leikkuupöytä ylös tai alas' : m === murray ? 'Moottori päälle tai pois' : 'Kauha'); return; }
     const dv = m === david, sw = dv ? ['Käännä nosturia vasemmalle', 'Käännä nosturia oikealle'] : ['Käännä puhallusta vasemmalle', 'Käännä puhallusta oikealle'];
     document.getElementById('swlb').setAttribute('aria-label', sw[0]); document.getElementById('swrb').setAttribute('aria-label', sw[1]);
     document.getElementById('act').setAttribute('aria-label', dv ? 'Nosturi ylös tai alas' : 'Työkalu: vaihda tai nosta ja laske, pitkä painallus irrottaa');
@@ -135,7 +137,7 @@ function setActive(m) {
 }
 function nextMachine() { if (scene === 'snow') setActive(snowMachines[(snowMachines.indexOf(active) + 1) % snowMachines.length]); else setActive(machines[(machines.indexOf(active) + 1) % machines.length]); }
 function action() {
-  if (active === murray) return;                                            // Murraylla vain ajetaan
+  if (active === murray) { murrayKey(); return; }                             // moottori pois / päälle
   if (active === reino) reino.deck = reino.deck ? 0 : 1;                // leikkuupöytä ylös / alas
   else if (active === david || active === tractor || active === quad) machineTap(active);       // ptool.js: vaihto jos rengas on vihreä; muuten David: nosturi ylös/alas, traktori: työkalun asento (ks. cycle())                           // ptool.js: vaihto jos keula on työkalun renkaassa, muuten työkalun asento (ks. cycle())
   else if (active === loader) loader.state = (loader.state + 1) % 3;

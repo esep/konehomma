@@ -49,7 +49,7 @@ async def reitti_valmis_ilotulitus(pg):
 async def monkija_on_nopea_ja_paasee_navetasta(pg):
     r = await pg.evaluate("""()=>{const G=__game,Q=G.quad;T.run(1);G.setActive(Q);const x0=Q.x,s0=JSON.stringify([G.exc.state,G.tractor.state,G.david.mode]);G.actPress();G.actRelease();T.keys({up:1});let v=0;for(let i=0;i<8;i++){T.run(.4);v=Math.max(v,Q.speed)}const d=Q.x-x0,hel=1;T.keys();T.run(8);G.render();
       return{d,v,hel,tv:G.tractor.vmax,same:s0===JSON.stringify([G.exc.state,G.tractor.state,G.david.mode]),keys:document.querySelectorAll('.mb[data-s]').length}}""")
-    ok(r['v'] > 1.8 * r['tv'] and r['d'] > 9, f'mönkijä on hidas tai jumissa: {r}'); ok(r['same'] and r['keys'] == 4, f'mönkijän tila väärin: {r}')
+    ok(r['v'] > 1.8 * r['tv'] and r['d'] > 9, f'mönkijä on hidas tai jumissa: {r}'); ok(r['same'] and r['keys'] == 3, f'mönkijän tila väärin: {r}')
 
 @test('snow')
 async def monkija_vetaa_karrya(pg):
@@ -83,10 +83,12 @@ async def hallista_suoraan_ulos_ja_piippu_piiloon(pg):
     ok(r['rako'] > 1.2 and all(r['reino']) and all(r['tractor']), f'koneet osuvat hallissa: {r}'); ok([r['nakyy'], r['piilo'], r['taas']] == [1, 0, 1], f'piippu ei piiloudu: {r}')
 
 @test('summer')
-async def murray_ajaa_ja_poksahtaa(pg):
-    r = await pg.evaluate("""()=>{const G=__game,M=G.murray,D=G.david,o={};for(const [a,b] of [[M,D],[D,M]]){G.resetSnow();G.setActive(a);const x=a.x,y=a.y,bx=b.x;T.run(.1);T.keys({up:1});let v=9;T.run(2.2);for(let i=0;i<180;i++){G.update(1/60);v=Math.min(v,a.speed)}T.keys();T.run(2);o[a.kind]=[x-a.x>6,Math.abs(a.y-y)<.05,v>a.vmax*.95,b.x===bx]}
-      G.setActive(M);M.x=G.gX(215);M.y=G.gY(560);M.h=0;const s=JSON.stringify([G.exc.state,G.reino.deck]);G.actPress();G.actRelease();o.nappi=s===JSON.stringify([G.exc.state,G.reino.deck]);const n=G.BANG.n;let k=0;for(let i=0;i<12;i++){T.keys(i%2?{down:1}:{up:1});T.run(1.6);T.keys();T.run(2)}o.pang=G.BANG.n-n;o.ruoho=G.snowAt(G.gX(222),G.gY(560));G.render();return o}""")
-    ok(all(r['murray']) and all(r['david']), f'Ladosta ei pääse suoraan ulos: {r}'); ok(3 <= r['pang'] <= 11 and r['ruoho'] and r['nappi'], f'Murray väärin: {r}')
+async def murray_ajaa_sammuu_ja_poksahtaa(pg):
+    r = await pg.evaluate("""()=>{const G=__game,M=G.murray,o={};const tap=()=>{G.actPress();G.actRelease()};G.setActive(M);const x=M.x,y=M.y;T.run(.1);T.keys({up:1});T.run(5);o.ulos=[x-M.x>6,Math.abs(M.y-y)<.05];
+      M.x=G.gX(215);M.y=G.gY(560);M.h=0;const n=G.BANG.n;for(let i=0;i<8;i++){T.keys(i%2?{down:1}:{up:1});T.run(1.6);T.keys();T.run(2.5)}o.ajossa=G.BANG.n-n;
+      T.keys({up:1});T.run(1);tap();T.run(1.9);o.ennen=G.BANG.n-n;T.run(.2);o.jalkeen=G.BANG.n-n;T.run(2);const x1=M.x;T.run(2);o.seis=Math.abs(M.x-x1)<.01&&M.off;
+      tap();T.run(1.5);o.kaynnissa=M.x-x1>1;T.keys();tap();T.run(1);tap();T.run(4);o.peruttu=G.BANG.n-n;o.ruoho=G.snowAt(G.gX(222),G.gY(560));o.david=G.snowMachines.includes(G.david)||G.BAGS().length>0;G.render();return o}""")
+    ok(all(r['ulos']) and r['kaynnissa'] and r['seis'] and r['ruoho'], f'Murrayn ajo väärin: {r}'); ok([r['ajossa'], r['ennen'], r['jalkeen'], r['peruttu']] == [0, 0, 1, 1], f'poksahdus väärin: {r}'); ok(not r['david'], 'David tai säkit kesällä')
 
 @test('summer')
 async def paaskyt_lahtevat_ja_palaavat(pg):
@@ -99,7 +101,7 @@ async def fiat_vie_multaa(pg):
     r = await pg.evaluate("""()=>{const G=__game,F=G.tractor,o={fr:F.fr,rr:F.rr,kone:G.snowMachines.map(m=>m.kind).join(),renkaat:G.ringInfo(F).map(r=>r.n).join(),win:[]};const tap=()=>{G.actPress();T.run(.05);G.actRelease()};
       for(const z of G.SOIL)for(let k=0;k<2;k++){F.x=G.MULTA.x;F.y=G.MULTA.y+6;F.h=-Math.PI/2;F.speed=F.steer=0;T.keys({up:1});T.run(4);T.keys();o.load=F.load;o.gap=F.y-G.MULTA.y;tap();T.run(1.5);
         F.x=z.x-5.5*(z.id==='penkki');F.y=z.y+5.5*(z.id!=='penkki');F.h=z.id==='penkki'?0:-Math.PI/2;F.speed=0;T.keys({up:1});for(let i=0;i<200&&Math.hypot(F.x-z.x,F.y-z.y)>3;i++)T.run(1/60);T.keys();T.run(.5);tap();T.run(4);o.win.push([Math.round(z.amt),z.done,G.RT.win>=0]);tap();T.run(9);G.render()}return o}""")
-    ok(r['fr'] == 'bucket' and r['rr'] is None and r['kone'] == 'tractor,david,reino,murray' and r['renkaat'] == 'trailer', f'kesän kalusto väärin: {r}')
+    ok(r['fr'] == 'bucket' and r['rr'] is None and r['kone'] == 'tractor,reino,murray' and r['renkaat'] == 'trailer', f'kesän kalusto väärin: {r}')
     ok(r['load'] == 60 and r['gap'] > 2.5, f'kauha ei täyty kasasta: {r}'); ok([w[1:] for w in r['win']] == [[False, False], [True, True]] * 2, f'multa ei kerry: {r}')
 
 @test('summer')

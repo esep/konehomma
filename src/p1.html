@@ -58,7 +58,6 @@ body.snowmode .routebar{display:flex}
 @media (max-width:560px){.routebar{top:calc(12px + var(--m) + 18px);left:max(12px,env(safe-area-inset-left,0px));transform:none;width:38vw}}
 body.davidmode .routebar,body.summer .routebar{display:none}
 body.touch.summer:not(.exc) .pad.sw{display:none}
-body.noact #act{visibility:hidden}@media (max-width:560px){body.summer{--m:42px}body.summer .mpick{gap:7px}body.summer .mb span{font-size:12px}}
 body.quadmode:not(.quadact) #act{visibility:hidden}body.touch.snowmode.quadmode .pad.sw{display:none}
 .routebar i{display:block;height:100%;width:0;background:#38c850;box-shadow:inset 0 -5px 0 rgba(0,0,0,.18),inset 0 5px 0 rgba(255,255,255,.25);transition:width .25s linear}
 .reset{position:absolute;top:12px;right:max(12px,env(safe-area-inset-right,0px));width:40px;height:40px;padding:0;
@@ -81,7 +80,6 @@ body.quadmode:not(.quadact) #act{visibility:hidden}body.touch.snowmode.quadmode 
 .mb[data-s]{display:none}
 body.snowmode .mb[data-m]{display:none}
 body.snowmode .mb[data-s]{display:grid}
-body.snowmode:not(.summer) .mb[data-s="3"]{display:none}
 .toast{position:absolute;top:calc(12px + var(--m) + 20px);left:max(12px,env(safe-area-inset-left,0px));background:rgba(42,36,32,.88);color:var(--paper);
   padding:6px 12px;border-radius:4px;font-size:15px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:4}
 .toast.show{opacity:1}
@@ -128,7 +126,6 @@ body.snowmode:not(.summer) .mb[data-s="3"]{display:none}
     <button class="mb" tabindex="-1" data-s="0" style="--mc:#e8742a" aria-label="1 Lumiaura-traktori"><span>1</span><svg viewBox="0 0 12 12"><path d="M5 2H8V6H11V8H5Z M0 5H3V8H0Z"/><circle cx="8" cy="9" r="2"/><circle cx="2.4" cy="9.4" r="1.3"/></svg></button>
     <button class="mb" tabindex="-1" data-s="1" style="--mc:#a8362e" aria-label="2 David Brown -traktori ja nosturi"><span>2</span><svg viewBox="0 0 12 12"><path d="M5 5H8V8H5Z M0 6H4V8H0Z M5 4L8 0.5L10 1.5L9.3 2.6L8 1.9L6.2 4Z"/><circle cx="7.6" cy="9.2" r="1.9"/><circle cx="2.4" cy="9.4" r="1.3"/></svg></button>
     <button class="mb" tabindex="-1" data-s="2" style="--mc:#8b8e98" aria-label="3 Mönkijä"><span>3</span><svg viewBox="0 0 12 12"><path d="M1 5H4V6H7V5H11V8H8V7H4V8H1Z M7 3H9V5H8V4H7Z M3 2H5V6H3Z"/><circle cx="2.7" cy="9" r="1.8"/><circle cx="9.3" cy="9" r="1.8"/></svg></button>
-    <button class="mb" tabindex="-1" data-s="3" style="--mc:#9c3a30" aria-label="4 Murray"><span>4</span><svg viewBox="0 0 12 12"><path d="M6 4H11V8H1V6H6Z M2 2H4V6H2Z M4 3H6V4H4Z"/><circle cx="3" cy="8.6" r="2.1"/><circle cx="9.3" cy="9.2" r="1.5"/></svg></button>
   </div>
   <div class="toast" id="toast"></div>
   <div class="loading" id="loading"><i></i><i></i><i></i><span>Ladataan…</span></div>

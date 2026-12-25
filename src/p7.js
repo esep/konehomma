@@ -96,7 +96,7 @@ function render() {
     ctx.imageSmoothingEnabled = true; ctx.drawImage(shadC, OX, OY, GW, GH); ctx.imageSmoothingEnabled = false;   // rakennusten ja puiden varjot: paistettu kerran
     ctx.fillStyle = 'rgba(30,44,90,0.3)';
     drawToolsGround();                                      // traktori, työkalut, peräkärry: varjot ja oranssit/vihreät renkaat
-    drawShadow(david, david.rect[0], david.rect[1], 1.2); if (winter) drawShadow(quad, -1.1, 1.15, 0.7); else drawReinoGround();
+    if (winter) drawShadow(david, david.rect[0], david.rect[1], 1.2); if (winter) drawShadow(quad, -1.1, 1.15, 0.7); else drawReinoGround();
     drawFoxGround(); drawStagGround();
     drawRoute();
     if (summer) drawSoilGround();
@@ -125,7 +125,7 @@ function render() {
   let tp = null, dp = null, qp = null, mp4 = null, mrI;
   if (snowy) {
     buildTractor(parts); tp = parts.slice();
-    buildDavid(parts); dp = parts.slice(tp.length); if (winter) buildQuad(parts); else { buildReino(parts); mrI = parts.length; buildMurray(parts); } qp = parts.slice(tp.length + dp.length, mrI); mp4 = mrI ? parts.slice(mrI) : null; if (summer) summerParts(parts); bagParts(parts); foxParts(parts); stagParts(parts); toolParts(parts);
+    if (winter) buildDavid(parts); dp = parts.slice(tp.length); if (winter) buildQuad(parts); else { buildReino(parts); mrI = parts.length; buildMurray(parts); } qp = parts.slice(tp.length + dp.length, mrI); mp4 = mrI ? parts.slice(mrI) : null; if (summer) summerParts(parts); bagParts(parts); foxParts(parts); stagParts(parts); toolParts(parts);
     for (const t of TREES) {
       const q = P([t.x, t.y, 0]); if (q[0] < -50 || q[0] > IW + 50 || q[1] < -10 || q[1] > IH + 300) continue;
       const b = t.t === 'b';
@@ -206,7 +206,7 @@ function render() {
   ctx.lineWidth = 1; ctx.lineJoin = 'round';
   for (const p of parts) {
     if (p.puff) { const k = p.puff, f = k.age / k.life, r = k.sz * k.sc + f * k.grow, q = P([k.x, k.y, k.z]); ctx.globalAlpha = k.a * (1 - f) * Math.min(1, k.age * 8); ctx.drawImage(dustSpr[k.kind], q[0] - r, q[1] - r, r * 2, r * 2); ctx.globalAlpha = 1; continue; }
-    if (p.flake) { const f = p.flake, q = P([f.x, f.y, f.z]), sz = f.d ? 1 : 2; ctx.fillStyle = f.g ? f.c ? '#8fbf4a' : '#5f9434' : summer ? f.c ? '#7a5030' : '#54351d' : f.c || f.sk !== undefined ? '#ffffff' : '#cfdcf0'; ctx.fillRect(q[0], q[1], sz, sz); continue; }
+    if (p.flake) { const f = p.flake, q = P([f.x, f.y, f.z]), sz = f.d ? 1 : 2; ctx.fillStyle = f.g ? f.c ? '#8fbf4a' : '#5f9434' : summer ? f.c ? '#62503f' : '#3a2c22' : f.c || f.sk !== undefined ? '#ffffff' : '#cfdcf0'; ctx.fillRect(q[0], q[1], sz, sz); continue; }
     if (p.wp) {
       const fa = p._fa, ra = p.chim ? CHIM.a : p.rb !== undefined ? 1 - 0.65 * (HB[p.rb].fa || 0) : 1; if (fa) ctx.globalAlpha = 0.4; else if (ra < 1) ctx.globalAlpha = ra;
       for (const pl of p.polys) {
@@ -240,7 +240,7 @@ function render() {
       ctx.closePath(); ctx.fill(); ctx.stroke();
     }
   }
-  for (const [m, ps] of [[tractor, tp], [david, dp], [snowMachines[2], qp], [murray, mp4]]) if (snowy && ps && (occludedAt(m.x, m.y, 1.2) || occludedAt(m.x, m.y, 2.4))) {   // a building is in the way: show the tractor through it
+  for (const [m, ps] of [[tractor, tp], [david, dp], [winter ? quad : reino, qp], [murray, mp4]]) if (snowy && ps && (occludedAt(m.x, m.y, 1.2) || occludedAt(m.x, m.y, 2.4))) {   // a building is in the way: show the tractor through it
     ctx.globalAlpha = 0.55;
     for (const p of ps) if (p.polys) for (const pl of p.polys) {
       const q = pl.pts; ctx.fillStyle = ctx.strokeStyle = pl.col; ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]);
@@ -391,7 +391,7 @@ addEventListener('keydown', e => {
   if (KEYMAP[e.key]) { keys[KEYMAP[e.key]] = 1; e.preventDefault(); firstInput(); }
   else if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); firstInput(); if (!e.repeat) actPress(); }
   else if (e.key === 'Tab' || e.key === 'Enter') { e.preventDefault(); firstInput(); if (!e.repeat) nextMachine(); }
-  else if (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4' && summer) pickMachine(+e.key - 1);
+  else if (e.key === '1' || e.key === '2' || e.key === '3') pickMachine(+e.key - 1);
 });
 addEventListener('keyup', e => { if (KEYMAP[e.key]) { keys[KEYMAP[e.key]] = 0; e.preventDefault(); } else if (e.code === 'Space' || e.key === ' ') actRelease(); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; AH.on = false; AH.bar = 0; });

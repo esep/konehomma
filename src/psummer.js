@@ -1,9 +1,9 @@
 /* ================= MIKKOLAN KESÄ (kenttä 3): sama kartta ja rakennukset kuin talvella =================
    scene on 'snow' ja `summer` = true. Lumikerroksen (topC/sideC, snowCut) tilalla on pitkä ruoho, jonka Reino leikkaa lyhyeksi.
-   Penkkojen (banksC, addBank) tilalla on irtomulta. Koneet: Fiat (kauha, ei linkoa eikä levyä), David Brown ja Reino.
+   Penkkojen (banksC, addBank) tilalla on irtomulta. Koneet: Fiat (kauha, ei linkoa eikä levyä), Reino ja Murray. David Brown ja halkosäkit vain talvella.
    Vain talven tai kesän osat merkitään `on: 'w' | 's'`, kesäväri `sc` (p6m.js: pw, only). */
-const SUMMER_BG = '#5f8a3c', SOILC = [98, 66, 40];
-const SOILB = pix(['..www..', '.wWWWw.', 'wWWWwWw', 'wWwWWsw', '.sssss.'], { w: '#6b4526', W: '#86592f', s: '#3f2715' });
+const SUMMER_BG = '#5f8a3c', SOILC = [72, 56, 43];
+const SOILB = pix(['..wWs..', '.WswWw.', 'wsWwsWs', 'WwsWwsw', '.swsws.'], { w: '#4c3a2c', W: '#66523f', s: '#2a1f17' });
 
 /* ---- multa: kasa Hallin vieressä, kaksi kohdetta ---- */
 const MULTA = { x: gX(-112), y: gY(747), r: 2.1, h: 1.7 };                                   // iso kasa, ei lopu kesken
@@ -55,7 +55,7 @@ function summerGround(x, y, n, z = zoneAt(x, y)) {
   if (z === 1) return FLOOR;
   if (z === 2) return n < 0.12 ? GRAV3 : n > 0.88 ? GRAV2 : GRAVEL;
   if (z === 3) return n < 0.3 ? SAND2 : n > 0.9 ? [190, 165, 122] : SANDC;
-  if (z === 4) return n < 0.25 ? [78, 52, 32] : n > 0.85 ? [116, 80, 50] : SOILC;
+  if (z === 4) return n < 0.3 ? [56, 43, 33] : n > 0.86 ? [98, 80, 62] : SOILC;
   const p = hh(Math.floor(x * 1.3) + 9, Math.floor(y * 1.3) + 4) * 8 - 4;                      // leikattu nurmi: vaalea ja tasainen
   if (z === 5) return n < 0.12 ? [138 + p, 178 + p, 84] : n > 0.9 ? [160 + p, 200 + p, 104] : [149 + p, 190 + p, 93];
   return n < 0.12 ? [172 + p, 180 + p, 104] : n > 0.9 ? [194 + p, 200 + p, 126] : [183 + p, 191 + p, 114];
@@ -144,7 +144,10 @@ const BLOOMS = [], SUM_OBST = [];                             // BLOOMS: kukkasp
 const LAYERS = {}, SAVED = {}; let season = null;
 function stashLayers() { if (season) LAYERS[season] = { groundS, topC, sideC, banksC, snowTop, snowSide, topX, sideX, bctx, bankN, shadC }; }
 const seasonObjs = () => [tractor, david, quad, reino, TL.plate, TL.bucket, TL.blower, TL.trailer, RT, FOX, STAG, DV, murray];
-const MBTN3 = document.querySelector('.mb[data-s="2"]'), MBTN3Q = [MBTN3.innerHTML, MBTN3.getAttribute('style'), MBTN3.getAttribute('aria-label')], MBTN1 = document.querySelector('.mb[data-s="0"]');
+const MBTNS = [0, 1, 2].map(i => document.querySelector(`.mb[data-s="${i}"]`)), MBW = MBTNS.map(b => [b.innerHTML, b.getAttribute('style'), b.getAttribute('aria-label')]);
+const MBS = [[MBW[0][0], MBW[0][1], '1 Fiat-traktori ja kauha'],
+  ['<span>2</span><svg viewBox="0 0 12 12"><path d="M0 8H5V10H0Z M2 5H3V8H2Z M4 6H11V9H4Z M5 2H8V6H5Z M4 1H8V2H4Z"/><circle cx="5.4" cy="9.8" r="1.4"/><circle cx="9.6" cy="9.8" r="1.4"/></svg>', '--mc:#f0862e', '2 Reino-ruohonleikkuri'],
+  ['<span>3</span><svg viewBox="0 0 12 12"><path d="M6 4H11V8H1V6H6Z M2 2H4V6H2Z M4 3H6V4H4Z"/><circle cx="3" cy="8.6" r="2.1"/><circle cx="9.3" cy="9.2" r="1.5"/></svg>', '--mc:#9c3a30', '3 Murray']];
 function setSeason(su) {
   const nw = su ? 'summer' : 'snow'; if (nw === season) return;
   if (season) {
@@ -153,10 +156,8 @@ function setSeason(su) {
   }
   season = nw; summer = su; AH.on = false; AH.bar = 0;
   for (const o of SUM_OBST) { const i = SNOW_OBST.indexOf(o); if (su && i < 0) SNOW_OBST.push(o); else if (!su && i >= 0) SNOW_OBST.splice(i, 1); }
-  snowMachines.length = 2; snowMachines.push(...(su ? [reino, murray] : [quad]));
-  MBTN3.innerHTML = su ? '<span>3</span><svg viewBox="0 0 12 12"><path d="M0 8H5V10H0Z M2 5H3V8H2Z M4 6H11V9H4Z M5 2H8V6H5Z M4 1H8V2H4Z"/><circle cx="5.4" cy="9.8" r="1.4"/><circle cx="9.6" cy="9.8" r="1.4"/></svg>' : MBTN3Q[0];
-  MBTN3.setAttribute('style', su ? '--mc:#f0862e' : MBTN3Q[1]); MBTN3.setAttribute('aria-label', su ? '3 Reino-ruohonleikkuri' : MBTN3Q[2]);
-  MBTN1.setAttribute('aria-label', su ? '1 Fiat-traktori ja kauha' : '1 Lumiaura-traktori');
+  snowMachines.length = 0; snowMachines.push(...(su ? [tractor, reino, murray] : [tractor, david, quad]));
+  MBTNS.forEach((b, i) => { const [h, st, l] = (su ? MBS : MBW)[i]; b.innerHTML = h; b.setAttribute('style', st); b.setAttribute('aria-label', l); });
   flakes.length = 0; smoke.length = 0; dustP.length = 0; FOXPR.length = STAGPR.length = 0;
   if (LAYERS[nw]) {
     ({ groundS, topC, sideC, banksC, snowTop, snowSide, topX, sideX, bctx, bankN, shadC } = LAYERS[nw]);
@@ -165,9 +166,10 @@ function setSeason(su) {
 }
 const START_R = { x: gX(-85) + 1.55, y: gY(612) + 2.2, h: Math.PI / 2 };     // Reino Hallin perällä pohjoisseinän puolella, Fiat edessä etelän puolella: kumpikin pääsee suoraan ulos ovesta
 const START_F = { x: gX(-44) - 2.0, y: START_S.y, h: Math.PI / 2 };
-const START_DS = { x: START_D.x, y: 77.5, h: Math.PI }, START_M = { x: START_D.x, y: 81.4, h: Math.PI };     // Ladossa vierekkäin, keulat ovea kohti: molemmat pääsevät suoraan ulos
+const START_M = { x: START_D.x, y: START_D.y, h: Math.PI };     // Murray Ladossa, keula ovea kohti
 function summerReset() {                                       // resetSnow kutsuu tätä kesällä: Fiatissa kauha valmiina, ei linkoa eikä levyä
-  swiftReset(); resetMachine(tractor, START_F); resetMachine(david, START_DS); resetMachine(murray, START_M); Object.assign(murray, { rr: null, smk: 0, top1: 0, quiet: 0 });
+  swiftReset(); resetMachine(tractor, START_F); BAGS = []; david.x = david.y = -300;      // David ja halkosäkit eivät ole kesällä mukana
+  resetMachine(murray, START_M); Object.assign(murray, { rr: null, smk: 0, off: false, pop: 0, jolt: 0 });
   Object.assign(tractor, { fr: 'bucket', rr: null, state: 0, bl: 0, bb: 0, bw: 0, load: 0 });
   TL.plate.on = TL.bucket.on = true; Object.assign(TL.blower, { on: true, own: 'ei' });
   resetMachine(reino, START_R); Object.assign(reino, { deck: 1, lift: 0, cut: 0, smk: 0, rr: null });
@@ -229,7 +231,6 @@ function buildReino(parts) {
     box(0.24, 0.41, ...sv(0.08, 0.25, sg), 0.46, 0.94, C.PANT, k0); box(0.24, 0.56, ...sv(0.08, 0.25, sg), 0.41, 0.5, C.SHOE, k0);
     const i0 = parts.length;
     beam([-0.18, sg * 0.3, 1.36], [0.12, sg * 0.32, 1.1], 0.07, 0.08, C.PLAID); beam([0.08, sg * 0.32, 1.11], [0.42, sg * 0.18, 1.14], 0.06, 0.07, C.PLAID);
-    box(-0.06, -0.02, ...sv(0.225, 0.378, sg), 1.14, 1.34, C.PL1, 0); box(0.22, 0.26, ...sv(0.2, 0.33, sg), 1.04, 1.21, C.PL1, 0);
     for (let i = i0; i < parts.length; i++) parts[i].k += k0 + 0.1 + (i - i0) * 0.004;
     box(0.4, 0.5, ...sv(0.12, 0.23, sg), 1.1, 1.2, C.SKIN, k0 + 0.14);
   }
@@ -251,18 +252,42 @@ function drawReinoGround() {
 }
 
 /* ---- multakasojen, kukkien ja kohderenkaiden piirto ---- */
-function heapParts(parts, x, y, R, H, seed) {                    // kartiomainen kasa: viistopinnat valon mukaan ja multakokkareita päällä
-  const q0 = P([x, y, 0]); if (q0[0] < -120 || q0[0] > IW + 120 || q0[1] < -80 || q0[1] > IH + 120 || H < 0.05) return;
-  const N = 16, rg = [[1, 0], [0.72, 0.36], [0.4, 0.78], [0.12, 1]], polys = [], pt = (i, j) => { const a = i / N * 6.283, w = 1 + (hh((i % N) + seed, j * 7 + 1) - 0.5) * 0.22; return [x + Math.cos(a) * R * rg[j][0] * w, y + Math.sin(a) * R * rg[j][0] * w, H * rg[j][1]]; };
-  const fc = []; for (let i = 0; i < N; i++) for (let j = 0; j < 3; j++) { const p = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)]; let n = cross(add3(p[1], p[0], -1), add3(p[3], p[0], -1)); if (n[2] < 0) n = n.map(v => -v); if (vis(n)) fc.push({ d: p[0][0] + p[0][1] + p[2][2], pts: p.map(P), col: lit(j === 1 ? [106, 72, 44] : SOILC, n) }); }
-  fc.sort((a, b) => a.d - b.d); polys.push(...fc, { pts: Array.from({ length: N }, (_, i) => P(pt(i, 3))), col: lit([116, 80, 48], [0, 0, 1]) });
-  const k = x + y + 0.35 * H; parts.push({ k, polys });
-  const m = Math.round(26 * R);
-  for (let i = 0; i < m; i++) { const a = hh(i, seed + 3) * 6.283, r = 0.15 + 0.85 * Math.sqrt(hh(i, seed + 4)), p = [x + Math.cos(a) * R * r, y + Math.sin(a) * R * r, H * (1 - r) * 0.95]; if (Math.cos(a) + Math.sin(a) > -0.75 || r > 0.9) parts.push({ k: k + 0.001 + (p[0] + p[1] - x - y) * 0.001, sb: p }); }
+/* kasa piirretään pikselin tarkkuudella korkeuskentästä: hieno rae, pieniä paakkuja ja kuivia muruja, epätasainen reuna. Kuva tehdään kerran kokoa kohti */
+const HEAPSPR = {}, vnoise = (x, y, s) => { const ix = Math.floor(x), iy = Math.floor(y), u = x - ix, v = y - iy, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), h = (i, j) => hh(ix + i + s * 57, iy + j + s * 31); return (h(0, 0) * (1 - a) + h(1, 0) * a) * (1 - b) + (h(0, 1) * (1 - a) + h(1, 1) * a) * b; };
+function heapSprite(R, H, seed) {
+  const key = R.toFixed(2) + '|' + H.toFixed(2) + '|' + seed; if (HEAPSPR[key]) return HEAPSPR[key];
+  const ex = R * 1.35, w = Math.ceil(ex * 2 * TW / 2 * 1.42) + 6, up = Math.ceil(H * ZH + ex * TH / 2) + 8, h = up + Math.ceil(ex * TH / 2 * 1.42) + 6, ox = w >> 1;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), id = g.createImageData(w, h), D = id.data;
+  const rim = a => 1 + 0.07 * Math.sin(a * 3 + seed) + 0.05 * Math.sin(a * 5 + seed * 2.3) + 0.03 * Math.sin(a * 11 + seed);
+  const Z = (x, y) => {                                        // korkeus: loiva kartio, pyöristetty laki, valumia ja paakkuja
+    const r = Math.hypot(x, y) / (R * rim(Math.atan2(y, x))); if (r >= 1) return 0;
+    const e = Math.min(1, (1 - r) * 4), base = 0.55 * (1 - Math.sqrt(r * r + 0.012)) + 0.45 * (0.5 + 0.5 * Math.cos(Math.PI * r));
+    return Math.max(0.005, H * base + e * ((vnoise(x * 2.4 + 9, y * 2.4 + 9, seed) - 0.5) * 0.2 + (vnoise(x * 7 + 40, y * 7 + 40, seed + 1) - 0.5) * 0.11 + (vnoise(x * 17 + 80, y * 17 + 80, seed + 2) - 0.5) * 0.05));
+  };
+  const put = (px, py, k, tone) => {                           // sävyt: tumma kostea multa -> kuiva harmaanruskea
+    if (px < 0 || py < 0 || px >= w || py >= h) return; const i = (py * w + px) * 4, q = Math.max(0, Math.min(6, Math.round(k * 6))), P7 = [[34, 26, 21], [45, 35, 28], [57, 44, 35], [70, 55, 43], [84, 67, 53], [100, 82, 65], [120, 101, 82]][q];
+    D[i] = P7[0] + tone; D[i + 1] = P7[1] + tone; D[i + 2] = P7[2] + tone; D[i + 3] = 255;
+  };
+  const st = 0.022, n = Math.ceil(ex / st);
+  for (let s = -2 * n; s <= 2 * n; s++) for (let a = Math.max(-n, s - n); a <= Math.min(n, s + n); a++) {      // takaa eteen
+    const x = a * st, y = (s - a) * st, z = Z(x, y); if (!z) continue;
+    const d = 0.045, gx = (Z(x + d, y) - Z(x - d, y)) / (2 * d), gy = (Z(x, y + d) - Z(x, y - d)) / (2 * d), l = Math.hypot(gx, gy, 1), li = Math.max(0, (-gx * LX - gy * LY + LZ) / l);
+    const px = ox + Math.round((y - x) * TW / 2), py = up + Math.round((x + y) * TH / 2 - z * ZH), gr = hh(px * 3 + seed, py * 7 + seed);
+    put(px, py, 0.42 + (li - 0.72) * 1.05 + (gr - 0.5) * 0.3 + (gr > 0.965 ? 0.3 : gr < 0.05 ? -0.25 : 0), (hh(px + 77, py + 13) * 7 | 0) - 3);
+  }
+  for (let i = 0; i < 95 * R; i++) {                           // irtomuruja reunan ympärillä
+    const a = hh(i, seed + 3) * 6.283, r = R * (0.94 + 0.3 * hh(i, seed + 4) ** 2), x = Math.cos(a) * r, y = Math.sin(a) * r, px = ox + Math.round((y - x) * TW / 2), py = up + Math.round((x + y) * TH / 2);
+    put(px, py, 0.3 + 0.4 * hh(i, 8), 0); if (hh(i, 9) > 0.6) { put(px + 1, py, 0.25, 0); put(px, py - 1, 0.65, 0); }
+  }
+  g.putImageData(id, 0, 0); return HEAPSPR[key] = { c, ox, up };
+}
+function heapParts(parts, x, y, R, H, seed) {
+  const q = P([x, y, 0]); if (H < 0.05 || q[0] < -140 || q[0] > IW + 140 || q[1] < -90 || q[1] > IH + 130) return;
+  const s = heapSprite(R, H, seed); parts.push({ k: x + y + 0.35 * H, deco: { p: [x, y], spr: s.c, ax: s.ox, ay: s.up, sc: 1 } });
 }
 function summerParts(parts) {
   heapParts(parts, MULTA.x, MULTA.y, MULTA.r, MULTA.h, 1);
-  SOIL.forEach((z, i) => { if (z.amt > 0) { const f = Math.cbrt(Math.min(1.2, z.amt / z.cap)); heapParts(parts, z.x, z.y, 1.5 * f, 1.05 * f, 20 + i * 9); } });
+  SOIL.forEach((z, i) => { if (z.amt > 0) { const f = Math.ceil(Math.cbrt(Math.min(1.2, z.amt / z.cap)) * 14) / 14; heapParts(parts, z.x, z.y, 1.5 * f, 1.05 * f, 20 + i * 9); } });
   const grow = SOIL[1].done ? 1.25 : 1;                          // penkki kukoistaa kun se on saanut mullan
   for (const b of BLOOMS) {
     const q = P([b.x, b.y, b.z]); if (q[0] < -20 || q[0] > IW + 20 || q[1] < -10 || q[1] > IH + 30) continue;
@@ -289,10 +314,13 @@ function drawSoilGuide() {                                       // nuoli: tyhj�
   const z = SOIL.find(q => !q.done); if (!z) return;
   const t = soilLoaded() ? z : MULTA; if (Math.hypot(t.x - tractor.x, t.y - tractor.y) > 5) guideArrow(tractor, t.x, t.y);
 }
-const summerHint = () => active === murray ? '<b>← → ↑ ↓</b> ajaminen · <b class="num">1 2 3 4</b> kone · <b>M</b> valikko' : '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (active === reino ? 'leikkuupöytä ylös / alas' : active === david ? (david.rr ? 'kippaa · <b>pidä pohjassa</b> irrota' : 'poimi / laske · <b>Del&nbsp;PgDn</b> kääntö') : 'kauha' + (tractor.rr ? ' / kärry · <b>pidä pohjassa</b> irrota' : '')) + ' · <b class="num">1 2 3 4</b> kone · <b>M</b> valikko';
+const summerHint = () => '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (active === murray ? 'moottori päälle / pois' : active === reino ? 'leikkuupöytä ylös / alas' : 'kauha' + (tractor.rr ? ' / kärry · <b>pidä pohjassa</b> irrota' : '')) + ' · <b class="num">1 2 3</b> kone · <b>M</b> valikko';
 
-/* ---- Murray: vanha, likaisen punainen; vain ajoa. Moottori poksahtaa joskus kun kone pysähtyy ---- */
-const BANG = { n: 0, P: 0.45, MAX: 2 };                        // n = poksahduksia, P = todennäköisyys pysähdyksessä, MAX = näin monta hiljaista pysähdystä enintään peräkkäin
+/* ---- Murray: vanha, likaisen punainen; vain ajoa. Nappi sammuttaa ja käynnistää; 2 s sammutuksen jälkeen moottori poksahtaa ---- */
+const BANG = { n: 0, T: 2 };                                   // n = poksahduksia, T = viive sammutuksesta (s)
+function murrayKey() {                                         // sammutettuna ei voi ajaa; uusi käynnistys ennen poksahdusta peruu sen
+  const M = murray; M.off = !M.off; M.pop = M.off ? BANG.T : 0; if (!M.off) crank();
+}
 function bangSnd() {                                           // jälkisytytys: terävä paukku + matala tömähdys
   if (!AC) return; const t = AC.currentTime, len = Math.floor(AC.sampleRate * 0.35), b = AC.createBuffer(1, len, AC.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / AC.sampleRate * 16);
@@ -304,14 +332,8 @@ function bangSnd() {                                           // jälkisytytys:
 function murrayStep(dt) {
   const M = murray, c = Math.cos(M.h), s = Math.sin(M.h), px = M.x + 0.95 * c + 0.52 * s, py = M.y + 0.95 * s - 0.52 * c, sp = Math.abs(M.speed);     // pakoputki keulan oikealla kyljellä
   const smk = (k, z) => { if (smoke.length < 160) smoke.push({ x: px, y: py, z, vx: s * 0.5 * k + (Math.random() - 0.5) * 0.4 * k, vy: -c * 0.5 * k + (Math.random() - 0.5) * 0.4 * k, vz: 0.35 + Math.random() * 0.4 * k, age: 0, life: 0.8 + Math.random() * 0.7 * k, sz: 1.5 + 2 * k, a: 0.35 + 0.25 * k }); };
-  M.smk += (sp > 0.1 ? 4.5 : active === M ? 1.4 : 0) * dt; if (M.smk >= 1) { M.smk = 0; smk(0.7, 0.55); }
-  if (sp > M.top1) M.top1 = sp;
-  if (sp < 0.06 && M.top1 > 0) {                               // pysähtyi
-    if (M.top1 > 1.2 && active === M && !keys.up && !keys.down) {
-      if (Math.random() < BANG.P || M.quiet >= BANG.MAX) { M.quiet = 0; BANG.n++; M.jolt = 0.25; bangSnd(); for (let i = 0; i < 9; i++) smk(1.8, 0.45 + Math.random() * 0.3); } else M.quiet++;
-    }
-    M.top1 = 0;
-  }
+  M.smk += (M.off ? 0 : sp > 0.1 ? 4.5 : active === M ? 1.4 : 0) * dt; if (M.smk >= 1) { M.smk = 0; smk(0.7, 0.55); }
+  if (M.pop > 0 && (M.pop -= dt) <= 0) { M.pop = 0; BANG.n++; M.jolt = 0.25; bangSnd(); for (let i = 0; i < 9; i++) smk(1.8, 0.45 + Math.random() * 0.3); }
   M.jolt = Math.max(0, (M.jolt || 0) - dt);
 }
 const MCOL = { RED: [138, 40, 34], RED2: [112, 34, 30], DIRT: [104, 58, 44], BLK: [44, 42, 44], GRL: [62, 52, 50], CRM: [214, 190, 120], RIM: [186, 172, 152], HOOD: [178, 166, 154], HOOD2: [150, 139, 128], PANT: [100, 88, 86], SHOE: [52, 44, 40], SKIN: [230, 180, 152], BEARD: [150, 104, 72], CAP: [58, 54, 168] };
@@ -336,7 +358,7 @@ function buildMurray(parts) {
   { const o = Dv(1, 0, 0), q = (a, b, z0, z1, col, n, u = 1.385) => dec([W(u, a, z0), W(u, b, z0), W(u, b, z1), W(u, a, z1)], col, o, n);     // musta säleikkö
     q(-0.33, 0.33, 0.5, 0.94, C.GRL, 2); for (const z of [0.54, 0.6, 0.66]) q(-0.29, 0.29, z, z + 0.02, C.BLK, 3); }
   { const o = [0, 0, 1], q = (a, b, v0, v1, col) => dec([W(a, v0, 0.985), W(b, v0, 0.985), W(b, v1, 0.985), W(a, v1, 0.985)], col, o, 1); q(1.02, 1.22, -0.2, -0.06, C.BLK); q(1.02, 1.22, 0.06, 0.2, C.BLK); q(0.5, 0.8, -0.28, 0.06, C.RED2); }     // ilmaraot ja kulunut kohta
-  { const i0 = parts.length; lamp(1.39, 0.23, 0.76); lamp(1.39, -0.23, 0.76); for (let i = i0; i < parts.length; i++) parts[i].k = Math.max(parts[i].k, near + 0.12); }
+  { const i0 = parts.length; for (const v of [0.23, -0.23]) if (M.off) box(1.36, 1.42, v - 0.1, v + 0.1, 0.76, 0.88, [150, 142, 112], 0.03); else lamp(1.39, v, 0.76); for (let i = i0; i < parts.length; i++) parts[i].k = Math.max(parts[i].k, near + 0.12); }
   box(0.88, 1.02, -0.56, -0.36, 0.44, 0.54, C.BLK, 0.02);                   // pakoputki oikealla
   beam([0.5, 0, 0.92], [0.28, 0, 1.12], 0.045, 0.05, C.BLK); box(0.14, 0.34, -0.2, 0.2, 1.1, 1.15, C.BLK, 0.3);   // ohjauspylväs ja ratti
   box(-0.62, -0.12, -0.25, 0.25, 0.78, 0.9, COL.DK2, 0.12); box(-0.72, -0.6, -0.25, 0.25, 0.86, 1.22, COL.DK2, 0.12);   // istuin
@@ -439,7 +461,7 @@ function swiftSndStep(dt) {
   SWSND.t = out.length && swiftCry(out[Math.floor(Math.random() * Math.min(3, out.length))]) ? 3 + Math.random() * 6 : 1;      // lähimmistä linnuista joku
 }
 function drawSwifts() {
-  const S = 0.72;
+  const S = 0.58;
   for (const b of SWIFTS) {
     if (b.st === 'home') continue; const q = P([b.x, b.y, b.z]); if (q[0] < -40 || q[0] > IW + 40 || q[1] < -40 || q[1] > IH + 40) continue;
     const c = Math.cos(b.h), s = Math.sin(b.h), f = b.flT > 0 ? Math.sin(b.fl) * 0.55 + 0.1 : 0.16;
@@ -449,8 +471,8 @@ function drawSwifts() {
       poly([[0.26, 0.08 * g], [0.3, 0.5 * g], [0.02, 1.02 * g], [-0.5, 1.45 * g], [-0.2, 0.92 * g], [-0.02, 0.45 * g], [-0.1, 0.08 * g]], '#31261f');
       poly([[0.06, 0.12 * g], [0.1, 0.5 * g], [-0.12, 0.94 * g], [-0.2, 0.92 * g], [-0.02, 0.45 * g], [-0.1, 0.08 * g]], '#5c463a');
     }
-    poly([[0.62, 0], [0.45, 0.12], [0.05, 0.16], [-0.45, 0.08], [-0.92, 0.2], [-0.62, 0], [-0.92, -0.2], [-0.45, -0.08], [0.05, -0.16], [0.45, -0.12]], '#241b17');     // vartalo ja haarapyrstö
-    const t = W(0.46, 0); ctx.fillStyle = '#a89686'; ctx.fillRect(t[0], t[1], 1, 1);                  // vaalea kurkku
+    poly([[0.78, 0], [0.66, 0.16], [0.4, 0.27], [0.05, 0.31], [-0.35, 0.21], [-0.62, 0.15], [-1.05, 0.3], [-0.74, 0], [-1.05, -0.3], [-0.62, -0.15], [-0.35, -0.21], [0.05, -0.31], [0.4, -0.27], [0.66, -0.16]], '#241b17');     // vartalo ja haarapyrstö
+    const t = W(0.58, 0); ctx.fillStyle = '#a89686'; ctx.fillRect(t[0], t[1], 1, 1);                  // vaalea kurkku
   }
 }
 function drawSwiftShadows() {

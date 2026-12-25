@@ -19,7 +19,7 @@ function stagVisit(force, auto) {                           // force: tulee vase
   const S = STAG, T = tractor, w = (sx, sy) => { const u = (sx - OX - GW / 2) / (TW / 2), v = (sy - OY) / (TH / 2); return [(v - u) / 2, (v + u) / 2]; };
   S.idle = 0; S.nextAt = 55 + Math.random() * 50;
   let relax = false;                                        // H-näppäimellä: jos ei löydy reittiä koneiden väistämisellä, yritetään ilman sitä
-  const clear = (a, b) => { for (let t = 0; t <= 1; t += 0.02) { const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (!stagFree(x, y) || (!relax && (Math.hypot(x - T.x, y - T.y) < STAGC.SHY + 1 || snowMachines.slice(2).some(m => Math.hypot(x - m.x, y - m.y) < STAGC.SHY + 1) || Math.hypot(x - david.x, y - david.y) < STAGC.SHY + 1))) return false; } return true; };
+  const clear = (a, b) => { for (let t = 0; t <= 1; t += 0.02) { const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (!stagFree(x, y) || (!relax && (Math.hypot(x - T.x, y - T.y) < STAGC.SHY + 1 || smallMachines().some(m => Math.hypot(x - m.x, y - m.y) < STAGC.SHY + 1) || Math.hypot(x - david.x, y - david.y) < STAGC.SHY + 1))) return false; } return true; };
   const inw = p => p[0] > 2 && p[0] < 117 && p[1] > 2 && p[1] < 117;
   for (let k = 0; k < (force && !auto ? 800 : 400); k++) {           // tulo: alareuna tai vasen reuna -> syöntipaikka ruudulla -> poistuminen yläreunasta tai oikealta
     if (k === 400) relax = true;
