@@ -143,6 +143,11 @@ async def reino_kaantyy_pehmeasti(pg):
     for d in ('left', 'right'): ok(0 < r[d]["nap"] < .04 and .25 < r[d]['puoli'] < .6 and r[d]['yli'] < .15 and r[d]['ali'] > -.001 and r[d]['suora'] < .001, f'Reinon ohjaus ei ole pehmeä: {r}')
     ok(r["nyk"] < .21 and r['seis'][0] == r['seis'][1], f'Reinon ohjaus nykäisee tai kääntyy paikallaan: {r}')
 
+@test('snow')
+async def monkija_kaantyy_pehmeasti(pg):
+    r = await pg.evaluate("""()=>{const G=__game,Q=G.quad,o={};G.setActive(Q);for(const d of ['left','right']){const n=d==='left'?1:-1,go=(k,s)=>{T.keys(k);for(let i=0;i<s*60;i++)G.update(1/60)};Q.steer=Q.sv=Q.speed=0;go({[d]:1},.1);const nap=Q.steer*n;go({[d]:1},.4);const taysi=Q.steer*n;go({},.6);o[d]=[nap,taysi,Math.abs(Q.steer)]}T.keys();return o}""")
+    for d in ('left', 'right'): ok(.03 < r[d][0] < .12 and r[d][1] > .5 and r[d][2] < .001, f'mönkijän ohjaus väärin: {r}')
+
 @test('summer')
 async def murray_ajaa_sammuu_ja_poksahtaa(pg):
     r = await pg.evaluate("""()=>{const G=__game,M=G.murray,o={};const tap=()=>{G.actPress();G.actRelease()};G.setActive(M);const x=M.x,y=M.y;T.run(.1);T.keys({up:1});T.run(5);o.ulos=[x-M.x>6,Math.abs(M.y-y)<.05];
