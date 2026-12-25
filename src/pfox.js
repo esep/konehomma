@@ -50,7 +50,7 @@ function foxVisit() {                                       // kettu kävelee ru
   for (let k = 0; k < 300; k++) {
     const l = Math.random() < 0.5, band = () => IH * (Math.random() < 0.5 ? 0.08 + Math.random() * 0.22 : 0.7 + Math.random() * 0.22), a = w(l ? -30 : IW + 30, band()), b = w(l ? IW + 30 : -30, band());
     let ok = a[0] > 2 && a[0] < 117 && a[1] > 2 && a[1] < 117 && b[0] > 2 && b[0] < 117 && b[1] > 2 && b[1] < 117;
-    for (let t = 0; ok && t <= 1; t += 0.02) { const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (!foxFree(x, y) || Math.hypot(x - T.x, y - T.y) < FOXC.SHY + 1 || Math.hypot(x - snowMachines[2].x, y - snowMachines[2].y) < FOXC.SHY + 1 || Math.hypot(x - david.x, y - david.y) < FOXC.SHY + 1) ok = false; }
+    for (let t = 0; ok && t <= 1; t += 0.02) { const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (!foxFree(x, y) || Math.hypot(x - T.x, y - T.y) < FOXC.SHY + 1 || snowMachines.slice(2).some(m => Math.hypot(x - m.x, y - m.y) < FOXC.SHY + 1) || Math.hypot(x - david.x, y - david.y) < FOXC.SHY + 1) ok = false; }
     if (!ok) continue;
     F.x = a[0]; F.y = a[1]; F.h = Math.atan2(b[1] - a[1], b[0] - a[0]); F.face = Math.sin(F.h) - Math.cos(F.h) >= 0 ? 1 : -1;
     F.flee = false; F.fleeT = 0; F.stride = 0; F.mv = 0;

@@ -12,7 +12,7 @@ function quadStep(dt) {
     if (smoke.length < 160) smoke.push({ x: Q.x - 1.05 * c - 0.25 * s, y: Q.y - 1.05 * s + 0.25 * c, z: 0.4, vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.25, vz: 0.35 + Math.random() * 0.2, age: 0, life: 0.8 + Math.random() * 0.5, sz: 2, a: 0.4 });
   }
 }
-function quadOut() { return active === quad && quad.x > gX(268) || active === reino && reino.y > HB[0].y1 + 1; }     // mönkijä on ajanut ulos navetasta: eläimet voivat tulla käymään
+function quadOut() { return active === quad && quad.x > gX(268) || active === reino && reino.y > HB[0].y1 + 1 || active === murray && murray.x < gX(70); }     // mönkijä on ajanut ulos navetasta: eläimet voivat tulla käymään
 
 function buildQuad(parts) {
   const Q = quad, K = kit(Q, parts), { W, Dv, box, plate, beam, wheel, lamp } = K, C = QCOL, sv = (a, b, sg) => sg > 0 ? [a, b] : [-b, -a];

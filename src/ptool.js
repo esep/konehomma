@@ -57,7 +57,7 @@ const REAR_R = 2.6, toolCenter = n => { const o = TL[n]; return n === 'blower' ?
 function ringInfo(M = active) {                               // maassa olevat työkalut: rengas ja onko kone kohdalla (vihreä)
   const out = [];
   if (!snowMachines.includes(M)) return out;
-  if (M === reino) return out;                                // leikkuri ei vedä mitään
+  if (M === reino || M === murray) return out;                                // leikkuri ei vedä mitään
   if (M === tractor && !summer) {                             // etutyökalu vaihtuu vain oranssilla traktorilla
     const g = groundFront(), R = TL[g], F = frontPt();
     const fx = R.x + Math.cos(R.h) * 0.3, fy = R.y + Math.sin(R.h) * 0.3;               // etutyökalun rengas on työkalun ympärillä (näkyy kauhan alta)

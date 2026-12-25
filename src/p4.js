@@ -69,6 +69,7 @@ function stopEng(E) {
 function pickEngine() {
   const ok = B => B.idle && B.start && B.run && B.decel;
   if (!ok(SB)) return null;
+  if (active === murray) return engOf('murray', SB, 1.3);
   if (active === reino) return engOf('reino', SB, 1.55);           // pieni leikkurin moottori
   if (scene === 'snow') return active === tractor ? engOf('tractor', SB, 1.0) : active === david ? engOf('david', SB, 0.9) : engOf('quad', SB, 2.1);   // mönkijä: sama ääni paljon korkeampana; David: hieman matalampi
   if (active === truck) return engOf('truck', SB, 0.72);          // heavy diesel: lower
@@ -116,7 +117,7 @@ function soundStep(dt, moving, blow) {
   windStep(dt);
   if (E) recEngine(E, active, dt, blow, excDig); else if (tGain) setG(tGain, 0);
   setG(engG, rec ? 0 : 0.05 + 0.05 * sp + (moving ? 0.03 : 0) + blow * 0.03);
-  engO.frequency.setTargetAtTime((active === truck ? 38 : active === exc ? 41 : active === tractor ? 34 : active === david ? 31 : active === quad ? 92 : active === reino ? 70 : 44) + sp * 22 + (moving ? 10 : 0) + blow * 8, AC.currentTime, 0.1);
+  engO.frequency.setTargetAtTime((active === truck ? 38 : active === exc ? 41 : active === tractor ? 34 : active === david ? 31 : active === quad ? 92 : active === reino ? 70 : active === murray ? 58 : 44) + sp * 22 + (moving ? 10 : 0) + blow * 8, AC.currentTime, 0.1);
   setG(hydG, moving ? 0.035 : 0);
   setG(blowG, blow * 0.42);
   blowF.frequency.setTargetAtTime(380 + 800 * blow, AC.currentTime, 0.2);

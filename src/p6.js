@@ -206,7 +206,7 @@ function updateSnow(dt) {
   aniFrameStart();
   time += dt;
   const T = tractor, D = david, TA = active === T;
-  const Q3 = snowMachines[2];                     // mönkijä tai kesällä Reino
+  const Q3 = snowMachines.indexOf(active) > 2 ? active : snowMachines[2];                     // mönkijä tai kesällä Reino / Murray
   const hideFor = (b, M) => { const m = 2.4, inside = M.x > b.x0 - m && M.x < b.x1 + m && M.y > b.y0 - m && M.y < b.y1 + m;
     const cc = Math.cos(M.h), ss = Math.sin(M.h);
     let hid = inside; if (!hid) for (const u of [-3.4, -1.5, 0, 1.6]) for (const z of [0.4, 1.2, 2.4, 3.4]) if (occByB(b, M.x + u * cc, M.y + u * ss, z)) { hid = true; break; }
@@ -217,7 +217,7 @@ function updateSnow(dt) {
     const dx = Math.min(Math.max(b.x0 - T.x, 0, T.x - b.x1), Math.max(b.x0 - D.x, 0, D.x - b.x1)), dy = Math.min(Math.max(b.y0 - T.y, 0, T.y - b.y1), Math.max(b.y0 - D.y, 0, D.y - b.y1));
     const qd = active === Q3 ? Math.hypot(Math.max(b.x0 - Q3.x, 0, Q3.x - b.x1), Math.max(b.y0 - Q3.y, 0, Q3.y - b.y1)) : 99;
     b.fa = approach(b.fa || 0, Math.min(qd, Math.hypot(dx, dy)) < 20 ? 1 : 0, 4 * dt); }
-  drive(T, dt, TA); drive(D, dt, active === D); drive(Q3, dt, active === Q3); if (summer) summerStep(dt); else quadStep(dt);
+  drive(T, dt, TA); drive(D, dt, active === D); for (const m of snowMachines.slice(2)) drive(m, dt, active === m); if (summer) summerStep(dt); else quadStep(dt);
   chimStep(dt); routeStep(dt);
   foxStep(dt); stagStep(dt);
   const ch0 = T.chute;
@@ -279,7 +279,7 @@ function updateSnow(dt) {
   smokeStep(dt);
   const dMoving = updateDavid(dt);
   if (active === reino) soundStep(dt, reino.lift > 0.02 && reino.lift < 0.98, reino.deck ? 0.22 : 0);      // terien humina kun pöytä on alhaalla
-  else if (active === quad) soundStep(dt, false, 0);
+  else if (active === quad || active === murray) soundStep(dt, false, 0);
   else soundStep(dt, TA ? moving : dMoving, (TA ? T : D).rpm * (0.4 + 0.6 * Math.min(1, Math.abs((TA ? T : D).speed) / 2.2)));
   if (!summer) snowfallStep(dt);
   followCam(dt);
