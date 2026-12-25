@@ -321,14 +321,7 @@ const BANG = { n: 0, T: 2 };                                   // n = poksahduks
 function murrayKey() {                                         // sammutettuna ei voi ajaa; uusi käynnistys ennen poksahdusta peruu sen
   const M = murray; M.off = !M.off; M.pop = M.off ? BANG.T : 0; if (!M.off) crank();
 }
-function bangSnd() {                                           // jälkisytytys: terävä paukku + matala tömähdys
-  if (!AC) return; const t = AC.currentTime, len = Math.floor(AC.sampleRate * 0.35), b = AC.createBuffer(1, len, AC.sampleRate), d = b.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / AC.sampleRate * 16);
-  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; f.type = 'lowpass'; f.frequency.setValueAtTime(3200, t); f.frequency.exponentialRampToValueAtTime(260, t + 0.22);
-  g.gain.setValueAtTime(0.85, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.34); s.connect(f).connect(g).connect(master); s.start(t);
-  const o = AC.createOscillator(), h = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.2);
-  h.gain.setValueAtTime(0.8, t); h.gain.exponentialRampToValueAtTime(0.001, t + 0.28); o.connect(h).connect(master); o.start(t); o.stop(t + 0.3);
-}
+function bangSnd() { oneShot('poks', 0.9); }                   // jälkisytytys: small-explosion-103931 (snd_tool.js)
 function murrayStep(dt) {
   const M = murray, c = Math.cos(M.h), s = Math.sin(M.h), px = M.x + 0.95 * c + 0.52 * s, py = M.y + 0.95 * s - 0.52 * c, sp = Math.abs(M.speed);     // pakoputki keulan oikealla kyljellä
   const smk = (k, z) => { if (smoke.length < 160) smoke.push({ x: px, y: py, z, vx: s * 0.5 * k + (Math.random() - 0.5) * 0.4 * k, vy: -c * 0.5 * k + (Math.random() - 0.5) * 0.4 * k, vz: 0.35 + Math.random() * 0.4 * k, age: 0, life: 0.8 + Math.random() * 0.7 * k, sz: 1.5 + 2 * k, a: 0.35 + 0.25 * k }); };

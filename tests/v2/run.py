@@ -153,7 +153,7 @@ for lv, seeds in (('yard', (1, 2, 3, 4)), ('snow', (2, 3, 4, 15)), ('summer', (1
 
 @test('summer', frozen=False)
 async def paaskyjen_aanet(pg):
-    await pg.wait_for_function("__game.rsnd()[3].filter(k=>k.startsWith('paasky')).length===5", timeout=20000)
+    await pg.wait_for_function("__game.rsnd()[3].filter(k=>k.startsWith('paasky')||k==='poks').length===6", timeout=20000)
     n = await pg.evaluate("()=>{const G=__game;Math.random=(r=>()=>r()*.999)(Math.random);const a=G.SWSND.n;T.run(60);return G.SWSND.n-a}")
     ok(5 <= n <= 20, f'pääskyjen ääniä {n} minuutissa')
 
