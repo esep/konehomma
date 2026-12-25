@@ -132,7 +132,7 @@ function render() {
       const b = t.t === 'b';
       { const spr = summer ? summerTree(t) : b ? BARE_L : spruceFor(t), sc = t.s * (b ? 1.0 : 1.05); parts.push({ k: depth([t.x, t.y, 0.2]), deco: { p: [t.x, t.y], spr, ax: spr.width * sc / 2, ay: (spr.height - 4) * sc, sc } }); }
     }
-    for (const st of STONES) { const q = P([st.x, st.y, 0]); if (q[0] < -180 || q[0] > IW + 180 || q[1] < -120 || q[1] > IH + 120) continue; const s = stoneSprite(st, winter); parts.push({ k: st.x + st.y + 0.3, deco: { p: [st.x, st.y], spr: s.c, ax: s.ox, ay: s.oy, sc: 1 } }); }
+    for (const st of STONES) { if (st.only === 'g' || st.on === off) continue; const q = P([st.x, st.y, 0]); if (q[0] < -180 || q[0] > IW + 180 || q[1] < -120 || q[1] > IH + 120) continue; const s = stoneSprite(st, winter); parts.push({ k: st.x + st.y + 0.3, deco: { p: [st.x, st.y], spr: s.c, ax: s.ox, ay: s.oy, sc: 1 } }); }
     for (const list of [MINT, MPARTS]) for (const mp of list) {
       if (mp.on === off || mp.chim && CHIM.a < 0.02) continue;
       if (mp.bi !== undefined) { const ca = HB[mp.bi].a; if (mp.vis === 'full' || mp.vis === 'roof' ? ca > 0.5 : ca <= 0.5) continue; mp._fa = mp.side === 'W' && active.x < HB[mp.bi].x0 || mp.side === 'N' && active.y < HB[mp.bi].y0; }   // a far wall is see-through when the tractor is outside it

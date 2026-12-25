@@ -142,7 +142,11 @@ const BLOOMS = [], SUM_OBST = [];                             // BLOOMS: kukkasp
   }
   // iso kukkapenkki: kivireunus ja kukkarivit
   const R = rng(5);
-  for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283, x = BED.x + Math.cos(a) * BED.rx * 1.04, y = BED.y + Math.sin(a) * BED.ry * 1.04, r = 0.15 + R() * 0.07, g = 150 + R() * 40; wbox(x - r, y - r, 0, x + r, y + r, 0.2 + R() * 0.1, [g, g, g - 6], x + y + 0.1, 0.5, 's'); }
+  { const Q = rng(91), ring = [], n = 34;                    // reunuskivet samaa tyyliä kuin joen kivikasa: jokainen omana kuvanaan (syvyysjärjestys kukkiin), naapurit varjostavat, yhteinen varjo maahan
+    let per = 0; const at = u => [Math.cos(u) * BED.rx * 1.06, Math.sin(u) * BED.ry * 1.06], ds = u => Math.hypot(...at(u).map((v, i) => at(u + 0.01)[i] - v)); for (let u = 0; u < 6.283; u += 0.01) per += ds(u);
+    for (let u = 0, acc = 0, next = 0; u < 6.283 && ring.length < n; u += 0.01) { if (acc >= next) { const [x, y] = at(u), r = 0.2 + Q() * 0.08; ring.push(mkStone(Q, x + (Q() - 0.5) * 0.08, y + (Q() - 0.5) * 0.08, r * 0.5, r)); next += per / n; } acc += ds(u); }
+    STONES.push({ x: BED.x, y: BED.y, list: ring, on: 's', only: 'g' });
+    for (const s of ring) { const rel = o => Object.assign({}, o, { x: o.x - s.x, y: o.y - s.y }); STONES.push({ x: BED.x + s.x, y: BED.y + s.y, list: [rel(s)], occ: ring.filter(o => Math.hypot(o.x - s.x, o.y - s.y) < 1.1).map(rel), on: 's', only: 'c' }); } }
   for (let i = -3; i <= 3; i++) for (let e = -5; e <= 5; e++) { const x = BED.x + i * 0.42 + (R() - 0.5) * 0.12, y = BED.y + e * 0.48 + (i & 1) * 0.24 + (R() - 0.5) * 0.12; if (inBed(x, y, 0.88)) BLOOMS.push({ x, y, z: 0, s: (Math.abs(e + 12) + (i & 1) * 3) % 6, sc: 1.5, k: x + y + 0.25, bed: true }); }
   for (const r of BERRY) {
     const n = Math.round((r.y1 - r.y0) / 0.52);
@@ -174,7 +178,7 @@ function setSeason(su) {
   if (LAYERS[nw]) {
     ({ groundS, topC, sideC, banksC, snowTop, snowSide, topX, sideX, bctx, bankN, shadC } = LAYERS[nw]);
     const S = SAVED[nw]; seasonObjs().forEach((o, i) => Object.assign(o, S.o[i])); BAGS = S.bags; RT.shown = -1; routeBarSet(); syncObst();
-  } else { initSnow(); stashLayers(); }
+  } else { initSnow(); stashLayers(); for (const s of STONES) if (s.on !== (su ? 'w' : 's')) stoneSprite(s, !su); }      // kivet valmiiksi latausruudun aikana
 }
 const START_R = { x: gX(-85) + 1.55, y: gY(612) + 2.2, h: Math.PI / 2 };     // Reino Hallin perällä pohjoisseinän puolella, Fiat edessä etelän puolella: kumpikin pääsee suoraan ulos ovesta
 const START_F = { x: gX(-44) - 2.0, y: START_S.y, h: Math.PI / 2 };

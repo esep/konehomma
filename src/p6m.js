@@ -440,14 +440,15 @@ for (const o of SNOW_OBST) if (o.rot) { o.h = Math.PI / 2; delete o.rot; }
 }
 /* ---- kivikasa joen rannassa: jokainen kivi on kallistettu ellipsoidi, kuva lasketaan pikseli kerrallaan (muotovalo, kivien varjot toisiinsa, tummat raot) ----
    Pudotus: isoimmat ensin, kukin kivi hakeutuu matalimpaan koloon. Muutama pikkukivi on vierinyt joelle päin. */
-const STONES = [];                                         // { x, y (paikka), list (kivet, suhteessa paikkaan) }
-{
-  const X = gX(290), Y = gY(630), R = rng(77), mk = (x, y, z, r) => {
+const STONES = [];                                         // { x, y (paikka), list (kivet, suhteessa paikkaan) }; valinnaiset: occ = varjostavat naapurit, on = 's' vain kesällä, only = 'c' pelkkä kivi | 'g' pelkkä varjo
+function mkStone(R, x, y, z, r) {
     const th = R() * 6.283, tl = (R() - 0.5) * 0.7, ta = R() * 6.283, a = r * (1 + R() * 0.32), b = r * (0.82 + R() * 0.2), c = r * (0.62 + R() * 0.2), ct = Math.cos(th), st = Math.sin(th);
     const n = [Math.sin(tl) * Math.cos(ta), Math.sin(tl) * Math.sin(ta), Math.cos(tl)]; let u = [ct - n[0] * (ct * n[0] + st * n[1]), st - n[1] * (ct * n[0] + st * n[1]), -n[2] * (ct * n[0] + st * n[1])]; const ul = Math.hypot(...u); u = u.map(v => v / ul);
     const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
     return { x, y, z, r, m: [...u.map(q => q / a), ...v.map(q => q / b), ...n.map(q => q / c)], t: [[150, 150, 152], [134, 138, 146], [164, 156, 146], [120, 122, 128], [158, 138, 130], [172, 170, 164]][(R() * 6) | 0], s: (R() * 999) | 0 };
-  };
+  }
+{
+  const X = gX(290), Y = gY(630), R = rng(77), mk = (x, y, z, r) => mkStone(R, x, y, z, r);
   const heap = [], N = 64;
   for (let i = 0; i < N; i++) {
     const r = i < 14 ? 0.5 + R() * 0.17 : i < 40 ? 0.33 + R() * 0.13 : 0.17 + R() * 0.11; let best = null;
@@ -471,7 +472,7 @@ function stoneSprite(S, win) {                                // { c: kivet, g: 
   const V = [1, 1, TH / ZH], ll = Math.hypot(0.16, 0.45, 1), L = [0.16 / ll, -0.45 / ll, 1 / ll];   // katsoja ja valo (sama suunta kuin rakennusten varjoilla)
   const cast = (o, d, far) => {                                // far: kauimmainen osuma (lähinnä katsojaa), muuten onko yhtään estettä edessä
     let bt = -1e9, bs = null;
-    for (const s of S.list) {
+    for (const s of far ? S.list : S.occ || S.list) {
       const m = s.m, x = o[0] - s.x, y = o[1] - s.y, z = o[2] - s.z, p0 = m[0] * x + m[1] * y + m[2] * z, p1 = m[3] * x + m[4] * y + m[5] * z, p2 = m[6] * x + m[7] * y + m[8] * z;
       const q0 = m[0] * d[0] + m[1] * d[1] + m[2] * d[2], q1 = m[3] * d[0] + m[4] * d[1] + m[5] * d[2], q2 = m[6] * d[0] + m[7] * d[1] + m[8] * d[2];
       const A = q0 * q0 + q1 * q1 + q2 * q2, B = p0 * q0 + p1 * q1 + p2 * q2, C = p0 * p0 + p1 * p1 + p2 * p2 - 1, D = B * B - A * C; if (D <= 0) continue;
@@ -500,7 +501,7 @@ function stoneSprite(S, win) {                                // { c: kivet, g: 
   }
   c.getContext('2d').putImageData(ci, 0, 0); g.getContext('2d').putImageData(gi, 0, 0); return S[key] = { c, g, ox, oy: up };
 }
-function drawStoneShadows() { for (const S of STONES) { const q = P([S.x, S.y, 0]); if (q[0] < -180 || q[0] > IW + 180 || q[1] < -120 || q[1] > IH + 120) continue; const s = stoneSprite(S, !summer); ctx.drawImage(s.g, q[0] - s.ox, q[1] - s.oy); } }
+function drawStoneShadows() { for (const S of STONES) { if (S.only === 'c' || S.on === (summer ? 'w' : 's')) continue; const q = P([S.x, S.y, 0]); if (q[0] < -180 || q[0] > IW + 180 || q[1] < -120 || q[1] > IH + 120) continue; const s = stoneSprite(S, !summer); ctx.drawImage(s.g, q[0] - s.ox, q[1] - s.oy); } }
 const TREES = [];
 {
   const R = rng(11), add = (X, Y, t, obst) => {
