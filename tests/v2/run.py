@@ -66,6 +66,30 @@ async def monkija_ja_karry_eivat_jumitu(pg):
     r = await pg.evaluate("""sd=>{const G=__game,Q=G.quad,R=G.TL.trailer;T.rnd(sd);const r=Math.random;G.setActive(Q);Q.x=G.gX(300);T.run(.1);G.swapRear(Q,'trailer');const ok=Q.rr,st=[];let t=0,seen=new Set;while(t<480){const u=r()<.7;T.keys({up:u,down:!u,left:r()<.3,right:r()<.3});const s=.5+r()*2.5;T.run(s);t+=s;seen.add((Q.x/10|0)+','+(Q.y/10|0));if(r()<.25){const x=Q.x,y=Q.y;let mx=0;for(let k=0;k<4&&mx<.4;k++)for(const o of [{up:1},{down:1},{up:1,left:1},{down:1,left:1},{up:1,right:1},{down:1,right:1}]){T.keys(o);for(let i=0;i<90;i++){G.update(1/60);mx=Math.max(mx,Math.hypot(Q.x-x,Q.y-y))}}if(mx<.4){st.push([Q.x,Q.y,Q.h,R.h,mx].map(v=>+v.toFixed(2)));if(st.length>1)break}}}return{ok,alue:seen.size,st}}""", 2)
     ok(r['ok'] == 'trailer' and not r['st'], f'mönkijä jumissa kärryn kanssa: {r}')
 
+# ---- Mikkolan kesä ----
+@test('summer')
+async def reino_leikkaa_ruohon_ja_poyta_nousee(pg):
+    r = await pg.evaluate("""()=>{const G=__game,R=G.reino,o={};G.setActive(R);const y0=R.y;T.keys({up:1});T.run(9);T.keys();T.run(1);o.ulos=R.y-y0;o.kolari=G.bumpN();
+      const put=(wx,wy)=>{R.x=G.gX(wy);R.y=G.gY(wx);R.h=0;R.steer=0;R.speed=0},ruoho=()=>{let n=0;for(let k=-2;k<=2;k++)for(let u=3;u<6;u+=.5)if(G.snowAt(R.x+u-8,R.y+k*.4))n++;return n};
+      put(560,215);T.keys({up:1});T.run(3.6);o.x=R.x-G.gX(215);T.keys();G.actPress();G.actRelease();T.run(1);o.lift=R.lift;
+      const at=(wx,wy)=>G.snowAt(G.gX(wy),G.gY(wx));o.lyhyt=!at(560,240)&&!at(564,240)&&at(560,205)&&at(575,240);
+      put(590,215);T.keys({up:1});T.run(3);T.keys();o.pitka=at(590,240);G.render();return o}""")
+    ok(r['ulos'] > 15 and not r['kolari'], f'Reino ei pääse hallista suoraan ajamalla: {r}'); ok(r['lyhyt'] and r['lift'] == 1 and r['pitka'], f'leikkuu väärin: {r}')
+
+@test('summer')
+async def fiat_vie_multaa(pg):
+    r = await pg.evaluate("""()=>{const G=__game,F=G.tractor,o={fr:F.fr,rr:F.rr,kone:G.snowMachines.map(m=>m.kind).join(),renkaat:G.ringInfo(F).map(r=>r.n).join(),win:[]};const tap=()=>{G.actPress();T.run(.05);G.actRelease()};
+      for(const z of G.SOIL)for(let k=0;k<2;k++){F.x=G.MULTA.x;F.y=G.MULTA.y+6;F.h=-Math.PI/2;F.speed=F.steer=0;T.keys({up:1});T.run(4);T.keys();o.load=F.load;o.gap=F.y-G.MULTA.y;tap();T.run(1.5);
+        F.x=z.x-5.5*(z.id==='penkki');F.y=z.y+5.5*(z.id!=='penkki');F.h=z.id==='penkki'?0:-Math.PI/2;F.speed=0;T.keys({up:1});for(let i=0;i<200&&Math.hypot(F.x-z.x,F.y-z.y)>3;i++)T.run(1/60);T.keys();T.run(.5);tap();T.run(4);o.win.push([Math.round(z.amt),z.done,G.RT.win>=0]);tap();T.run(9);G.render()}return o}""")
+    ok(r['fr'] == 'bucket' and r['rr'] is None and r['kone'] == 'tractor,david,reino' and r['renkaat'] == 'trailer', f'kesän kalusto väärin: {r}')
+    ok(r['load'] == 60 and r['gap'] > 2.5, f'kauha ei täyty kasasta: {r}'); ok([w[1:] for w in r['win']] == [[False, False], [True, True]] * 2, f'multa ei kerry: {r}')
+
+@test('summer')
+async def kentat_sailyvat_vaihdossa(pg):
+    r = await pg.evaluate("""()=>{const G=__game,o=[];G.tractor.x+=5;const x=G.tractor.x;G.setScene('snow');T.run(1);G.render();o.push(G.summer,G.tractor.fr,G.tractor.rr,G.snowMachines[2].kind,Math.abs(G.tractor.x-x)>4);G.TL.trailer.load=9;const b=G.BAGS()[0];
+      G.setScene('yard');T.run(.5);G.render();G.setScene('summer');T.run(.1);G.render();o.push(G.summer,G.tractor.fr,Math.abs(G.tractor.x-x)<.1,G.TL.trailer.load);G.setScene('snow');o.push(G.TL.trailer.load,G.BAGS()[0]===b,G.tractor.fr,G.TL.blower.own===G.tractor);G.render();return o}""")
+    ok(r == [False, 'plate', 'blower', 'quad', True, True, 'bucket', True, 0, 9, True, 'plate', True], f'kenttien tila sekoittuu: {r}')
+
 CHASE = """([kind,tow,ani])=>{const G=__game,M=G[kind],F=G[ani],O=G[ani==='FOX'?'STAG':'FOX'],R=G.TL.trailer;T.rnd(3);G.setActive(M);const r=Math.random;let min=9,dist=0;
  const free=()=>{for(;;){const x=30+r()*55,y=30+r()*65;let k=1;for(let a=-4;a<=4&&k;a++)for(let b=-4;b<=4&&k;b++)if(!G.foxFree(x+a,y+b))k=0;if(k)return[x,y]}};
  const gap=(o,q)=>{const c=Math.cos(o.h),s=Math.sin(o.h),u=(F.x-o.x)*c+(F.y-o.y)*s,v=-(F.x-o.x)*s+(F.y-o.y)*c;return Math.hypot(Math.max(q[0]-u,0,u-q[1]),Math.max(Math.abs(v)-q[2],0))};
@@ -84,16 +108,20 @@ for ani, name, gap in (('FOX', 'kettuun', .7), ('STAG', 'hirveen', 1.45)):
         ei_voi_ajaa.__name__ = f'{name}_ei_voi_ajaa_{kind}' + ('_karry' if tow else '')
         TESTS.append((ei_voi_ajaa, 'snow', True, {}))
 
+async def ei_voi_ajaa_reino(pg):
+    r = await pg.evaluate(CHASE, ['reino', 0, 'FOX']); ok(r['min'] > .7, f'Reino tuli liian lähelle kettua: {r}'); ok(r['dist'] > 100, f'Reino ei pääse liikkeelle: {r}')
+TESTS.append((ei_voi_ajaa_reino, 'summer', True, {}))
+
 RANDOM = """a=>{const [snow,seed,mins]=a,G=__game;T.rnd(seed);const R=Math.random,ms=snow?G.snowMachines:G.machines,stuck=[];let t=0;
  while(t<mins*60){if(R()<.12)G.setActive(ms[R()*ms.length|0]);const u=R()<.7;T.keys({up:u,down:!u,left:R()<.3,right:R()<.3,swl:R()<.15,swr:R()<.15});
   if(R()<.35){G.actPress();T.run(R()<.15?2.4:.13);G.actRelease()}const s=.5+R()*2;T.run(s);t+=s;
   for(const m of ms)if(!isFinite(m.x+m.y+m.h))return{nan:m.kind};
   if(R()<.2){const m=G.active,x=m.x,y=m.y;let mx=0;for(let k=0;k<4&&mx<.4;k++)for(const o of [{up:1},{down:1},{up:1,left:1},{down:1,left:1},{up:1,right:1},{down:1,right:1}]){T.keys(o);for(let i=0;i<90;i++){G.update(1/60);mx=Math.max(mx,Math.hypot(m.x-x,m.y-y))}}if(mx<.4){stuck.push([m.kind,m.x,m.y,m.h,mx,ms.concat(G.CR,G.HOLES.filter(h=>!h.done)).filter(o=>o!==m&&Math.hypot(o.x-m.x,o.y-m.y)<5).map(o=>(o.kind||(o.cap?'hole':'CR'))+' '+o.x.toFixed(1)+','+o.y.toFixed(1)).join(' | ')]);if(stuck.length>2)return{stuck}}}}
  T.keys();G.render();return{stuck,holes:G.HOLES.length,balls:G.balls.length}}"""
-for lv, seeds in (('yard', (1, 2, 3, 4)), ('snow', (2, 3, 4, 15))):
+for lv, seeds in (('yard', (1, 2, 3, 4)), ('snow', (2, 3, 4, 15)), ('summer', (1, 2, 3, 4))):
     for seed in seeds:
         async def satunnaisajo(pg, lv=lv, seed=seed):
-            r = await pg.evaluate(RANDOM, [lv == 'snow', seed, 8])
+            r = await pg.evaluate(RANDOM, [lv != 'yard', seed, 8])
             ok('nan' not in r and not r['stuck'], f'kone jumissa tai rikki: {r}')
         satunnaisajo.__name__ = f'satunnaisajo_{lv}_{seed}'
         TESTS.append((satunnaisajo, lv, True, {}))

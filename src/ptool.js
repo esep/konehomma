@@ -57,7 +57,8 @@ const REAR_R = 2.6, toolCenter = n => { const o = TL[n]; return n === 'blower' ?
 function ringInfo(M = active) {                               // maassa olevat työkalut: rengas ja onko kone kohdalla (vihreä)
   const out = [];
   if (!snowMachines.includes(M)) return out;
-  if (M === tractor) {                                        // etutyökalu vaihtuu vain oranssilla traktorilla
+  if (M === reino) return out;                                // leikkuri ei vedä mitään
+  if (M === tractor && !summer) {                             // etutyökalu vaihtuu vain oranssilla traktorilla
     const g = groundFront(), R = TL[g], F = frontPt();
     const fx = R.x + Math.cos(R.h) * 0.3, fy = R.y + Math.sin(R.h) * 0.3;               // etutyökalun rengas on työkalun ympärillä (näkyy kauhan alta)
     const df = Math.hypot(F[0] - fx, F[1] - fy);
@@ -270,8 +271,8 @@ function toolWork(dt, L2W) {
     T.bclr += T.speed * dt;
     while (T.bclr >= 0.1) {
       T.bclr -= 0.1;
-      const had = [-0.6, 0, 0.6].some(v => snowAt(...L2W(3.3, v)));
-      snowCut(T.x, T.y, T.h, 2.4, 3.1, -BK_HW, BK_HW, 0);
+      const had = [-0.6, 0, 0.6].some(v => (summer ? looseSoil : snowAt)(...L2W(summer ? 2.9 : 3.3, v)));      // kesällä vain irtomultaa, ei ruohoa
+      if (!summer) snowCut(T.x, T.y, T.h, 2.4, 3.1, -BK_HW, BK_HW, 0);
       clearBanks(T.x, T.y, T.h, 2.4, 3.1, -BK_HW, BK_HW);
       if (had) T.load = Math.min(LMAX, T.load + 1.4);
     }
@@ -378,7 +379,7 @@ function trailerParts(K, parts, R, hitched) {
   }
   bb(1.1, 0.86, 0.66, 1.12, 0.03, 0.03, OD, 0.03); bb(1.1, -0.86, 0.66, 1.12, 0.03, 0.03, OD, 0.03);
   const fr = Math.min(1, R.load / TRL_MAX);
-  bb(1.1, 0, 0.12 + (0.04 + 0.5 * fr) / 2 + 0.01, 1.0, 0.76, (0.04 + 0.5 * fr) / 2, [238, 243, 250], 0.04);   // lumi lavalla (tyhjänä ohut kerros)
+  if (!summer || R.load > 0) bb(1.1, 0, 0.12 + (0.04 + 0.5 * fr) / 2 + 0.01, 1.0, 0.76, (0.04 + 0.5 * fr) / 2, summer ? SOILC : [238, 243, 250], 0.04);   // lumi lavalla (tyhjänä ohut kerros)
 }
 
 /* ---- maassa olevat työkalut ja kärry (piirretään traktorin jälkeen) ---- */

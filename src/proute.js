@@ -38,6 +38,7 @@ function routeBarSet() {
 
 function routeStep(dt) {
   if (RT.win >= 0) { celebStep(dt); return; }
+  if (summer) { RT.win = -1; return; }              // kesällä ei ole aurausreittiä, vain ilotulitus
   if (RT.win === -2) {                              // reitti on valmis: nollaus vasta kun traktori on takaisin hallissa
     if (RT.done < RT.n) RT.win = -1;                // ilotulitus tulikin halkosäkeistä (pdavid.js): reitti jatkuu normaalisti
     else {
@@ -59,6 +60,7 @@ function routeStep(dt) {
 
 // katkoviiva maassa: tumma reunus, sen päällä punaiset (ajamatta) ja vihreät (ajetut) viivat
 function drawRoute() {
+  if (summer) return;
   document.body.classList.toggle('davidmode', active !== tractor);   // reitti ja palkki kuuluvat lumilinkotraktorille: piilossa kun David valittuna
   if (active !== tractor) return;
   const o = newPath(), r = newPath(), g = newPath();

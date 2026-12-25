@@ -19,7 +19,7 @@ function stagVisit(force, auto) {                           // force: tulee vase
   const S = STAG, T = tractor, w = (sx, sy) => { const u = (sx - OX - GW / 2) / (TW / 2), v = (sy - OY) / (TH / 2); return [(v - u) / 2, (v + u) / 2]; };
   S.idle = 0; S.nextAt = 55 + Math.random() * 50;
   let relax = false;                                        // H-näppäimellä: jos ei löydy reittiä koneiden väistämisellä, yritetään ilman sitä
-  const clear = (a, b) => { for (let t = 0; t <= 1; t += 0.02) { const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (!stagFree(x, y) || (!relax && (Math.hypot(x - T.x, y - T.y) < STAGC.SHY + 1 || Math.hypot(x - quad.x, y - quad.y) < STAGC.SHY + 1 || Math.hypot(x - david.x, y - david.y) < STAGC.SHY + 1))) return false; } return true; };
+  const clear = (a, b) => { for (let t = 0; t <= 1; t += 0.02) { const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (!stagFree(x, y) || (!relax && (Math.hypot(x - T.x, y - T.y) < STAGC.SHY + 1 || Math.hypot(x - snowMachines[2].x, y - snowMachines[2].y) < STAGC.SHY + 1 || Math.hypot(x - david.x, y - david.y) < STAGC.SHY + 1))) return false; } return true; };
   const inw = p => p[0] > 2 && p[0] < 117 && p[1] > 2 && p[1] < 117;
   for (let k = 0; k < (force && !auto ? 800 : 400); k++) {           // tulo: alareuna tai vasen reuna -> syöntipaikka ruudulla -> poistuminen yläreunasta tai oikealta
     if (k === 400) relax = true;
@@ -143,6 +143,7 @@ function drawStagGround() {                                 // kaviojäljet ja v
     const q = P([S.x, S.y, 0]); ctx.save(); ctx.globalAlpha = 0.26; ctx.fillStyle = '#22304a';
     ctx.beginPath(); ctx.ellipse(q[0] + 7, q[1] + 1, 21, 6, 0, 0, 7); ctx.fill(); ctx.restore();
   }
+  if (summer) return;                                       // ei jälkiä nurmella
   for (const p of STAGPR) {
     const f = p.a < STAGC.LIFE - STAGC.FADE ? 1 : Math.max(0, (STAGC.LIFE - p.a) / STAGC.FADE), q = P([p.x, p.y, 0]);
     const sx = Math.sin(p.h) - Math.cos(p.h), sy = (Math.cos(p.h) + Math.sin(p.h)) * 0.5, k = Math.abs(sx) > Math.abs(sy) ? (sx > 0 ? 2 : 3) : (sy > 0 ? 1 : 0);

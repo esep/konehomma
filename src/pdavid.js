@@ -231,6 +231,9 @@ function drawDavidGuide() {
     if (bd >= 1e9) return;
   }
   if (Math.hypot(tx - D.x, ty - D.y) < near) return;
+  guideArrow(D, tx, ty);
+}
+function guideArrow(D, tx, ty) {                                        // keltainen nuoli koneen D vieressä kohti pistettä (myös Fiatin multa-ajossa, psummer.js)
   const q0 = P([D.x, D.y, 1.6]), q1 = P([tx, ty, 1.6]);
   let dx = q1[0] - q0[0], dy = q1[1] - q0[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
   const r = 62 + Math.sin(time * 6) * 4, ax = q0[0] + dx * r, ay = q0[1] + dy * r - 14, an = Math.atan2(dy, dx);

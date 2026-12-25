@@ -52,7 +52,7 @@ function bump(sp) {                                  // törmäys: kone pysähty
   s.connect(g).connect(master); s.start(t);
 }
 const ENG = {}, EXB = {}; let curEng = null, excDig = false;
-function engOf(id, bank, pitch) { return ENG[id] || (ENG[id] = { id, bank, pitch, gm: id === 'exc' ? 1.45 : id === 'quad' ? 0.75 : 1, st: 'idle', T: 0, still: 0, noDig: 0, ramp: 0, now: null }); }
+function engOf(id, bank, pitch) { return ENG[id] || (ENG[id] = { id, bank, pitch, gm: id === 'exc' ? 1.45 : id === 'quad' ? 0.75 : id === 'reino' ? 0.8 : 1, st: 'idle', T: 0, still: 0, noDig: 0, ramp: 0, now: null }); }
 function tPlay(E, name, loop, fade) {
   const b = E.bank[name]; if (!b) return;
   const s = AC.createBufferSource(); s.buffer = b; s.loop = loop; s.playbackRate.value = E.pitch;
@@ -69,6 +69,7 @@ function stopEng(E) {
 function pickEngine() {
   const ok = B => B.idle && B.start && B.run && B.decel;
   if (!ok(SB)) return null;
+  if (active === reino) return engOf('reino', SB, 1.55);           // pieni leikkurin moottori
   if (scene === 'snow') return active === tractor ? engOf('tractor', SB, 1.0) : active === david ? engOf('david', SB, 0.9) : engOf('quad', SB, 2.1);   // mönkijä: sama ääni paljon korkeampana; David: hieman matalampi
   if (active === truck) return engOf('truck', SB, 0.72);          // heavy diesel: lower
   if (active === loader) return engOf('loader', SB, 1.22);        // wheel loader: higher
@@ -115,7 +116,7 @@ function soundStep(dt, moving, blow) {
   windStep(dt);
   if (E) recEngine(E, active, dt, blow, excDig); else if (tGain) setG(tGain, 0);
   setG(engG, rec ? 0 : 0.05 + 0.05 * sp + (moving ? 0.03 : 0) + blow * 0.03);
-  engO.frequency.setTargetAtTime((active === truck ? 38 : active === exc ? 41 : active === tractor ? 34 : active === david ? 31 : active === quad ? 92 : 44) + sp * 22 + (moving ? 10 : 0) + blow * 8, AC.currentTime, 0.1);
+  engO.frequency.setTargetAtTime((active === truck ? 38 : active === exc ? 41 : active === tractor ? 34 : active === david ? 31 : active === quad ? 92 : active === reino ? 70 : 44) + sp * 22 + (moving ? 10 : 0) + blow * 8, AC.currentTime, 0.1);
   setG(hydG, moving ? 0.035 : 0);
   setG(blowG, blow * 0.42);
   blowF.frequency.setTargetAtTime(380 + 800 * blow, AC.currentTime, 0.2);
@@ -136,10 +137,11 @@ function wheelDust(m, snow) {                // pyöristä nousee pölyä: hieka
   for (const w of m.wheels) {
     if (Math.random() > Math.min(0.85, sp * 0.3)) continue;
     const wx = m.x + w[0] * c - w[1] * s, wy = m.y + w[0] * s + w[1] * c;
-    if (snow) { if (!snowAt(wx, wy)) continue; }
+    if (summer && snow) { if (Math.random() < 0.5 || !dryAt(wx, wy)) continue; }     // kesä: hiekkatie pölisee, nurmi ei
+    else if (snow) { if (!snowAt(wx, wy)) continue; }
     else { roadAt(wx, wy); if (RD < HW + 0.05 || gEdge(wx, wy) < 0.2) continue; }
     puff(wx, wy, 0.12, dr * c * sp * 0.12 + (Math.random() - 0.5) * 0.3, dr * s * sp * 0.12 + (Math.random() - 0.5) * 0.3, 0.25 + Math.random() * 0.3,
-      2 + Math.random() * 1.5, 0.8 + Math.random() * 0.6, snow ? 0.7 : 0.75, snow ? 1 : 0);
+      2 + Math.random() * 1.5, 0.8 + Math.random() * 0.6, snow ? summer ? 0.4 : 0.7 : 0.75, snow && !summer ? 1 : 0);
   }
 }
 function spinDust(m, dt) {                   // tyhjää pyörivät takarenkaat sinkoavat lunta taakse

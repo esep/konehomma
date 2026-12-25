@@ -103,6 +103,6 @@ const PF = (() => {
   };
   addEventListener('keydown', e => { if (e.key === 'i' || e.key === 'I') { o.show(!o.vis); } });
   if (q.has('perf')) o.show(true);
-  if (o.go) addEventListener('load', () => setTimeout(() => { try { startLevel(o.go === 'snow' ? 'snow' : 'yard'); } catch (e) { pr('GOERR ' + e); } }, 200));
+  if (o.go) addEventListener('load', () => setTimeout(() => { try { startLevel(o.go === 'snow' || o.go === 'summer' ? o.go : 'yard'); } catch (e) { pr('GOERR ' + e); } }, 200));
   return o;
 })();

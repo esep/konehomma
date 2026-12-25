@@ -15,6 +15,7 @@ function foxPath() {                                        // Hallin koillisnur
 const FOX_EXIT = [[64, 40, 0], [63.5, 27, 0], [63.5, -8, 0]];   // Talolta länteen metsän väliin ja pois kartalta
 
 function foxFree(x, y) {
+  if (summer && soilNear(x, y)) return false;
   for (const f of footU) if (x > f[0] - 0.9 && x < f[2] + 0.9 && y > f[1] - 0.9 && y < f[3] + 0.9) return false;
   for (const o of SNOW_OBST) {                              // seinät, puut ja kivet: suorakaide kääntyneenä suuntaan o.h (kuten traktorin törmäys)
     const c = Math.cos(o.h || 0), s = Math.sin(o.h || 0), u = (x - o.x) * c + (y - o.y) * s, v = -(x - o.x) * s + (y - o.y) * c;
@@ -49,7 +50,7 @@ function foxVisit() {                                       // kettu kävelee ru
   for (let k = 0; k < 300; k++) {
     const l = Math.random() < 0.5, band = () => IH * (Math.random() < 0.5 ? 0.08 + Math.random() * 0.22 : 0.7 + Math.random() * 0.22), a = w(l ? -30 : IW + 30, band()), b = w(l ? IW + 30 : -30, band());
     let ok = a[0] > 2 && a[0] < 117 && a[1] > 2 && a[1] < 117 && b[0] > 2 && b[0] < 117 && b[1] > 2 && b[1] < 117;
-    for (let t = 0; ok && t <= 1; t += 0.02) { const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (!foxFree(x, y) || Math.hypot(x - T.x, y - T.y) < FOXC.SHY + 1 || Math.hypot(x - quad.x, y - quad.y) < FOXC.SHY + 1 || Math.hypot(x - david.x, y - david.y) < FOXC.SHY + 1) ok = false; }
+    for (let t = 0; ok && t <= 1; t += 0.02) { const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (!foxFree(x, y) || Math.hypot(x - T.x, y - T.y) < FOXC.SHY + 1 || Math.hypot(x - snowMachines[2].x, y - snowMachines[2].y) < FOXC.SHY + 1 || Math.hypot(x - david.x, y - david.y) < FOXC.SHY + 1) ok = false; }
     if (!ok) continue;
     F.x = a[0]; F.y = a[1]; F.h = Math.atan2(b[1] - a[1], b[0] - a[0]); F.face = Math.sin(F.h) - Math.cos(F.h) >= 0 ? 1 : -1;
     F.flee = false; F.fleeT = 0; F.stride = 0; F.mv = 0;
@@ -106,7 +107,7 @@ function wallSteer(S, dir, dt, free) {                     // este edessä: kä�
 /* ---- reitinhaku: jos suora linja on tukossa (nurkka, tasku rakennusten välissä), lasketaan A*-reitti ruudukossa ja seurataan sitä ---- */
 let NAV = null;
 function navGrid() {
-  const sig = footU.length + ':' + SNOW_OBST.length + ':' + (HB[0] ? HB[0].x0 : 0);
+  const sig = summer + ':' + footU.length + ':' + SNOW_OBST.length + ':' + (HB[0] ? HB[0].x0 : 0);
   if (NAV && NAV.sig === sig) return NAV;
   const N = 144, OFF = 12, g = new Uint8Array(N * N);
   for (let iy = 0; iy < N; iy++) for (let ix = 0; ix < N; ix++) g[iy * N + ix] = foxFree(ix - OFF, iy - OFF) ? 1 : 0;
@@ -303,7 +304,9 @@ const PAWS = (() => {
   const dirs = [up, up.slice().reverse(), rot(up, true), rot(up, false)];       // 0 ylös, 1 alas, 2 oikealle, 3 vasemmalle
   return { dent: dirs.map(m => mk(m, '#7d8fb8')), rim: dirs.map(m => mk(m, '#ffffff')) };
 })();
-function drawFoxGround() {                                  // jalanjäljet ja varjo lumen päällä
+function drawFoxGround() {
+  if (summer) return;                                       // ei jälkiä nurmella
+                                    // jalanjäljet ja varjo lumen päällä
   for (const p of FOXPR) {
     const f = p.a < FOXC.LIFE - FOXC.FADE ? 1 : Math.max(0, (FOXC.LIFE - p.a) / FOXC.FADE), q = P([p.x, p.y, 0]);
     const sx = Math.sin(p.h) - Math.cos(p.h), sy = (Math.cos(p.h) + Math.sin(p.h)) * 0.5, k = Math.abs(sx) > Math.abs(sy) ? (sx > 0 ? 2 : 3) : (sy > 0 ? 1 : 0);

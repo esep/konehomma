@@ -26,13 +26,14 @@ const MC = { RED: [190, 48, 40], YEL: [222, 166, 44], WHT: [240, 236, 226], PLIN
 const snowMix = (c, k) => c.map((v, i) => v + ([232, 238, 248][i] - v) * k);
 const FACE = { E: 0.94, S: 0.76 };
 const sh = (c, k) => `rgb(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0})`;
-const pw = (pts, col) => ({ w: pts, col });
+const pw = (pts, col, sc) => ({ w: pts, col, sc });      // sc = väri kesällä (jos eri)
+const only = (on, p) => { p.on = on; return p; };        // on: 'w' = vain talvella, 's' = vain kesällä (monikulmio, osa, hehku tai varjo)
 const MPARTS = [], MINT = [], footU = [], HB = [], SHAD = [], GLH = [], WGLOW = [];   // WGLOW: ikkunoiden ja lamppujen pehmeät hehkut (piirretään p7.js:ssä valon tapaan kaiken päälle)
 const XXMARK = 0;     // GLH: lasiseinät (kasvihuone): lumi pysähtyy niihin mutta ei tartu
 const TRAILER_START = { x: 0, y: 0, h: 0 }, BUCKET_START = { x: 0, y: 0, h: 0 };   // peräkärry ja kauha (ptool.js)
 
-function wbox(x0, y0, z0, x1, y1, z1, col, key, rad = 1) {
-  MPARTS.push({ k: key, wp: true, c: [(x0 + x1) / 2, (y0 + y1) / 2, z1], rad, polys: [
+function wbox(x0, y0, z0, x1, y1, z1, col, key, rad = 1, on) {
+  MPARTS.push({ on, k: key, wp: true, c: [(x0 + x1) / 2, (y0 + y1) / 2, z1], rad, polys: [
     pw([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], sh(col, 1.04)),
     pw([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], sh(col, FACE.E)),
     pw([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], sh(col, FACE.S))] });
@@ -157,17 +158,18 @@ function buildHouse(h0) {
           Q(f.a0 - d, zt, f.a1 + d, zt + 0.14, wt);
           polys.push(pw([pt(f.a0 - d - 0.05, zt + 0.14), pt(f.a1 + d + 0.05, zt + 0.14), pt(c0, zt + 0.14 + 0.38)], wt));
           polys.push(pw([pt(f.a0 - d + 0.1, zt + 0.14), pt(f.a1 + d - 0.1, zt + 0.14), pt(c0, zt + 0.14 + 0.28)], sh(h.wall, k * 0.8)));
-          Q(f.a0, f.z0, f.a1, f.z1, 'rgb(42,30,28)');
+          Q(f.a0, f.z0, f.a1, f.z1, 'rgb(42,30,28)'); polys[polys.length - 1].sc = sh([128, 168, 190], k + 0.1);
           Q(f.a0, f.z1 - 0.3, f.a1, f.z1, 'rgb(232,150,110)');                       // curtain, top
           Q(f.a0, f.z1 - 0.35, f.a1, f.z1 - 0.3, wt);
           Q(f.a0, f.z0, f.a1, f.z0 + 0.22, 'rgb(226,168,150)');                      // curtain, bottom
           for (let i = 0; i < 4; i++) { const x = f.a0 + (i + 0.5) / 4 * (f.a1 - f.a0); Q(x - 0.05, f.z0, x + 0.05, f.z0 + 0.22, 'rgb(246,208,190)'); Q(x - 0.05, f.z1 - 0.3, x + 0.05, f.z1, 'rgb(250,196,150)'); }
           const zs = zc - 0.05, rs = Math.min(0.42, (f.a1 - f.a0) * 0.36), star = [], core = [];
-          if (c0 >= p && c0 < q) WGLOW.push({ p: pt(c0, zs), r: rs * 1.3, a: 1 });                   // pehmeä hehku (ei kovareunaista halo-monikulmiota)
+          if (c0 >= p && c0 < q) WGLOW.push(only('w', { p: pt(c0, zs), r: rs * 1.3, a: 1 }));                   // pehmeä hehku (ei kovareunaista halo-monikulmiota)
           for (let i = 0; i < 10; i++) { const an = Math.PI / 2 + i / 10 * 6.283, r = i % 2 ? rs * 0.45 : rs; star.push(pt(c0 + Math.cos(an) * r, zs + Math.sin(an) * r)); }
-          polys.push(pw(star, 'rgb(255,208,72)'));
+          polys.push(only('w', pw(star, 'rgb(255,208,72)')));      // joulutähti vain talvella
           for (let i = 0; i < 10; i++) { const an = Math.PI / 2 + i / 10 * 6.283, r = i % 2 ? rs * 0.2 : rs * 0.5; core.push(pt(c0 + Math.cos(an) * r, zs + Math.sin(an) * r)); }
-          polys.push(pw(core, 'rgb(255,244,170)'));
+          polys.push(only('w', pw(core, 'rgb(255,244,170)')));
+          for (const [a0, z0, a1, z1] of [[c0 - 0.03, f.z0, c0 + 0.03, f.z1], [f.a0, zc - 0.03, f.a1, zc + 0.03]]) { Q(a0, z0, a1, z1, wt); polys[polys.length - 1].on = 's'; }   // kesällä tavallinen ristikkoikkuna
           return;
         }
         if (h.trim) { Q(f.a0 - d, f.z1 + d, f.a1 + d, f.z1 + d + 0.15, wt); Q(f.a0 - d, f.z1 + d + 0.15, f.a1 + d, f.z1 + d + 0.19, sh([196, 198, 200], k)); }
@@ -240,29 +242,29 @@ function buildHouse(h0) {
   }
   if (!h.noroof) {
   // ---- roof: gable roof in 1-unit slices, far slope first ----
-  const B = Math.max(h.enter ? 6 : 0, (h.ax === 'y' ? x1 - x0 : y1 - y0) / 2 + 0.8), ov = 0.28, og = 0.18, rc = snowMix(h.roof, h.snow ?? 0.5);
+  const B = Math.max(h.enter ? 6 : 0, (h.ax === 'y' ? x1 - x0 : y1 - y0) / 2 + 0.8), ov = 0.28, og = 0.18, rc = snowMix(h.roof, h.snow ?? 0.5), rs = h.roof;
   const fas = [226, 228, 232];
   if (h.ax === 'y') {
     const hw = (x1 - x0) / 2, sl = (Rg - E) / hw, ze = E - ov * sl, ya = y0 - og, yb = y1 + og, n = Math.max(1, Math.ceil((yb - ya) / 1.0));
     for (let i = 0; i < n; i++) {
       const s = ya + (yb - ya) * i / n, t = ya + (yb - ya) * (i + 1) / n, ym2 = (s + t) / 2;
-      MPARTS.push({ ...tag('roof'), k: (x0 + xm) / 2 + ym2 + B, wp: true, c: [(x0 + xm) / 2, ym2, E], rad: hw + 1, polys: [pw([[x0 - ov, s, ze], [xm, s, Rg], [xm, t, Rg], [x0 - ov, t, ze]], sh(rc, 0.8))] });
+      MPARTS.push({ ...tag('roof'), k: (x0 + xm) / 2 + ym2 + B, wp: true, c: [(x0 + xm) / 2, ym2, E], rad: hw + 1, polys: [pw([[x0 - ov, s, ze], [xm, s, Rg], [xm, t, Rg], [x0 - ov, t, ze]], sh(rc, 0.8), sh(rs, 0.8))] });
       MPARTS.push({ ...tag('roof'), k: (xm + x1) / 2 + ym2 + B, wp: true, c: [(xm + x1) / 2, ym2, E], rad: hw + 1, polys: [
-        pw([[xm, s, Rg], [x1 + ov, s, ze], [x1 + ov, t, ze], [xm, t, Rg]], sh(rc, 1.04)),
+        pw([[xm, s, Rg], [x1 + ov, s, ze], [x1 + ov, t, ze], [xm, t, Rg]], sh(rc, 1.04), sh(rs, 1.04)),
         pw([[x1 + ov, s, ze], [x1 + ov, t, ze], [x1 + ov, t, ze - 0.16], [x1 + ov, s, ze - 0.16]], sh(fas, FACE.E))] });
     }
   } else {
     const hw = (y1 - y0) / 2, sl = (Rg - E) / hw, ze = E - ov * sl, xa = x0 - og, xb = x1 + og, n = Math.max(1, Math.ceil((xb - xa) / 1.0));
     for (let i = 0; i < n; i++) {
       const s = xa + (xb - xa) * i / n, t = xa + (xb - xa) * (i + 1) / n, xm2 = (s + t) / 2;
-      MPARTS.push({ ...tag('roof'), k: xm2 + (y0 + ym) / 2 + B, wp: true, c: [xm2, (y0 + ym) / 2, E], rad: hw + 1, polys: [pw([[s, y0 - ov, ze], [s, ym, Rg], [t, ym, Rg], [t, y0 - ov, ze]], sh(rc, 0.78))] });
+      MPARTS.push({ ...tag('roof'), k: xm2 + (y0 + ym) / 2 + B, wp: true, c: [xm2, (y0 + ym) / 2, E], rad: hw + 1, polys: [pw([[s, y0 - ov, ze], [s, ym, Rg], [t, ym, Rg], [t, y0 - ov, ze]], sh(rc, 0.78), sh(rs, 0.78))] });
       MPARTS.push({ ...tag('roof'), k: xm2 + (ym + y1) / 2 + B, wp: true, c: [xm2, (ym + y1) / 2, E], rad: hw + 1, polys: [
-        pw([[s, ym, Rg], [s, y1 + ov, ze], [t, y1 + ov, ze], [t, ym, Rg]], sh(rc, 0.97)),
+        pw([[s, ym, Rg], [s, y1 + ov, ze], [t, y1 + ov, ze], [t, ym, Rg]], sh(rc, 0.97), sh(rs, 0.97)),
         pw([[s, y1 + ov, ze], [t, y1 + ov, ze], [t, y1 + ov, ze - 0.16], [s, y1 + ov, ze - 0.16]], sh(fas, FACE.S))] });
     }
   }
   }
-  if (h.chim) { const cx = gX(h.chim[1]), cy = gY(h.chim[0]), BR2 = [184, 66, 46]; wbox(cx - 0.3, cy - 0.3, Rg - 0.5, cx + 0.3, cy + 0.3, Rg + 1.4, BR2, cx + cy + 8.2, 0.7); wbox(cx - 0.38, cy - 0.38, Rg + 1.4, cx + 0.38, cy + 0.38, Rg + 1.55, [226, 232, 242], cx + cy + 8.3, 0.7); }
+  if (h.chim) { const cx = gX(h.chim[1]), cy = gY(h.chim[0]), BR2 = [184, 66, 46]; wbox(cx - 0.3, cy - 0.3, Rg - 0.5, cx + 0.3, cy + 0.3, Rg + 1.4, BR2, cx + cy + 8.2, 0.7); wbox(cx - 0.38, cy - 0.38, Rg + 1.4, cx + 0.38, cy + 0.38, Rg + 1.55, [226, 232, 242], cx + cy + 8.3, 0.7, 'w'); wbox(cx - 0.38, cy - 0.38, Rg + 1.4, cx + 0.38, cy + 0.38, Rg + 1.55, [92, 92, 98], cx + cy + 8.3, 0.7, 's'); }
   if (h.gablet) {                                           // a small pitched roof over the front door
     const yw = y1, xd = (cv('S', h.gablet[0]) + cv('S', h.gablet[1])) / 2, hw = Math.abs(cv('S', h.gablet[1]) - cv('S', h.gablet[0])) / 2 + 0.5, zh = (h.door[0].h) + 0.2, dp = 0.55, ph = 0.8, RB = sh([40, 40, 46], 1);
     MPARTS.push({ k: xd + yw + 0.5, wp: true, c: [xd, yw, zh], rad: 3, polys: [
@@ -337,7 +339,7 @@ for (const o of SNOW_OBST) if (o.rot) { o.h = Math.PI / 2; delete o.rot; }
     }
     wbox(x0, y0, 0, x1, y0 + 0.28, 0.22, DK, kb - 0.04, 3); wbox(x0, y1 - 0.28, 0, x1, y1, 0.22, DK, kb - 0.04, 3);   // bearers
     for (const yy of [y0 + 0.5, (y0 + y1) / 2, y1 - 0.5]) wbox(x0 - 0.05, yy - 0.06, 1.96, x1 + 0.05, yy + 0.06, 2.04, DK, kb + 0.02, 3);   // top sticks
-    wbox(x0 + 0.05, y0 + 0.05, 2.04, x1 - 0.05, y1 - 0.05, 2.18, [240, 244, 250], kb + 0.03, 3);   // snow cap
+    wbox(x0 + 0.05, y0 + 0.05, 2.04, x1 - 0.05, y1 - 0.05, 2.18, [240, 244, 250], kb + 0.03, 3, 'w');   // snow cap
     footU.push([x0, y0, x1, y1]); SHAD.push({ u: [x0, y0, x1, y1], h: 2.4 }, { u: [x0, y0, x1, y1], h: 2.4, ao: false });   // varjo kaksinkertaisena: näkyy lumella yhtä selvästi kuin kärryn varjo
     SNOW_OBST.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, h: 0, rect: [-(x1 - x0) / 2, (x1 - x0) / 2, (y1 - y0) / 2] });
   }
@@ -477,16 +479,17 @@ const BARE = (() => {
 })();
 
 /* ---- large tree sprites (the world is twice as wide, so the trees have to be taller too) ---- */
+let makeSpruce;
 const SPRUCE_V = (() => {                                // kuusi: ensin runko, sitten kaartuvat havuoksat kiehkuroina alhaalta ylös, taakse osoittavat ensin; neljä varianttia
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), mix = (h, k) => 'rgb(' + hex(h).map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join() + ')';
-  const make = seed => {
+  const make = (seed, snow = true) => {
     const c = document.createElement('canvas'); c.width = 100; c.height = 210; const g = c.getContext('2d'), R = rng(seed);
     g.lineCap = 'round'; g.lineJoin = 'round';
     // runko: kapenee ylöspäin, valoisa vasen puoli, lumi tyvellä
     const tw = y => 1.0 + (y - 6) / 200 * 4.4;
     g.fillStyle = '#4a3220'; g.beginPath(); g.moveTo(50 - tw(6), 6); g.lineTo(50 + tw(6), 6); g.lineTo(50 + tw(207), 207); g.lineTo(50 - tw(207), 207); g.closePath(); g.fill();
     g.fillStyle = '#6a4d36'; g.beginPath(); g.moveTo(50 - tw(6), 6); g.lineTo(50, 6); g.lineTo(50, 207); g.lineTo(50 - tw(207), 207); g.closePath(); g.fill();
-    g.fillStyle = '#e8eff8'; g.fillRect(50 - 7, 204, 14, 3); g.fillStyle = '#cfdcec'; g.fillRect(50 - 5, 206, 10, 2);
+    if (snow) { g.fillStyle = '#e8eff8'; g.fillRect(50 - 7, 204, 14, 3); g.fillStyle = '#cfdcec'; g.fillRect(50 - 5, 206, 10, 2); }
     // tumma ydin, ettei oksien väleistä näy lunta (vain latvasta ensimmäiseen kiehkuraan asti)
     const N = 17 + (seed % 3), yb = 176 + (R() * 6 - 3), yt = 14 + R() * 4, lean = (R() - 0.5) * 3;
     g.fillStyle = '#173626'; g.beginPath(); g.moveTo(50 + lean * 0.3, yt - 4); g.lineTo(50 + 22, yb - 4); g.lineTo(50 - 22, yb - 4); g.closePath(); g.fill();
@@ -510,7 +513,7 @@ const SPRUCE_V = (() => {                                // kuusi: ensin runko, 
         poly(-0.2, 0.55, mix('#173626', shade * 1.15));                    // varjoisa alareuna
         g.strokeStyle = mix('#173626', shade * 1.1); g.lineWidth = 1.5;     // roikkuvat havut alapuolella
         for (const t of [0.3, 0.5, 0.7, 0.9]) { const q = pts[Math.round(t * 10)]; g.beginPath(); g.moveTo(q[0], q[1] + q[2] * 0.5); g.lineTo(q[0] + (R() - 0.5) * 2, q[1] + q[2] * 0.5 + 2.5 + R() * 3); g.stroke(); }
-        if (o.sn && depth > 0.2) {                                         // lunta oksan päällä, kasautuu kärkeen
+        if (snow && o.sn && depth > 0.2) {                                         // lunta oksan päällä, kasautuu kärkeen
           g.strokeStyle = '#f2f7fd'; g.lineWidth = 2; g.beginPath(); const s0 = 2 + ((R() * 2) | 0), s1 = 7 + ((R() * 2) | 0);
           for (let k = s0; k <= s1; k++) { const q = pts[k]; k === s0 ? g.moveTo(q[0], q[1] - q[2] * 0.5 - 0.5) : g.lineTo(q[0], q[1] - q[2] * 0.5 - 0.5); } g.stroke();
           g.fillStyle = '#dfe9f6'; const q = pts[s1]; g.fillRect(Math.round(q[0]) - 1, Math.round(q[1] - q[2] * 0.4), 3, 2);
@@ -521,11 +524,11 @@ const SPRUCE_V = (() => {                                // kuusi: ensin runko, 
     g.strokeStyle = '#173626'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(50 + lean * 1.1, yt - 6); g.lineTo(50 + lean * 1.1, yt - 11); g.stroke();
     return c;
   };
-  return [5, 17, 29, 41].map(make);
+  makeSpruce = make; return [5, 17, 29, 41].map(s => make(s));
 })();
 const SPRUCE_L = SPRUCE_V[0];
 const spruceFor = t => SPRUCE_V[(Math.abs(Math.floor(t.x * 13.7 + t.y * 7.3)) % 4)];
-const BARE_L = (() => {
+const BARE_L = (() => {                                 // (kesäpuut: psummer.js)
   const c = document.createElement('canvas'); c.width = 130; c.height = 200; const g = c.getContext('2d'), R = rng(8);
   const br = (x, y, a, l, w, d) => {
     if (d < 0) return; const x2 = x + Math.cos(a) * l, y2 = y + Math.sin(a) * l;
@@ -542,8 +545,8 @@ const BARE_L = (() => {
 const SANDC = [176, 150, 108], SAND2 = [160, 136, 98], FLOOR = [96, 92, 88], GRASS = [82, 104, 62], GRASS2 = [70, 92, 52], FIELD = [118, 106, 74], FIELD2 = [102, 92, 64], GRAVEL = [124, 110, 92], GRAV2 = [136, 121, 100], GRAV3 = [112, 100, 86];
 function inBld(x, y) { for (const f of footU) if (x > f[0] && x < f[2] && y > f[1] && y < f[3]) return true; return false; }
 const riverEdge = y => RIVER + 0.22 * Math.sin(y * 1.7) + 0.14 * Math.sin(y * 4.3 + 1);
-const WINTER = true;
 function mikGround(x, y, n) {
+  if (summer) return summerGround(x, y, n);
   if (x > riverEdge(y)) { const rp = hh(Math.floor(x * 3), Math.floor(y * 6)); return x < riverEdge(y) + 0.3 ? [196, 210, 228] : rp > 0.85 ? [92, 124, 150] : n > 0.9 ? [74, 104, 130] : [46, 76, 100]; }
   const wx = mwx(y), wy = mwy(x);
   if (inBld(x, y)) return FLOOR;
@@ -551,7 +554,6 @@ function mikGround(x, y, n) {
   if (inPoly(SAND, wx, wy)) return n < 0.3 ? SAND2 : n > 0.9 ? [190, 165, 122] : SANDC;
   if (inPoly(YARD_N, wx, wy) || inPoly(YARD_S, wx, wy)) {
     const g = n < 0.3 ? GRASS2 : GRASS;
-    if (!WINTER) return g;                                   // (the summer level keeps the plain green lawn)
     const pt = hh(Math.floor(x * 4), Math.floor(y * 4)), pt2 = hh(Math.floor(x * 11) + 7, Math.floor(y * 11) + 3);      // frost and thin snow lie in patches on the lawn
     const f = pt > 0.5 ? 0.35 + (pt - 0.5) * 0.9 : 0, k = Math.max(f * (pt2 > 0.35 ? 1 : 0.35), n > 0.86 ? 0.55 : 0);
     return k > 0 ? [g[0] + (222 - g[0]) * k, g[1] + (230 - g[1]) * k, g[2] + (238 - g[2]) * k] : g;

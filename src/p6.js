@@ -9,7 +9,7 @@ function loaderGeo(L) {                          // boom and stick with a bend b
 }
 const SRS = 0.5, SCW = MS * TW * SRS, SCH = MS * TH * SRS;     // the snow layers are drawn at half resolution: the world is twice as wide
 const gpr = (x, y) => [SCW / 2 + (y - x) * TW * SRS / 2, (x + y) * TH * SRS / 2];
-const BKC = 0.3, BKN = Math.ceil(MS / BKC), bankN = new Uint8Array(BKN * BKN);
+const BKC = 0.3, BKN = Math.ceil(MS / BKC); let bankN = null;
 const SNOW_BG = '#e2e9f3';
 const SN1 = [233, 239, 247], SN2 = [227, 234, 244], SN3 = [239, 244, 251], SND = [208, 219, 236], SNL = [252, 253, 255];
 const flakes = [];
@@ -22,7 +22,8 @@ const SPRUCE = pix([
   '..ggggggggggg..', '.wgggggggggggw.', 'wgggGgggggGgggw', '.ggggggggggggg.', '.sssssssssssss.', '......ttt......', '......ttt......', '.....kkkkk.....'],
   { g: '#31603f', G: '#264d33', s: '#1b3a27', w: '#eef4fb', t: '#5a3d28', k: '#b9c6dc' });
 function mkCanvas() { const c = document.createElement('canvas'); c.width = SCW; c.height = SCH; return c; }
-function bakeSnow(under) {
+function bakeSnow(under) {                      // kesällä sama kerros on pitkä ruoho (bakeGrass, psummer.js)
+  if (summer) { bakeGrass(under); return; }
   const T = snowTop.data, S = snowSide.data, G = under ? under.data : null;
   let o = 0;
   for (let py = 0; py < SCH; py++) for (let px = 0; px < SCW; px++, o += 4) {
@@ -44,6 +45,7 @@ function bakeSnow(under) {
   }
 }
 function initSnow() {
+  bankN = new Uint8Array(BKN * BKN); shadC = null;
   groundS = mkCanvas(); topC = mkCanvas(); sideC = mkCanvas(); banksC = mkCanvas();
   topC.id = 'top'; sideC.id = 'side'; banksC.id = 'banks'; groundS.id = 'gs';
   topX = topC.getContext('2d'); sideX = sideC.getContext('2d'); bctx = banksC.getContext('2d', { willReadFrequently: true });
@@ -53,7 +55,7 @@ function initSnow() {
   snowReady = true;
   resetSnow(true);
 }
-function glRestored() { if (snowReady) { topX.putImageData(snowTop, 0, 0); sideX.putImageData(snowSide, 0, 0); } }   // GL-konteksti palautui: auratut kohdat ovat vain taulukoissa
+function glRestored() { if (snowReady) { stashLayers(); for (const L of Object.values(LAYERS)) { L.topX.putImageData(L.snowTop, 0, 0); L.sideX.putImageData(L.snowSide, 0, 0); } } }   // GL-konteksti palautui: auratut kohdat ovat vain taulukoissa
 function resetSnow(first) {
   if (!first) bakeSnow(null);
   topX.putImageData(snowTop, 0, 0); sideX.putImageData(snowSide, 0, 0);
@@ -62,7 +64,7 @@ function resetSnow(first) {
   resetMachine(tractor, START_S);
   Object.assign(tractor, { state: 0, bl: 1, bw: 1, rpm: 0, aug: 0, chute: Math.PI / 2, clr: 0, pclr: 0, pile: 0, em: 0, smk: 0 });
   toolsReset();
-  davidReset(); quadReset();
+  davidReset(); quadReset(); if (summer) summerReset();
   camInit = false;
   routeReset(); foxReset(); stagReset();
 }
@@ -85,7 +87,8 @@ function snowCut(cx, cy, h, u0, u1, v0, v1, mode) {
     if (u < u0 || u > u1 || v < v0 + nz || v > v1 + nz) continue;
     const i = (py * SCW + px) * 4;
     if (mode === 0) { if (!inPlot(x, y)) continue; T[i + 3] = 0; S[i + 3] = 0; }
-    else if (T[i + 3]) { T[i] = T[i] * 0.55 + 146 * 0.45; T[i + 1] = T[i + 1] * 0.55 + 162 * 0.45; T[i + 2] = T[i + 2] * 0.55 + 192 * 0.45; }
+    else if (T[i + 3]) { if (summer) { T[i] = T[i] * 0.8 + 11; T[i + 1] = T[i + 1] * 0.8 + 19; T[i + 2] = T[i + 2] * 0.8 + 8; }     // painunut ruoho: vähän tummempi
+      else { T[i] = T[i] * 0.55 + 146 * 0.45; T[i + 1] = T[i + 1] * 0.55 + 162 * 0.45; T[i + 2] = T[i + 2] * 0.55 + 192 * 0.45; } }
   }
   const w = x1 - x0 + 1, hgt = y1 - y0 + 1;
   if (ctx.glRaw && !/[?&]glraw=0\b/.test(location.search)) { ctx.glRaw(topC, snowTop.data, SCW, x0, y0, w, hgt); if (mode === 0) ctx.glRaw(sideC, snowSide.data, SCW, x0, y0, w, hgt); }   // GL: suoraan taulukosta tekstuuriin
@@ -95,6 +98,7 @@ function snowCut(cx, cy, h, u0, u1, v0, v1, mode) {
   }
 }
 function stampSnowTracks(m) {
+  if (m === reino) { for (const [u, v, fr, hw] of m.wheels) { const a = m.h + (fr ? m.steer : 0), c = Math.cos(a), s = Math.sin(a); snowCut(m.x + u * c - v * s, m.y + u * s + v * c, a, -0.07, 0.07, -hw, hw, 1); } return; }
   const c = Math.cos(m.h), s = Math.sin(m.h);
   for (const [u, v, st, hw] of m.wheels) snowCut(m.x + u * c - v * s, m.y + u * s + v * c, m.h + (st ? m.steer : 0), -0.07, 0.07, -hw, hw, 1);
 }
@@ -124,10 +128,11 @@ function clearBanks(cx, cy, h, u0, u1, v0, v1) {
 function addBank(x, y) {                       // a lump of thrown snow lands: the more land in one place, the higher the bank
   const gx = Math.floor(x / BKC), gy = Math.floor(y / BKC);
   if (gx < 0 || gy < 0 || gx >= BKN || gy >= BKN || inBld(x, y) || x > RIVER - 0.3) return;
+  if (summer && soilLand(x, y)) return;         // multa putosi kohdekasaan
   const k = gy * BKN + gx, n = bankN[k] = Math.min(255, bankN[k] + 1), lift = Math.min(12, Math.floor(n * 0.4));
   const [sx, sy] = gpr(x + (Math.random() - 0.5) * 0.14, y + (Math.random() - 0.5) * 0.14), px = Math.round(sx), py = Math.round(sy), lf = Math.round(lift * SRS);
-  if (lift > 1) { bctx.fillStyle = 'rgba(86,108,150,0.55)'; bctx.fillRect(px - 2, py - 1, 4, 2); }
-  bctx.drawImage(SNOWB, px - 2, py - 3 - lf, 5, 4); glDirty(banksC, px - 2, py - 4 - lf, 5, lf + 7);
+  if (lift > 1) { bctx.fillStyle = summer ? 'rgba(40,26,14,0.55)' : 'rgba(86,108,150,0.55)'; bctx.fillRect(px - 2, py - 1, 4, 2); }
+  bctx.drawImage(summer ? SOILB : SNOWB, px - 2, py - 3 - lf, 5, 4); glDirty(banksC, px - 2, py - 4 - lf, 5, lf + 7);
 }
 function snowAt(x, y) {
   if (!inPlot(x, y)) return false;
@@ -155,7 +160,7 @@ function flakeWall(f, ox, oy) {                // a thrown flake hits a wall: on
     const al = face[0] === 'x' ? f.y : f.x, pl = face === 'x1' ? b.x1 - 0.18 : face === 'x0' ? b.x0 + 0.18 : face === 'y1' ? b.y1 - 0.18 : b.y0 + 0.18;
     if (DOORS.some(d => d.horiz === (face[0] === 'y') && Math.abs(d.plane - pl) < 0.03 && al > d.a0 && al < d.a1 && f.z < d.z1)) continue;     // a doorway the tractor can drive through: the snow flies in
     const vis = (face === 'x1' || face === 'y1') && !b.glass, out = 0.3 + Math.random() * 0.5;
-    if (vis && !f.d && Math.random() < 0.25) {
+    if (vis && !f.d && !summer && Math.random() < 0.25) {
       f.vx = f.vy = f.vz = 0; f.n = face; f.s = 2.5 + Math.random() * 7.5;
       const j = (Math.random() - 0.5) * 0.7; f.z = Math.max(0.15, Math.min(wallTop(b, face[0], face[0] === 'x' ? f.y : f.x) - 0.15, f.z + (Math.random() - 0.5) * 1.8));   // the lump splats a little
       if (face === 'x1') f.y = Math.min(b.y1 - 0.05, Math.max(b.y0 + 0.05, f.y + j)); else f.x = Math.min(b.x1 - 0.05, Math.max(b.x0 + 0.05, f.x + j));
@@ -201,17 +206,18 @@ function updateSnow(dt) {
   aniFrameStart();
   time += dt;
   const T = tractor, D = david, TA = active === T;
+  const Q3 = snowMachines[2];                     // mönkijä tai kesällä Reino
   const hideFor = (b, M) => { const m = 2.4, inside = M.x > b.x0 - m && M.x < b.x1 + m && M.y > b.y0 - m && M.y < b.y1 + m;
     const cc = Math.cos(M.h), ss = Math.sin(M.h);
     let hid = inside; if (!hid) for (const u of [-3.4, -1.5, 0, 1.6]) for (const z of [0.4, 1.2, 2.4, 3.4]) if (occByB(b, M.x + u * cc, M.y + u * ss, z)) { hid = true; break; }
     if (!hid && M.x < b.x1 + 1 && M.y < b.y1 + 1) { const nx = Math.max(b.x0 - M.x, 0, M.x - b.x1), ny = Math.max(b.y0 - M.y, 0, M.y - b.y1); if (Math.hypot(nx, ny) < 8) hid = true; }   // rakennuksen takana (kameraan nähden) lähellä: katto pois, jotta kone ja reitti näkyvät
     return hid; };
-  for (const b of HB) if (b.enter) b.a = approach(b.a, hideFor(b, T) || hideFor(b, D) || (active === quad && hideFor(b, quad)) ? 1 : 0, 5 * dt);   // the roof and the near walls give way when a tractor is inside or hidden behind the building
+  for (const b of HB) if (b.enter) b.a = approach(b.a, hideFor(b, T) || hideFor(b, D) || (active === Q3 && hideFor(b, Q3)) ? 1 : 0, 5 * dt);   // the roof and the near walls give way when a tractor is inside or hidden behind the building
   for (const b of HB) if (!b.enter) {                // ei-sisäänajettavien rakennusten katto läpinäkyväksi kun traktori on lähellä: näkee traktorin ja reitin
     const dx = Math.min(Math.max(b.x0 - T.x, 0, T.x - b.x1), Math.max(b.x0 - D.x, 0, D.x - b.x1)), dy = Math.min(Math.max(b.y0 - T.y, 0, T.y - b.y1), Math.max(b.y0 - D.y, 0, D.y - b.y1));
-    const qd = active === quad ? Math.hypot(Math.max(b.x0 - quad.x, 0, quad.x - b.x1), Math.max(b.y0 - quad.y, 0, quad.y - b.y1)) : 99;
+    const qd = active === Q3 ? Math.hypot(Math.max(b.x0 - Q3.x, 0, Q3.x - b.x1), Math.max(b.y0 - Q3.y, 0, Q3.y - b.y1)) : 99;
     b.fa = approach(b.fa || 0, Math.min(qd, Math.hypot(dx, dy)) < 20 ? 1 : 0, 4 * dt); }
-  drive(T, dt, TA); drive(D, dt, active === D); drive(quad, dt, active === quad); quadStep(dt);
+  drive(T, dt, TA); drive(D, dt, active === D); drive(Q3, dt, active === Q3); if (summer) summerStep(dt); else quadStep(dt);
   routeStep(dt);
   foxStep(dt); stagStep(dt);
   const ch0 = T.chute;
@@ -258,7 +264,7 @@ function updateSnow(dt) {
     f.vz -= 8 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt;
     if (bedHit(f)) { flakes[i] = flakes[flakes.length - 1]; flakes.pop(); continue; }     // lumi putosi kärryn lavalle
     if (f.z > 0) flakeWall(f, ox, oy);
-    if (f.z <= 0) { if (!f.d) { addBank(f.x, f.y); if (Math.random() < 0.12) puff(f.x, f.y, 0.2, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, 0.4, 3.5, 0.4, 0.5, 1); } flakes[i] = flakes[flakes.length - 1]; flakes.pop(); }
+    if (f.z <= 0) { if (!f.d) { addBank(f.x, f.y); if (Math.random() < 0.12) puff(f.x, f.y, 0.2, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, 0.4, 3.5, 0.4, 0.5, summer ? 0 : 1); } flakes[i] = flakes[flakes.length - 1]; flakes.pop(); }
   }
 
   // exhaust smoke
@@ -272,9 +278,10 @@ function updateSnow(dt) {
   if (T.smk >= 1) T.smk = 0;
   smokeStep(dt);
   const dMoving = updateDavid(dt);
-  if (active === quad) soundStep(dt, false, 0);
+  if (active === reino) soundStep(dt, reino.lift > 0.02 && reino.lift < 0.98, reino.deck ? 0.22 : 0);      // terien humina kun pöytä on alhaalla
+  else if (active === quad) soundStep(dt, false, 0);
   else soundStep(dt, TA ? moving : dMoving, (TA ? T : D).rpm * (0.4 + 0.6 * Math.min(1, Math.abs((TA ? T : D).speed) / 2.2)));
-  snowfallStep(dt);
+  if (!summer) snowfallStep(dt);
   followCam(dt);
 }
 

@@ -1,0 +1,288 @@
+/* ================= MIKKOLAN KESÄ (kenttä 3): sama kartta ja rakennukset kuin talvella =================
+   scene on 'snow' ja `summer` = true. Lumikerroksen (topC/sideC, snowCut) tilalla on pitkä ruoho, jonka Reino leikkaa lyhyeksi.
+   Penkkojen (banksC, addBank) tilalla on irtomulta. Koneet: Fiat (kauha, ei linkoa eikä levyä), David Brown ja Reino.
+   Vain talven tai kesän osat merkitään `on: 'w' | 's'`, kesäväri `sc` (p6m.js: pw, only). */
+const SUMMER_BG = '#5f8a3c', SOILC = [98, 66, 40];
+const SOILB = pix(['..www..', '.wWWWw.', 'wWWWwWw', 'wWwWWsw', '.sssss.'], { w: '#6b4526', W: '#86592f', s: '#3f2715' });
+
+/* ---- multa: kasa Hallin vieressä, kaksi kohdetta ---- */
+const MULTA = { x: gX(-112), y: gY(747), r: 2.1, h: 1.7 };                                   // iso kasa, ei lopu kesken
+const BED = { x: gX(118), y: gY(430), rx: 1.55, ry: 2.7 };                                   // kukkapenkki Talon takana lännessä, lähellä tietä
+const SOIL = [                                                                              // kohteet: amt kasvaa kun multaa putoaa kohdalle, cap = valmis (kaksi kauhallista)
+  { id: 'kasvihuone', x: gX(279), y: gY(519), amt: 0, cap: 105, done: false },
+  { id: 'penkki', x: gX(119), y: gY(456), amt: 0, cap: 105, done: false }
+];
+const soilF = z => Math.min(1, z.amt / z.cap);
+const heapObst = () => [{ x: MULTA.x, y: MULTA.y, h: 0, rect: [-1.45, 1.45, 1.45] }, ...SOIL.filter(z => z.amt > 8).map(z => { const r = 0.3 + 0.75 * soilF(z); return { x: z.x, y: z.y, h: 0, rect: [-r, r, r] }; })];
+function soilBlocks(q, m) {                                   // kasoihin ei ajeta sisään, mutta Fiatin kauha ylettyy kasaan
+  const a = m === tractor ? Object.assign({}, q, { rect: [q.rect[0], 1.6, q.rect[2]] }) : q;
+  return heapObst().some(o => hits(a, o));
+}
+const soilNear = (x, y) => Math.hypot(x - MULTA.x, y - MULTA.y) < 2.2 || SOIL.some(z => Math.hypot(x - z.x, y - z.y) < 1.8);   // eläimet kiertävät
+function soilLand(x, y) {                                     // putoava multa osui kohteeseen: kasa kasvaa
+  if (Math.hypot(x - MULTA.x, y - MULTA.y) < 2.2) return true;
+  for (const z of SOIL) if (Math.hypot(x - z.x, y - z.y) < 2.5) {
+    z.amt = Math.min(z.cap * 1.3, z.amt + 1);
+    if (!z.done && z.amt >= z.cap) { z.done = true; if (RT.win < 0) { RT.win = 0; RT.nextRk = 0; jingle(true); } }      // valmis: sama ilotulitus kuin muuallakin
+    return true;
+  }
+  return false;
+}
+const looseSoil = (x, y) => { const gx = Math.floor(x / BKC), gy = Math.floor(y / BKC); return gx >= 0 && gy >= 0 && gx < BKN && gy < BKN && bankN[gy * BKN + gx] > 1; };
+const atPile = () => { const T = tractor, c = Math.cos(T.h), s = Math.sin(T.h); return [2.5, 3.0].some(u => Math.hypot(T.x + u * c - MULTA.x, T.y + u * s - MULTA.y) < 2.0); };
+function soilStep(dt) {                                       // kauha maassa ja eteenpäin kasaan: täyttyy reilussa sekunnissa
+  const T = tractor;
+  if (active !== T || !keys.up || T.bl > 0.15 || Math.abs(T.bb) > 0.12 || T.load >= LMAX || !atPile()) { MULTA.on = false; return; }
+  if (!MULTA.on) { MULTA.on = true; rockSnd('small', 0.4); }
+  T.load = Math.min(LMAX, T.load + 48 * dt);
+  if (Math.random() < 8 * dt) puff(T.x + 2.9 * Math.cos(T.h), T.y + 2.9 * Math.sin(T.h), 0.5, 0, 0, 0.4, 3, 0.7, 0.35, 0);
+}
+
+/* ---- maa, pitkä ruoho ---- */
+const inBed = (x, y, k = 1) => { const a = (x - BED.x) / (BED.rx * k), b = (y - BED.y) / (BED.ry * k); return a * a + b * b < 1; };
+function dryAt(x, y) { const wx = mwx(y), wy = mwy(x); return mikRoad(wx, wy) > 0.5 || inPoly(SAND, wx, wy); }
+function zoneAt(x, y) {                                        // 0 joki, 1 rakennus, 2 tie, 3 hiekka, 4 multa, 5 nurmikko, 6 pelto
+  if (x > riverEdge(y)) return 0;
+  if (inBld(x, y)) return 1;
+  const wx = mwx(y), wy = mwy(x);
+  if (x > 2 && x < MS - 2 && y > 2 && y < MS - 2 && mikRoad(wx, wy) > 0.5) return 2;
+  if (inBed(x, y) || Math.hypot(x - MULTA.x, y - MULTA.y) < 2.35) return 4;
+  if (inPoly(SAND, wx, wy)) return 3;
+  return inPoly(YARD_N, wx, wy) || inPoly(YARD_S, wx, wy) ? 5 : 6;
+}
+function summerGround(x, y, n, z = zoneAt(x, y)) {
+  if (z === 0) { const d = x - riverEdge(y); return d < 0.25 ? [150, 138, 100] : d < 0.7 ? n > 0.7 ? [104, 156, 160] : [92, 144, 152] : n > 0.92 ? [70, 132, 158] : n < 0.1 ? [48, 104, 134] : [56, 116, 146]; }
+  if (z === 1) return FLOOR;
+  if (z === 2) return n < 0.12 ? GRAV3 : n > 0.88 ? GRAV2 : GRAVEL;
+  if (z === 3) return n < 0.3 ? SAND2 : n > 0.9 ? [190, 165, 122] : SANDC;
+  if (z === 4) return n < 0.25 ? [78, 52, 32] : n > 0.85 ? [116, 80, 50] : SOILC;
+  const p = hh(Math.floor(x * 1.3) + 9, Math.floor(y * 1.3) + 4) * 8 - 4;                      // leikattu nurmi: vaalea ja tasainen
+  if (z === 5) return n < 0.12 ? [138 + p, 178 + p, 84] : n > 0.9 ? [160 + p, 200 + p, 104] : [149 + p, 190 + p, 93];
+  return n < 0.12 ? [172 + p, 180 + p, 104] : n > 0.9 ? [194 + p, 200 + p, 126] : [183 + p, 191 + p, 114];
+}
+function bakeGrass(under) {                                    // pitkä ruoho samaan kerrokseen kuin lumi: snowCut (tila 0) leikkaa, tila 1 painaa renkaanjäljen
+  const T = snowTop.data, S = snowSide.data, G = under ? under.data : null; let o = 0;
+  for (let py = 0; py < SCH; py++) for (let px = 0; px < SCW; px++, o += 4) {
+    const a = (px + 0.5 - SCW / 2) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), x = (b - a) / 2, y = (a + b) / 2;
+    if (x < 0 || y < 0 || x >= MS || y >= MS) { T[o + 3] = 0; S[o + 3] = 0; if (G) G[o + 3] = 0; continue; }
+    const n = hh(px, py), z = zoneAt(x, y);
+    if (z < 5) { T[o + 3] = 0; S[o + 3] = 0; }
+    else {
+      const bl = hh(px + 31, Math.floor(py / 2) + 7), pt = hh(Math.floor(x * 0.9) + 55, Math.floor(y * 0.9) + 7) * 10 - 5, f = hh(px * 3 + 1, py * 5 + 2);      // korret pystysuuntaisina (kaksi pikseliä)
+      let c = bl < 0.3 ? [70, 119, 43] : bl > 0.8 ? [96, 147, 55] : [81, 131, 47];
+      if (z === 6) c = bl < 0.3 ? [116, 136, 55] : bl > 0.8 ? [148, 163, 73] : [131, 150, 63];
+      if (f > 0.9965) c = [246, 244, 232]; else if (f > 0.9935) c = [242, 206, 60]; else if (z === 6 && f > 0.992) c = [150, 110, 190];      // päivänkakkaroita ja voikukkia
+      T[o] = c[0] + pt; T[o + 1] = c[1] + pt; T[o + 2] = c[2]; T[o + 3] = 255;
+      const k = 0.85 + 0.3 * bl; S[o] = (z === 6 ? 84 : 44) * k; S[o + 1] = (z === 6 ? 98 : 80) * k; S[o + 2] = 32 * k; S[o + 3] = 255;
+    }
+    if (G) { const c = summerGround(x, y, n, z); G[o] = c[0]; G[o + 1] = c[1]; G[o + 2] = c[2]; G[o + 3] = 255; }
+  }
+}
+function grassAt(x, y) { if (!inPlot(x, y)) return false; const [px, py] = gpr(x, y); return snowTop.data[(Math.round(py) * SCW + Math.round(px)) * 4 + 3] > 0; }
+
+/* ---- joki virtaa: vaaleat ja tummat juovat liukuvat alavirtaan ---- */
+const STREAM = (() => { const R = rng(63), a = []; for (let i = 0; i < 460; i++) { const e = R(); a.push({ x: RIVER + 0.75 + e * (MS - RIVER - 0.9), y: R() * MS, l: 0.5 + R() * 1.5, v: 0.9 + R() * 0.7 + Math.min(e, 0.4), c: i % 5 < 2 ? 1 : i % 5 < 4 ? 0 : 2, p: R() * 6.28 }); } return a; })();
+const STRC = ['rgba(26,74,104,0.38)', 'rgba(190,230,240,0.5)', 'rgba(255,255,255,0.75)'];
+function drawRiver() {
+  for (const s of STREAM) {
+    const y = (s.y + time * s.v) % MS, x = s.x + 0.12 * Math.sin(time * 0.9 + s.p), q = P([x, y, 0]);
+    if (q[0] < -60 || q[0] > IW + 20 || q[1] < -40 || q[1] > IH + 20) continue;
+    const e = P([x, Math.min(MS, y + s.l), 0]), w = s.c === 2 ? 1 : 2;
+    ctx.fillStyle = STRC[s.c]; ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]); ctx.lineTo(e[0], e[1] + w); ctx.lineTo(q[0], q[1] + w); ctx.closePath(); ctx.fill();
+  }
+}
+
+/* ---- kesäpuut ---- */
+const SPRUCE_S = [5, 17, 29, 41].map(s => makeSpruce(s, false));
+const BIRCH = [3, 14].map(seed => {
+  const c = document.createElement('canvas'); c.width = 130; c.height = 200; const g = c.getContext('2d'), R = rng(seed);
+  g.lineCap = 'round';
+  const br = (x0, y0, x1, y1, w) => { g.strokeStyle = '#d9d6cc'; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+  g.fillStyle = '#e6e3da'; g.beginPath(); g.moveTo(59, 198); g.lineTo(71, 198); g.lineTo(67, 60); g.lineTo(63, 60); g.closePath(); g.fill();
+  g.fillStyle = '#b9b5a8'; g.beginPath(); g.moveTo(66, 198); g.lineTo(71, 198); g.lineTo(67, 60); g.lineTo(65, 60); g.closePath(); g.fill();
+  br(65, 130, 38, 96, 4); br(65, 122, 94, 88, 4); br(65, 100, 46, 60, 3); br(65, 96, 86, 58, 3);
+  g.fillStyle = '#3a3630'; for (let i = 0; i < 15; i++) { const y = 80 + R() * 114, w = 3 + R() * 5; g.fillRect(Math.round(60 + R() * 6), Math.round(y), Math.round(w), 2); }
+  const blobs = []; for (let i = 0; i < 95; i++) { const a = R() * 6.283, r = Math.pow(R(), 0.6); blobs.push([65 + Math.cos(a) * r * 44, 72 + Math.sin(a) * r * 56, 11 + R() * 9]); }
+  g.fillStyle = '#4a8036'; g.beginPath(); g.ellipse(65, 74, 40, 52, 0, 0, 6.283); g.fill();        // yhtenäinen latvus lehtien alla
+  blobs.sort((p, q) => p[1] - q[1]);
+  for (const [k, col] of [[0, '#3f7030'], [1, '#5b9440'], [2, '#7cb552']]) for (const [x, y, r] of blobs) {         // tumma alaosa, keskisävy, valoisa vasen yläreuna
+    g.fillStyle = col; g.beginPath(); g.ellipse(x - k * 2.5, y - k * 3 + (k ? 0 : 3), Math.max(2, r - k * 3.4), Math.max(2, r * 0.8 - k * 2.6), 0, 0, 6.283); g.fill();
+  }
+  for (let i = 0; i < 420; i++) { const b = blobs[(R() * blobs.length) | 0], a = R() * 6.283, r = R() * b[2]; g.fillStyle = ['#8fc862', '#4a8036', '#6aa548'][i % 3]; g.fillRect(Math.round(b[0] + Math.cos(a) * r), Math.round(b[1] + Math.sin(a) * r * 0.8), 2, 2); }
+  return c;
+});
+const summerTree = t => t.t === 'b' ? BIRCH[Math.abs(Math.floor(t.x * 3.1)) % 2] : SPRUCE_S[Math.abs(Math.floor(t.x * 13.7 + t.y * 7.3)) % 4];
+
+/* ---- kukat: laatikot terassin edessä ja kaiteessa, iso penkki Talon takana ---- */
+const FLOWER = [['#e8364a', '#ffd23f'], ['#ffd23f', '#e07b1c'], ['#ffffff', '#ffd23f'], ['#f47fc0', '#fff2a0'], ['#8a5be0', '#ffe27a'], ['#ff8a2e', '#7a3010']].map(([f, y]) => pix([
+  '..f.....f..', '.fyf...fyf.', '..f..f..f..', '..g.fyf.g..', '..g..f..g..', '.ggg.g.ggg.', 'gGgGgggGgGg', '.gGggGggGg.', '..ggGgGgg..'], { f, y, g: '#3f8a34', G: '#62ad48' }));
+const BLOOMS = [], SUM_OBST = [];                             // BLOOMS: kukkaspritet { x, y, z, s, sc, k, bed }
+{
+  const ya = gY(527), xa = gX(145), xb = gX(203), sa = gX(160), sb = gX(176), TERRA = [176, 92, 56], WB = [120, 82, 50];
+  const box = (x0, x1, y0, y1, z0, z1, col, dk, n, off) => {
+    const k = (x0 + x1) / 2 + ya + dk;
+    wbox(x0, y0, z0, x1, y1, z1, col, k, 1, 's'); wbox(x0 + 0.06, y0 + 0.05, z1, x1 - 0.06, y1 - 0.05, z1 + 0.03, SOILC, k + 0.01, 1, 's');
+    for (let i = 0; i < n; i++) BLOOMS.push({ x: x0 + (x1 - x0) * (i + 0.5) / n, y: (y0 + y1) / 2, z: z1 - 0.02, s: (i + off) % 6, sc: 1.25, k: k + 0.03 + i * 0.001 });
+  };
+  let j = 0;
+  for (const [p, q] of [[xa + 0.15, sa - 0.1], [sb + 0.1, xb - 0.1]]) {
+    const m = Math.max(1, Math.round((q - p) / 1.35)), w = (q - p) / m;
+    for (let i = 0; i < m; i++, j++) {
+      box(p + i * w + 0.08, p + (i + 1) * w - 0.08, ya + 0.32, ya + 0.78, 0, 0.36, WB, 0.95, 4, j * 2);            // maassa terassin edessä
+      box(p + i * w + 0.12, p + (i + 1) * w - 0.12, ya - 0.06, ya + 0.2, 1.02, 1.3, TERRA, 0.6, 4, j * 3 + 1);     // kaiteeseen ripustettu
+    }
+    SUM_OBST.push({ x: (p + q) / 2, y: ya + 0.42, h: 0, rect: [-(q - p) / 2, (q - p) / 2, 0.42] });
+  }
+  // iso kukkapenkki: kivireunus ja kukkarivit
+  const R = rng(5);
+  for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283, x = BED.x + Math.cos(a) * BED.rx * 1.04, y = BED.y + Math.sin(a) * BED.ry * 1.04, r = 0.15 + R() * 0.07, g = 150 + R() * 40; wbox(x - r, y - r, 0, x + r, y + r, 0.2 + R() * 0.1, [g, g, g - 6], x + y + 0.1, 0.5, 's'); }
+  for (let i = -3; i <= 3; i++) for (let e = -5; e <= 5; e++) { const x = BED.x + i * 0.42 + (R() - 0.5) * 0.12, y = BED.y + e * 0.48 + (i & 1) * 0.24 + (R() - 0.5) * 0.12; if (inBed(x, y, 0.88)) BLOOMS.push({ x, y, z: 0, s: (Math.abs(e + 12) + (i & 1) * 3) % 6, sc: 1.5, k: x + y + 0.25, bed: true }); }
+  SUM_OBST.push({ x: BED.x, y: BED.y, h: 0, rect: [-BED.rx, BED.rx, BED.ry] });
+}
+
+/* ---- vuodenajan vaihto: kummallakin kentällä on omat kerroksensa ja koneiden tilansa ---- */
+const LAYERS = {}, SAVED = {}; let season = null;
+function stashLayers() { if (season) LAYERS[season] = { groundS, topC, sideC, banksC, snowTop, snowSide, topX, sideX, bctx, bankN, shadC }; }
+const seasonObjs = () => [tractor, david, quad, reino, TL.plate, TL.bucket, TL.blower, TL.trailer, RT, FOX, STAG, DV];
+const MBTN3 = document.querySelector('.mb[data-s="2"]'), MBTN3Q = [MBTN3.innerHTML, MBTN3.getAttribute('style'), MBTN3.getAttribute('aria-label')], MBTN1 = document.querySelector('.mb[data-s="0"]');
+function setSeason(su) {
+  const nw = su ? 'summer' : 'snow'; if (nw === season) return;
+  if (season) {
+    if (RT.win >= 0) { RT.win = -2; RT.sparks.length = RT.rockets.length = 0; }
+    stashLayers(); SAVED[season] = { o: seasonObjs().map(o => Object.assign({}, o)), bags: BAGS };
+  }
+  season = nw; summer = su; AH.on = false; AH.bar = 0;
+  for (const o of SUM_OBST) { const i = SNOW_OBST.indexOf(o); if (su && i < 0) SNOW_OBST.push(o); else if (!su && i >= 0) SNOW_OBST.splice(i, 1); }
+  snowMachines[2] = su ? reino : quad;
+  MBTN3.innerHTML = su ? '<span>3</span><svg viewBox="0 0 12 12"><path d="M0 8H5V10H0Z M2 5H3V8H2Z M4 6H11V9H4Z M5 2H8V6H5Z M4 1H8V2H4Z"/><circle cx="5.4" cy="9.8" r="1.4"/><circle cx="9.6" cy="9.8" r="1.4"/></svg>' : MBTN3Q[0];
+  MBTN3.setAttribute('style', su ? '--mc:#f0862e' : MBTN3Q[1]); MBTN3.setAttribute('aria-label', su ? '3 Reino-ruohonleikkuri' : MBTN3Q[2]);
+  MBTN1.setAttribute('aria-label', su ? '1 Fiat-traktori ja kauha' : '1 Lumiaura-traktori');
+  flakes.length = 0; smoke.length = 0; dustP.length = 0; FOXPR.length = STAGPR.length = 0;
+  if (LAYERS[nw]) {
+    ({ groundS, topC, sideC, banksC, snowTop, snowSide, topX, sideX, bctx, bankN, shadC } = LAYERS[nw]);
+    const S = SAVED[nw]; seasonObjs().forEach((o, i) => Object.assign(o, S.o[i])); BAGS = S.bags; RT.shown = -1; routeBarSet(); syncObst();
+  } else { initSnow(); stashLayers(); }
+}
+const START_R = { x: gX(-52.8), y: gY(612) + 2.2, h: Math.PI / 2 };     // Hallin perällä, keula ovea kohti
+function summerReset() {                                       // resetSnow kutsuu tätä kesällä: Fiatissa kauha valmiina, ei linkoa eikä levyä
+  Object.assign(tractor, { fr: 'bucket', rr: null, state: 0, bl: 0, bb: 0, bw: 0, load: 0 });
+  TL.plate.on = TL.bucket.on = true; Object.assign(TL.blower, { on: true, own: 'ei' });
+  resetMachine(reino, START_R); Object.assign(reino, { deck: 1, lift: 0, cut: 0, smk: 0, rr: null });
+  for (const z of SOIL) { z.amt = 0; z.done = false; }
+  syncObst();
+}
+
+/* ---- Reino: leikkaa ruohon kun pöytä on alhaalla ---- */
+const RD_U0 = 1.02, RD_U1 = 1.95, RD_HW = 1.05, RSC = 1.2;     // leikkuuala eturungon suunnassa; RSC = mallin koko
+function summerStep(dt) {
+  const R = reino, l0 = R.lift;
+  R.lift = approach(R.lift, R.deck ? 0 : 1, 2.6 * dt); toolSnd('Rd', 'levy', R.lift !== l0, 0.35);
+  const a = R.h + R.steer, c = Math.cos(a), s = Math.sin(a), at = (u, v) => [R.x + u * c - v * s, R.y + u * s + v * c];
+  if (R.lift < 0.3 && active === R) {
+    R.cut += Math.abs(R.speed) * dt;
+    if (R.cut >= 0.08) {
+      R.cut = 0; let n = 0; for (const v of [-0.85, -0.3, 0.3, 0.85]) if (grassAt(...at(RD_U1 - 0.05, v)) || grassAt(...at(RD_U0 + 0.05, v))) n++;
+      if (n) {
+        snowCut(R.x, R.y, a, RD_U0, RD_U1, -RD_HW, RD_HW, 0);
+        for (let i = 0; i < n && flakes.length < 300; i++) {     // silppua lentää pöydän sivulta
+          const [x, y] = at(1.2 + Math.random() * 0.6, -1.08), sp = 0.8 + Math.random() * 1.3;
+          flakes.push({ x, y, z: 0.2, vx: s * sp + (Math.random() - 0.5) * 0.7, vy: -c * sp + (Math.random() - 0.5) * 0.7, vz: 1.0 + Math.random() * 1.1, d: true, g: true, c: Math.random() < 0.5 });
+        }
+        if (Math.random() < 0.3) { const [x, y] = at(1.45, -1.12); puff(x, y, 0.25, s * 0.6, -c * 0.6, 0.3, 2.5, 0.7, 0.35, 2); }
+      }
+    }
+  }
+  R.smk += (Math.abs(R.speed) > 0.1 ? 3 : active === R ? 1 : 0) * dt;
+  if (R.smk >= 1) { R.smk = 0; const rc = Math.cos(R.h), rs = Math.sin(R.h); if (smoke.length < 160) smoke.push({ x: R.x - 1.4 * rc - 0.2 * rs, y: R.y - 1.4 * rs + 0.2 * rc, z: 0.4, vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.25, vz: 0.35 + Math.random() * 0.2, age: 0, life: 0.8 + Math.random() * 0.4, sz: 2, a: 0.35 }); }
+  soilStep(dt);
+}
+const RCOL = { OR: [242, 118, 30], ORD: [206, 92, 22], DECK: [92, 95, 100], DK: [50, 51, 56], SEAT: [40, 40, 45], PLAID: [70, 66, 92], PL1: [176, 150, 140], PL2: [140, 62, 62], PANT: [142, 142, 144], SHOE: [46, 40, 36], SKIN: [226, 170, 140], HAIR: [186, 186, 188], CAP: [52, 54, 52] };
+function buildReino(parts) {
+  const M = reino, F = Object.create(M), C = RCOL, sv = (a, b, sg) => sg > 0 ? [a, b] : [-b, -a]; F.h = M.h + M.steer;
+  const big = k => ({ box: (a, b, c, d, e, f, col, bias) => k.box(a * RSC, b * RSC, c * RSC, d * RSC, e * RSC, f * RSC, col, bias), beam: (a, b, hv, hx, col) => k.beam(a.map(v => v * RSC), b.map(v => v * RSC), hv * RSC, hx * RSC, col),
+    wheel: (u, v, st, side, r, hub, hw, n) => k.wheel(u * RSC, v * RSC, st, side, r, hub, hw * RSC, n) });
+  const KF = kit(F, parts), R = big(kit(M, parts)), { box, beam, wheel } = big(KF), L = 0.06 + 0.2 * M.lift;
+  // takarunko: moottori oranssin kopan alla, takapyörät
+  for (const sg of [1, -1]) { R.wheel(-0.78, sg * 0.48, 0, sg, M.R, C.OR, 0.11, 14); R.box(-1.12, -0.42, ...sv(0.34, 0.6, sg), 0.6, 0.68, C.OR, 0.08); }
+  R.box(-1.12, -0.1, -0.34, 0.34, 0.3, 0.72, C.OR); R.box(-1.02, -0.16, -0.28, 0.28, 0.72, 0.8, C.ORD);
+  R.box(-1.18, -1.12, -0.28, 0.28, 0.36, 0.62, C.DK, 0.03); R.box(-0.7, -0.5, -0.3, -0.16, 0.8, 0.86, C.DK, 0.05);
+  // eturunko: pyörät, jalkataso, ohjaustorni
+  for (const sg of [1, -1]) wheel(0.62, sg * 0.46, 0, sg, M.R, C.OR, 0.1, 14);
+  box(-0.1, 0.95, -0.24, 0.24, 0.24, 0.4, C.DK);
+  box(-0.26, 0.24, -0.34, 0.34, 0.36, 0.66, C.OR, 0.02);
+  box(0.24, 0.8, -0.44, 0.44, 0.36, 0.41, C.DK, 0.05);
+  // leikkuupöytä: nousee ja laskee napista
+  box(0.9, 1.56, -0.84, 0.84, L, L + 0.17, C.DECK); box(0.98, 1.64, -0.66, 0.66, L + 0.01, L + 0.15, C.DECK, 0.02);
+  for (const sg of [1, -1]) { box(1.02, 1.42, ...sv(0.34, 0.74, sg), L + 0.17, L + 0.23, C.DK, 0.06); wheel(1.6, sg * 0.72, 0, sg, 0.16, C.DK, 0.05, 8); }
+  box(0.96, 1.46, -0.3, 0.3, L + 0.17, L + 0.38, C.OR, 0.1); box(1.46, 1.58, -0.24, 0.24, L + 0.17, L + 0.26, C.ORD, 0.12);
+  beam([0.7, 0.2, 0.34], [1.1, 0.2, L + 0.14], 0.04, 0.04, C.DK); beam([0.7, -0.2, 0.34], [1.1, -0.2, L + 0.14], 0.04, 0.04, C.DK);
+  box(0.76, 0.98, -0.15, 0.15, 0.4, 0.84, C.OR, 0.12); beam([0.84, 0, 0.82], [0.56, 0, 1.12], 0.045, 0.05, C.DK);
+  box(0.42, 0.6, -0.2, 0.2, 1.1, 1.15, C.DK, 0.3);                                             // ratti
+  box(-0.32, 0.18, -0.25, 0.25, 0.66, 0.78, C.SEAT, 0.05); box(-0.42, -0.32, -0.25, 0.25, 0.74, 1.2, C.SEAT, 0.02);   // istuin
+  // kuljettaja: harmaat housut, flanellipaita, harmaat hiukset ja lippalakki
+  const k0 = 0.24;
+  for (const sg of [1, -1]) {
+    box(-0.22, 0.36, ...sv(0.07, 0.25, sg), 0.78, 0.95, C.PANT, k0 - 0.04);
+    box(0.24, 0.41, ...sv(0.08, 0.25, sg), 0.46, 0.94, C.PANT, k0); box(0.24, 0.56, ...sv(0.08, 0.25, sg), 0.41, 0.5, C.SHOE, k0);
+    const i0 = parts.length;
+    beam([-0.18, sg * 0.3, 1.36], [0.12, sg * 0.32, 1.1], 0.07, 0.08, C.PLAID); beam([0.08, sg * 0.32, 1.11], [0.42, sg * 0.18, 1.14], 0.06, 0.07, C.PLAID);
+    box(-0.06, -0.02, ...sv(0.225, 0.378, sg), 1.14, 1.34, C.PL1, 0); box(0.22, 0.26, ...sv(0.2, 0.33, sg), 1.04, 1.21, C.PL1, 0);
+    for (let i = i0; i < parts.length; i++) parts[i].k += k0 + 0.1 + (i - i0) * 0.004;
+    box(0.4, 0.5, ...sv(0.12, 0.23, sg), 1.1, 1.2, C.SKIN, k0 + 0.14);
+  }
+  box(-0.32, -0.04, -0.24, 0.24, 0.9, 1.44, C.PLAID, k0);
+  { const kt = parts[parts.length - 1].k, S = RSC, U0 = -0.325, U1 = -0.035, V = 0.245, lo = 0.92, hi = 1.43;     // flanellin ruudut: raidat vain katsojaan päin oleviin sivuihin
+    const line = (f, a0, a1, w0, w1, col, i) => { const pt = (a, w) => f[0] === 'u' ? KF.W(f[1] * S, a * S, w * S) : KF.W(a * S, f[1] * S, w * S); KF.plate([pt(a0, w0), pt(a1, w0), pt(a1, w1), pt(a0, w1)], col, 0, f[2]); if (vis(f[2])) parts[parts.length - 1].k = kt + 0.01 + i * 0.001; };
+    for (const f of [['u', U0, KF.Dv(-1, 0, 0), -V, V], ['u', U1, KF.Dv(1, 0, 0), -V, V], ['v', V, KF.Dv(0, 1, 0), U0, U1], ['v', -V, KF.Dv(0, -1, 0), U0, U1]]) {
+      const [a0, a1] = [f[3], f[4]], n = f[0] === 'u' ? 3 : 2;
+      for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (i + 0.5) / n; line(f, a - 0.012, a + 0.012, lo, hi, C.PL2, 0); }
+      for (const w of [1.0, 1.16, 1.32]) line(f, a0, a1, w, w + 0.02, C.PL1, 1);
+    } }
+  const kh = k0 + 0.06;
+  box(-0.26, -0.1, -0.09, 0.09, 1.44, 1.5, C.SKIN, kh); box(-0.29, -0.03, -0.13, 0.13, 1.48, 1.74, C.SKIN, kh);
+  box(-0.31, -0.2, -0.145, 0.145, 1.52, 1.72, C.HAIR, kh + 0.01); for (const sg of [1, -1]) box(-0.24, -0.12, ...sv(0.12, 0.142, sg), 1.6, 1.72, C.HAIR, kh + 0.02);
+  box(-0.32, 0.0, -0.155, 0.155, 1.72, 1.84, C.CAP, kh + 0.03); box(-0.02, 0.15, -0.125, 0.125, 1.71, 1.755, C.CAP, kh + 0.04);
+}
+function drawReinoGround() {
+  const R = reino; ctx.fillStyle = 'rgba(20,40,34,0.3)'; drawShadow(R, -1.4, 0.1, 0.72); drawShadow({ x: R.x, y: R.y, h: R.h + R.steer }, -0.1, 2.0, 1.0);
+}
+
+/* ---- multakasojen, kukkien ja kohderenkaiden piirto ---- */
+function heapParts(parts, x, y, R, H, seed) {                    // kartiomainen kasa: viistopinnat valon mukaan ja multakokkareita päällä
+  const q0 = P([x, y, 0]); if (q0[0] < -120 || q0[0] > IW + 120 || q0[1] < -80 || q0[1] > IH + 120 || H < 0.05) return;
+  const N = 16, rg = [[1, 0], [0.72, 0.36], [0.4, 0.78], [0.12, 1]], polys = [], pt = (i, j) => { const a = i / N * 6.283, w = 1 + (hh((i % N) + seed, j * 7 + 1) - 0.5) * 0.22; return [x + Math.cos(a) * R * rg[j][0] * w, y + Math.sin(a) * R * rg[j][0] * w, H * rg[j][1]]; };
+  const fc = []; for (let i = 0; i < N; i++) for (let j = 0; j < 3; j++) { const p = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)]; let n = cross(add3(p[1], p[0], -1), add3(p[3], p[0], -1)); if (n[2] < 0) n = n.map(v => -v); if (vis(n)) fc.push({ d: p[0][0] + p[0][1] + p[2][2], pts: p.map(P), col: lit(j === 1 ? [106, 72, 44] : SOILC, n) }); }
+  fc.sort((a, b) => a.d - b.d); polys.push(...fc, { pts: Array.from({ length: N }, (_, i) => P(pt(i, 3))), col: lit([116, 80, 48], [0, 0, 1]) });
+  const k = x + y + 0.35 * H; parts.push({ k, polys });
+  const m = Math.round(26 * R);
+  for (let i = 0; i < m; i++) { const a = hh(i, seed + 3) * 6.283, r = 0.15 + 0.85 * Math.sqrt(hh(i, seed + 4)), p = [x + Math.cos(a) * R * r, y + Math.sin(a) * R * r, H * (1 - r) * 0.95]; if (Math.cos(a) + Math.sin(a) > -0.75 || r > 0.9) parts.push({ k: k + 0.001 + (p[0] + p[1] - x - y) * 0.001, sb: p }); }
+}
+function summerParts(parts) {
+  heapParts(parts, MULTA.x, MULTA.y, MULTA.r, MULTA.h, 1);
+  SOIL.forEach((z, i) => { if (z.amt > 0) { const f = Math.cbrt(Math.min(1.2, z.amt / z.cap)); heapParts(parts, z.x, z.y, 1.5 * f, 1.05 * f, 20 + i * 9); } });
+  const grow = SOIL[1].done ? 1.25 : 1;                          // penkki kukoistaa kun se on saanut mullan
+  for (const b of BLOOMS) {
+    const q = P([b.x, b.y, b.z]); if (q[0] < -20 || q[0] > IW + 20 || q[1] < -10 || q[1] > IH + 30) continue;
+    const sc = b.sc * (b.bed ? grow : 1); parts.push({ k: b.k, deco: { p: [b.x, b.y], z: b.z, spr: FLOWER[b.s], ax: 5.5 * sc, ay: 9 * sc, sc } });
+  }
+}
+const soilLoaded = () => tractor.load > 12 || TL.trailer.own === tractor && TL.trailer.load > 12;
+function drawSoilGround() {
+  ctx.fillStyle = 'rgba(20,40,34,0.26)'; hullShadow(MULTA.x - 1.2, MULTA.y - 1.2, MULTA.x + 1.2, MULTA.y + 1.2, 0, 1.3);
+  if (active !== tractor) return;
+  if (tractor.load < LMAX * 0.9) drawRing(MULTA.x, MULTA.y, atPile(), 2.6);
+  ctx.save(); ctx.lineJoin = 'round';
+  for (const z of SOIL) {                                        // kohde: punainen katkoviivaympyrä -> vihreä kun multaa on tarpeeksi
+    ctx.beginPath(); for (let i = 0; i <= 28; i++) { const an = i / 28 * 6.283, q = P([z.x + Math.cos(an) * 1.9, z.y + Math.sin(an) * 1.9, 0.03]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }
+    ctx.fillStyle = z.done ? 'rgba(56,200,80,0.3)' : 'rgba(229,53,43,0.2)'; ctx.fill();
+    ctx.setLineDash([7, 5]); ctx.lineDashOffset = -time * 12; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(28,16,22,0.5)'; ctx.stroke();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = z.done ? '#38c850' : '#e5352b'; ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawSoilGuide() {                                       // nuoli: tyhjänä multakasalle, kuorman kanssa kasvihuoneelle (sitten kukkapenkille)
+  if (active !== tractor || RT.win >= 0) return;
+  const z = SOIL.find(q => !q.done); if (!z) return;
+  const t = soilLoaded() ? z : MULTA; if (Math.hypot(t.x - tractor.x, t.y - tractor.y) > 5) guideArrow(tractor, t.x, t.y);
+}
+const summerHint = () => '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (active === reino ? 'leikkuupöytä ylös / alas' : active === david ? (david.rr ? 'kippaa · <b>pidä pohjassa</b> irrota' : 'poimi / laske · <b>Del&nbsp;PgDn</b> kääntö') : 'kauha' + (tractor.rr ? ' / kärry · <b>pidä pohjassa</b> irrota' : '')) + ' · <b class="num">1 2 3</b> kone · <b>M</b> valikko';
