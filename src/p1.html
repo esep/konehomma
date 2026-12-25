@@ -111,7 +111,10 @@ body.snowmode .mb[data-s]{display:grid}
 .menub{right:calc(max(12px,env(safe-area-inset-right,0px)) + 50px)}
 .fsb{right:calc(max(12px,env(safe-area-inset-right,0px)) + 100px);z-index:6}.fsb[hidden]{display:none}
 .ptime{position:absolute;top:58px;right:max(12px,env(safe-area-inset-right,0px));padding:3px 8px;border:3px solid var(--ink);border-radius:6px;background:rgba(255,244,214,.75);color:var(--ink);font:700 13px/1.2 ui-monospace,"Courier New",monospace;pointer-events:none;z-index:6;white-space:nowrap}.ptime[hidden]{display:none}
-#musbtn{display:none;right:calc(max(12px,env(safe-area-inset-right,0px)) + 150px)}body.mower #musbtn{display:block}#musbtn.on{background:#ffd34d}body.mower .menub .mk{display:none}#musbtn .mk{position:absolute;left:3px;bottom:1px;font:700 10px/1 ui-monospace,'Courier New',monospace;font-style:normal;color:var(--ink);opacity:.7;pointer-events:none}body.touch #musbtn .mk{display:none}@media (max-width:400px){#musbtn{top:62px}}
+#musbtn{display:none;right:calc(max(12px,env(safe-area-inset-right,0px)) + 150px)}body.mower #musbtn{display:block}#musbtn.on{background:#ffd34d}body.mower .menub .mk{display:none}#musbtn .mk{position:absolute;left:3px;bottom:1px;font:700 10px/1 ui-monospace,'Courier New',monospace;font-style:normal;color:var(--ink);opacity:.7;pointer-events:none}body.touch #musbtn .mk{display:none}
+/* kosketuslaite: iso nuottinappi toimintanapin yläpuolella */
+body.touch #musbtn{--n:calc(var(--s) * .95);top:auto;bottom:calc(16px + var(--s) * 1.35 + 18px);right:calc(max(16px,env(safe-area-inset-right,0px)) + var(--s) + 12px + (var(--s) * 1.35 - var(--n)) / 2);width:var(--n);height:var(--n);border:4px solid var(--ink);border-radius:50%;background:#58b6e8;box-shadow:inset -5px -5px 0 rgba(0,0,0,.22),inset 5px 5px 0 rgba(255,255,255,.35),0 5px 0 var(--ink)}
+body.touch #musbtn.on{background:#5fd068;transform:translateY(4px);box-shadow:inset 5px 5px 0 rgba(0,0,0,.22),0 1px 0 var(--ink)}
 .menub{position:absolute}.menub .mk{position:absolute;left:3px;bottom:1px;font:700 10px/1 ui-monospace,'Courier New',monospace;font-style:normal;color:var(--ink);opacity:.7;pointer-events:none}
 @keyframes pulse{0%,100%{scale:1}50%{scale:1.06}}
 @media (prefers-reduced-motion: reduce){.hint{transition:none}.startbtn{animation:none}}

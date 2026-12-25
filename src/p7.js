@@ -378,7 +378,8 @@ function showMenu() {
 }
 const cardNav = d => cards[(Math.max(0, cards.indexOf(document.activeElement)) + d + cards.length) % cards.length].focus();
 cards.forEach(c => c.addEventListener('click', () => startLevel(c.dataset.lv, c)));
-document.getElementById('musbtn').addEventListener('click', e => { e.currentTarget.blur(); firstInput(); musicToggle(); });
+{ const b = document.getElementById('musbtn'), go = () => { firstInput(); musicToggle(); };      // pointerdown: toimii myös kun toinen sormi on ajonapilla
+  b.addEventListener('pointerdown', e => { e.preventDefault(); go(); }); b.addEventListener('click', e => { b.blur(); if (e.detail === 0) go(); }); }
 document.getElementById('menubtn').addEventListener('click', e => { e.currentTarget.blur(); showMenu(); });
 cards[0].focus();
 function pickMachine(i) { firstInput(); if (scene === 'snow') { if (snowMachines[i]) setActive(snowMachines[i]); return; } setActive(machines[i]); }
