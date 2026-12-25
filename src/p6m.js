@@ -109,6 +109,11 @@ function interiorFrame(pt, top, p, q, zlo, k, polys, upWithA) {   // upWithA: la
   }
 }
 
+const CHIM = { x: 0, y: 0, z: 0, a: 1 };                   // Talon savupiippu: a = näkyvyys, 0 kun kone on sen takana
+function chimStep(dt) {
+  const hid = snowMachines.some(m => m.x + m.y < CHIM.x + CHIM.y && Math.abs((m.y - m.x) - (CHIM.y - CHIM.x)) * TW / 2 < 80 && Math.abs((m.x + m.y - CHIM.x - CHIM.y) * TH / 2 + (CHIM.z - 0.9) * ZH) < 68);
+  CHIM.a = approach(CHIM.a, hid ? 0 : 1, 5 * dt);
+}
 const WALLMAP = { S: 'E', E: 'S', N: 'W', W: 'N' };       // map-frame wall names -> game-frame names
 function buildHouse(h0) {
   const h = Object.assign({}, h0);
@@ -264,7 +269,7 @@ function buildHouse(h0) {
     }
   }
   }
-  if (h.chim) { const cx = gX(h.chim[1]), cy = gY(h.chim[0]), BR2 = [184, 66, 46]; wbox(cx - 0.3, cy - 0.3, Rg - 0.5, cx + 0.3, cy + 0.3, Rg + 1.4, BR2, cx + cy + 8.2, 0.7); wbox(cx - 0.38, cy - 0.38, Rg + 1.4, cx + 0.38, cy + 0.38, Rg + 1.55, [226, 232, 242], cx + cy + 8.3, 0.7, 'w'); wbox(cx - 0.38, cy - 0.38, Rg + 1.4, cx + 0.38, cy + 0.38, Rg + 1.55, [92, 92, 98], cx + cy + 8.3, 0.7, 's'); }
+  if (h.chim) { const cx = gX(h.chim[1]), cy = gY(h.chim[0]), BR2 = [184, 66, 46], i0 = MPARTS.length; Object.assign(CHIM, { x: cx, y: cy, z: Rg + 0.5 }); wbox(cx - 0.3, cy - 0.3, Rg - 0.5, cx + 0.3, cy + 0.3, Rg + 1.4, BR2, cx + cy + 8.2, 0.7); wbox(cx - 0.38, cy - 0.38, Rg + 1.4, cx + 0.38, cy + 0.38, Rg + 1.55, [226, 232, 242], cx + cy + 8.3, 0.7, 'w'); wbox(cx - 0.38, cy - 0.38, Rg + 1.4, cx + 0.38, cy + 0.38, Rg + 1.55, [92, 92, 98], cx + cy + 8.3, 0.7, 's'); for (let i = i0; i < MPARTS.length; i++) MPARTS[i].chim = true; }
   if (h.gablet) {                                           // a small pitched roof over the front door
     const yw = y1, xd = (cv('S', h.gablet[0]) + cv('S', h.gablet[1])) / 2, hw = Math.abs(cv('S', h.gablet[1]) - cv('S', h.gablet[0])) / 2 + 0.5, zh = (h.door[0].h) + 0.2, dp = 0.55, ph = 0.8, RB = sh([40, 40, 46], 1);
     MPARTS.push({ k: xd + yw + 0.5, wp: true, c: [xd, yw, zh], rad: 3, polys: [
@@ -453,8 +458,8 @@ const TREES = [];
   };
   for (const [wx, wy, t] of [[485, 112, 'b'], [772, 190, 'b'], [806, 150, 'b'], ])
     add(gX(wy), gY(wx), t, true);
-  // two bare trees west of the Talo, on the line between field and lawn
-  add(gX(160), gY(445), 'b', true); add(gX(214), gY(448), 'b', true);
+  // kaksi koivua Talon takana lännessä (Eskon merkitsemät paikat 25.12.2026): eivät peitä kukkapenkkiä eikä ajoreittiä
+  add(gX(153), gY(414), 'b', true); add(gX(182), gY(415), 'b', true);
   // spruces along the west edge of the field, from the south up to the road
   { const Rw = rng(31); for (let wy = 318; wy > 100; wy -= 17 + Rw() * 6) add(gX(wy), gY(340 + Rw() * 10), 's', true); }
   for (let i = 0; i < 900 && TREES.length < 110; i++) {

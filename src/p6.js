@@ -218,7 +218,7 @@ function updateSnow(dt) {
     const qd = active === Q3 ? Math.hypot(Math.max(b.x0 - Q3.x, 0, Q3.x - b.x1), Math.max(b.y0 - Q3.y, 0, Q3.y - b.y1)) : 99;
     b.fa = approach(b.fa || 0, Math.min(qd, Math.hypot(dx, dy)) < 20 ? 1 : 0, 4 * dt); }
   drive(T, dt, TA); drive(D, dt, active === D); drive(Q3, dt, active === Q3); if (summer) summerStep(dt); else quadStep(dt);
-  routeStep(dt);
+  chimStep(dt); routeStep(dt);
   foxStep(dt); stagStep(dt);
   const ch0 = T.chute;
   toolStep(dt); aniFrameEnd();                                                  // peräkärry seuraa, kytkentä, välilyönnin pito

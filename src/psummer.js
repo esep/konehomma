@@ -163,8 +163,10 @@ function setSeason(su) {
     const S = SAVED[nw]; seasonObjs().forEach((o, i) => Object.assign(o, S.o[i])); BAGS = S.bags; RT.shown = -1; routeBarSet(); syncObst();
   } else { initSnow(); stashLayers(); }
 }
-const START_R = { x: gX(-52.8), y: gY(612) + 2.2, h: Math.PI / 2 };     // Hallin perällä, keula ovea kohti
+const START_R = { x: gX(-85) + 1.55, y: gY(612) + 2.2, h: Math.PI / 2 };     // Reino Hallin perällä pohjoisseinän puolella, Fiat edessä etelän puolella: kumpikin pääsee suoraan ulos ovesta
+const START_F = { x: gX(-44) - 2.0, y: START_S.y, h: Math.PI / 2 };
 function summerReset() {                                       // resetSnow kutsuu tätä kesällä: Fiatissa kauha valmiina, ei linkoa eikä levyä
+  resetMachine(tractor, START_F);
   Object.assign(tractor, { fr: 'bucket', rr: null, state: 0, bl: 0, bb: 0, bw: 0, load: 0 });
   TL.plate.on = TL.bucket.on = true; Object.assign(TL.blower, { on: true, own: 'ei' });
   resetMachine(reino, START_R); Object.assign(reino, { deck: 1, lift: 0, cut: 0, smk: 0, rr: null });

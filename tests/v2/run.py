@@ -77,6 +77,12 @@ async def reino_leikkaa_ruohon_ja_poyta_nousee(pg):
     ok(r['ulos'] > 15 and not r['kolari'], f'Reino ei pääse hallista suoraan ajamalla: {r}'); ok(r['lyhyt'] and r['lift'] == 1 and r['pitka'], f'leikkuu väärin: {r}')
 
 @test('summer')
+async def hallista_suoraan_ulos_ja_piippu_piiloon(pg):
+    r = await pg.evaluate("""()=>{const G=__game,F=G.tractor,R=G.reino,o={rako:Math.abs(F.x-R.x)-1.3-1};for(const [a,b] of [[R,F],[F,R]]){G.resetSnow();G.setActive(a);const x=a.x,y=a.y,bx=b.x,n=G.bumpN();T.run(.1);let v=9;T.keys({up:1});T.run(1.8);for(let i=0;i<60*5;i++){G.update(1/60);v=Math.min(v,a.speed)}T.keys();o[a.kind]=[a.y-y>10,Math.abs(a.x-x)<.05,v>a.vmax*.95,b.x===bx]}
+      T.run(1);o.nakyy=G.CHIM.a;R.x=G.gX(128);R.y=G.gY(447);R.speed=0;T.run(1);o.piilo=G.CHIM.a;G.render();R.x=G.gX(279);R.y=G.gY(540);T.run(1);o.taas=G.CHIM.a;return o}""")
+    ok(r['rako'] > 1.2 and all(r['reino']) and all(r['tractor']), f'koneet osuvat hallissa: {r}'); ok([r['nakyy'], r['piilo'], r['taas']] == [1, 0, 1], f'piippu ei piiloudu: {r}')
+
+@test('summer')
 async def fiat_vie_multaa(pg):
     r = await pg.evaluate("""()=>{const G=__game,F=G.tractor,o={fr:F.fr,rr:F.rr,kone:G.snowMachines.map(m=>m.kind).join(),renkaat:G.ringInfo(F).map(r=>r.n).join(),win:[]};const tap=()=>{G.actPress();T.run(.05);G.actRelease()};
       for(const z of G.SOIL)for(let k=0;k<2;k++){F.x=G.MULTA.x;F.y=G.MULTA.y+6;F.h=-Math.PI/2;F.speed=F.steer=0;T.keys({up:1});T.run(4);T.keys();o.load=F.load;o.gap=F.y-G.MULTA.y;tap();T.run(1.5);
