@@ -88,7 +88,7 @@ function snowCut(cx, cy, h, u0, u1, v0, v1, mode) {
     const dx = x - cx, dy = y - cy, u = dx * c + dy * s, v = -dx * s + dy * c, nz = mode ? 0 : mow ? mowEdge(px, py) : (hh(px, py) - 0.5) * 0.08;
     if (u < u0 || u > u1 || v < v0 + nz || v > v1 + nz) continue;
     const i = (py * SCW + px) * 4;
-    if (mode === 0) { if (!inPlot(x, y)) continue; if (mow && T[i + 3]) mowMark(px, py, c, s, Math.min(v - v0, v1 - v)); T[i + 3] = 0; S[i + 3] = 0; }
+    if (mode === 0) { if (!inPlot(x, y)) continue; if (mow && (T[i + 3] || mowM[i >> 2])) mowMark(px, py, c, s, Math.min(v - v0, v1 - v)); T[i + 3] = 0; S[i + 3] = 0; }
     else if (T[i + 3]) { if (summer) { T[i] = T[i] * 0.8 + 11; T[i + 1] = T[i + 1] * 0.8 + 19; T[i + 2] = T[i + 2] * 0.8 + 8; }     // painunut ruoho: vähän tummempi
       else { T[i] = T[i] * 0.55 + 146 * 0.45; T[i + 1] = T[i + 1] * 0.55 + 162 * 0.45; T[i + 2] = T[i + 2] * 0.55 + 192 * 0.45; } }
   }

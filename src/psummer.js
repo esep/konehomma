@@ -83,10 +83,14 @@ function bakeGrass(under) {                                    // pitkä ruoho s
   }
 }
 /* ---- leikkuujälki: maan pikselit väritetään uudelleen. mowM = tila pikseliä kohti: 128 leikattu, 64 renkaan painama, 32 silppua, 0-31 ajosuunnan sävy ---- */
-const MOW = { DIR: 10, SHADE: [0.72, 0.85], TRACK: 9 };                 // raitojen voimakkuus, pitkän ruohon varjo (2 pikseliä), renkaanjäljen tummuus
+const MOW = { DIR: 7, SHADE: [[0.74, 0.8, 0.8], [0.87, 0.9, 0.9]], TRACK: 6 };      // raitojen voimakkuus, pitkän ruohon varjo (2 pikseliä, vihertävä), renkaanjäljen tummuus: kaikki tarkoituksella hillittyjä
 const mowEdge = (px, py) => (hh(px, py) - 0.5) * 0.2 + (hh((px >> 1) + 91, (py >> 1) + 17) - 0.5) * 0.2;      // röpelöinen reuna: korsia ja tuppaita
-function mowMark(px, py, c, s, e) {                             // juuri leikattu pikseli; e = etäisyys kaistan reunaan (silppua eniten reunoilla)
-  mowM[py * SCW + px] = 128 | (hh(px + 13, py + 71) < (e < 0.3 ? 0.05 : 0.012) ? 32 : 0) | Math.round(15.5 + 15.5 * (0.8 * s - 0.6 * c));      // ruudulla oikealle ajettu vaaleampi, vasemmalle tummempi
+const mowDir = (c, s) => Math.round(15.5 + 15.5 * (0.8 * s - 0.6 * c));
+function mowMark(px, py, c, s, e) {                             // leikkuupöydän alle jäänyt pikseli: uusin ajosuunta jää päällimmäiseksi; e = etäisyys kaistan reunaan (silppua vain vähän, eniten reunoilla)
+  mowM[py * SCW + px] = 128 | (hh(px + 13, py + 71) < (e < 0.3 ? 0.018 : 0.003) ? 32 : 0) | mowDir(c, s);      // ruudulla oikealle ajettu vaaleampi, vasemmalle tummempi
+}
+function mowTurned(x, y, c, s) {                                // jo leikattu kohta, joka on viimeksi ajettu selvästi eri suuntaan
+  const [px, py] = gpr(x, y), m = mowM[Math.round(py) * SCW + Math.round(px)]; return !!m && Math.abs((m & 31) - mowDir(c, s)) > 4;
 }
 function mowPaint(x0, y0, x1, y1) {
   const T = snowTop.data, G = groundD.data, S = snowSide.data;
@@ -101,12 +105,12 @@ function mowPaint(x0, y0, x1, y1) {
     const a = (px + 0.5 - SCW / 2) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), x = (b - a) / 2, y = (a + b) / 2, i = k * 4;
     const n = hh(px + 3, py + 41), f = hh(px * 3 + 1, py * 5 + 2), pt = hh(Math.floor(x * 1.3) + 9, Math.floor(y * 1.3) + 4) * 6 - 3;
     const field = f > 0.99 ? zoneAt(x, y) === 6 : T[i] - T[i + 1] > -30;                                  // pelto on kellertävämpää kuin pihanurmi
-    let c = field ? [168, 180, 98] : [135, 179, 80], d = pt + (n < 0.24 ? -10 : n > 0.8 ? 9 : 0) + ((m & 31) / 15.5 - 1) * MOW.DIR;      // sänki: kolme lähisävyä
-    if (f > 0.9935) { if (n > 0.45) c = field ? [204, 204, 156] : [190, 206, 138]; }      // kukasta jää haalea silppu
-    else if (m & 32) c = n < 0.5 ? [186, 200, 96] : [116, 170, 58];
+    let c = field ? [168, 180, 98] : [135, 179, 80], d = pt + (n < 0.24 ? -6 : n > 0.8 ? 6 : 0) + ((m & 31) / 15.5 - 1) * MOW.DIR;      // sänki: kolme lähisävyä
+    if (f > 0.9935) { if (n > 0.8) c = field ? [184, 190, 124] : [160, 192, 108]; }      // kukasta jää haalea silppu
+    else if (m & 32) c = field ? [182, 188, 104] : [152, 188, 84];
     if (m & 64) d -= MOW.TRACK;
-    const up = q => py >= q && T[(k - q * SCW) * 4 + 3] > 0, sh = up(1) || up(2) || up(3) ? MOW.SHADE[0] : up(4) ? MOW.SHADE[1] : 1;
-    G[i] = (c[0] + d) * sh; G[i + 1] = (c[1] + d) * sh; G[i + 2] = (c[2] + d * 0.6) * sh;
+    const up = q => py >= q && T[(k - q * SCW) * 4 + 3] > 0, sh = up(1) || up(2) || up(3) ? MOW.SHADE[0] : up(4) ? MOW.SHADE[1] : null;
+    G[i] = (c[0] + d) * (sh ? sh[0] : 1); G[i + 1] = (c[1] + d) * (sh ? sh[1] : 1); G[i + 2] = (c[2] + d * 0.6) * (sh ? sh[2] : 1);
   }
   const w = x1 - x0 + 1, h = y1 - y0 + 1;
   if (ctx.glRaw && !/[?&]glraw=0\b/.test(location.search)) ctx.glRaw(groundS, G, SCW, x0, y0, w, h);
@@ -246,13 +250,14 @@ function summerStep(dt) {
     R.cut += Math.abs(R.speed) * dt;
     if (R.cut >= 0.08) {
       R.cut = 0; let n = 0; for (const v of [-0.85, -0.3, 0.3, 0.85]) if (grassAt(...at(RD_U1 - 0.05, v)) || grassAt(...at(RD_U0 + 0.05, v))) n++;
-      if (n) {
+      const turned = !n && [-0.7, 0, 0.7].some(v => mowTurned(...at(RD_U0 + 0.5, v), c, s));      // vanhan jäljen yli eri suuntaan: vain sävy vaihtuu
+      if (n || turned) {
         snowCut(R.x, R.y, a, RD_U0, RD_U1, -RD_HW, RD_HW, 0);
         for (let i = 0; i < n && flakes.length < 300; i++) {     // silppua lentää pöydän sivulta
           const [x, y] = at(1.2 + Math.random() * 0.6, -1.08), sp = 0.8 + Math.random() * 1.3;
           flakes.push({ x, y, z: 0.2, vx: s * sp + (Math.random() - 0.5) * 0.7, vy: -c * sp + (Math.random() - 0.5) * 0.7, vz: 1.0 + Math.random() * 1.1, d: true, g: true, c: Math.random() < 0.5 });
         }
-        if (Math.random() < 0.3) { const [x, y] = at(1.45, -1.12); puff(x, y, 0.25, s * 0.6, -c * 0.6, 0.3, 2.5, 0.7, 0.35, 2); }
+        if (n && Math.random() < 0.3) { const [x, y] = at(1.45, -1.12); puff(x, y, 0.25, s * 0.6, -c * 0.6, 0.3, 2.5, 0.7, 0.35, 2); }
       }
     }
   }

@@ -139,9 +139,9 @@ async def koko_naytto_enintaan_4_3(pg):
 async def leikkuujalki(pg):
     r = await pg.evaluate("""()=>{const G=__game,R=G.reino,o={};G.setActive(R);const X=G.gX(215),Y=G.gY(560),av=(x,y)=>{let s=0,n=0,c=new Set();for(let a=-.5;a<=.5;a+=.1)for(let b=-.5;b<=.5;b+=.1){const m=G.mow(x+a,y+b);if(m[0]){s+=m[2];n++;c.add(m.slice(1).join())}}return[n,s/n,c.size]},go=(x,h)=>{R.x=x;R.y=Y;R.h=h;R.steer=R.sv=0;R.speed=2;T.keys({up:1});T.run(2.5);T.keys()};
       const y2=Y+9;o.ennen=av(X+5,Y);go(X,0);o.vasen=av(X+5,Y);let e=[];for(let i=0;i<20;i++){let y=Y-1.6;while(y<Y&&!G.mow(X+4+i*.1,y)[0])y+=.02;e.push(y)}o.reuna=Math.max(...e)-Math.min(...e);
-      R.x=X+5;R.y=Y+12;R.h=-Math.PI/2;R.speed=2;T.keys({up:1});T.run(1);T.keys();G.resetSnow();o.nollaus=[av(X+5,Y)[0],G.snowAt(X+5,Y)];G.setActive(R);R.x=X+9;R.y=Y;R.h=Math.PI;R.steer=R.sv=0;R.speed=2;T.keys({up:1});T.run(2.5);T.keys();o.oikea=av(X+5,Y);G.render();G.setScene('snow');T.run(.2);G.render();G.setScene('summer');o.sailyi=av(X+5,Y)[0];G.render();return o}""")
+      R.x=X+5;R.y=Y+12;R.h=-Math.PI/2;R.speed=2;T.keys({up:1});T.run(1);T.keys();G.resetSnow();o.nollaus=[av(X+5,Y)[0],G.snowAt(X+5,Y)];G.setActive(R);R.x=X+9;R.y=Y;R.h=Math.PI;R.steer=R.sv=0;R.speed=2;T.keys({up:1});T.run(2.5);T.keys();o.oikea=av(X+5,Y);G.render();G.setScene('snow');T.run(.2);G.render();G.setScene('summer');o.sailyi=av(X+5,Y)[0];G.render();const k0=G.mow(X+5,Y)[0]&31;G.setActive(R);R.x=X;R.y=Y;R.h=0;R.steer=R.sv=0;R.speed=2;T.keys({up:1});T.run(2.5);T.keys();o.yli=[k0,G.mow(X+5,Y)[0]&31];return o}""")
     ok(r['ennen'][0] == 0 and r['vasen'][0] > 80 and r['vasen'][2] > 8 and r['sailyi'] == r['oikea'][0] > 80, f'leikkuujälki puuttuu tai on tasavärinen: {r}')
-    ok(abs(r['oikea'][1] - r['vasen'][1]) > 4 and .05 < r['reuna'] < .6 and r['nollaus'] == [0, True], f'raidat, reuna tai nollaus väärin: {r}')
+    ok(abs(r['oikea'][1] - r['vasen'][1]) > 4 and abs(r['yli'][0] - r['yli'][1]) > 10 and .05 < r['reuna'] < .6 and r['nollaus'] == [0, True], f'raidat, reuna tai nollaus väärin: {r}')
 
 @test('summer')
 async def reino_kaantyy_pehmeasti(pg):
