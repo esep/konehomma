@@ -14,6 +14,7 @@ const SNOW_BG = '#e2e9f3';
 const SN1 = [233, 239, 247], SN2 = [227, 234, 244], SN3 = [239, 244, 251], SND = [208, 219, 236], SNL = [252, 253, 255];
 const flakes = [];
 let snowReady = false, snowTop, snowSide, topC, sideC, groundS, banksC, topX, sideX, bctx;
+let groundD = null, mowM = null;                 // vain kesä: maan pikselit ja leikkuujäljen tila (mowPaint, psummer.js)
 const inPlot = (x, y) => x >= PX0 && y >= PY0 && y <= PY1 && x <= riverEdge(y) - 0.05 && !inBld(x, y);
 const SNOWB = pix(['..www..', '.wWWWw.', 'wWWWWWw', 'wWWWWsw', '.sssss.'], { w: '#f2f6fc', W: '#ffffff', s: '#a9bbd9' });
 const SPRUCE = pix([
@@ -51,13 +52,14 @@ function initSnow() {
   topX = topC.getContext('2d'); sideX = sideC.getContext('2d'); bctx = banksC.getContext('2d', { willReadFrequently: true });
   const gx = groundS.getContext('2d'), under = gx.createImageData(SCW, SCH);
   snowTop = topX.createImageData(SCW, SCH); snowSide = sideX.createImageData(SCW, SCH);
+  groundD = mowM = null; if (summer) { groundD = under; mowM = new Uint8Array(SCW * SCH); }
   bakeSnow(under); gx.putImageData(under, 0, 0);
   snowReady = true;
   resetSnow(true);
 }
-function glRestored() { if (snowReady) { stashLayers(); for (const L of Object.values(LAYERS)) { L.topX.putImageData(L.snowTop, 0, 0); L.sideX.putImageData(L.snowSide, 0, 0); } } }   // GL-konteksti palautui: auratut kohdat ovat vain taulukoissa
+function glRestored() { if (snowReady) { stashLayers(); for (const L of Object.values(LAYERS)) { L.topX.putImageData(L.snowTop, 0, 0); L.sideX.putImageData(L.snowSide, 0, 0); if (L.groundD) L.groundS.getContext('2d').putImageData(L.groundD, 0, 0); } } }   // GL-konteksti palautui: auratut kohdat ovat vain taulukoissa
 function resetSnow(first) {
-  if (!first) bakeSnow(null);
+  if (!first) { bakeSnow(groundD); if (groundD) { mowM.fill(0); groundS.getContext('2d').putImageData(groundD, 0, 0); glDirty(groundS); } }
   topX.putImageData(snowTop, 0, 0); sideX.putImageData(snowSide, 0, 0);
   bctx.clearRect(0, 0, SCW, SCH); bankN.fill(0); glDirty(topC); glDirty(sideC); glDirty(banksC);
   flakes.length = 0; smoke.length = 0; dustP.length = 0;
@@ -80,16 +82,17 @@ function snowCut(cx, cy, h, u0, u1, v0, v1, mode) {
   x0 = Math.max(0, Math.floor(x0) - 1); y0 = Math.max(0, Math.floor(y0) - 1);
   x1 = Math.min(SCW - 1, Math.ceil(x1) + 1); y1 = Math.min(SCH - 1, Math.ceil(y1) + 1);
   if (x1 < x0 || y1 < y0) return;
-  const T = snowTop.data, S = snowSide.data;
+  const T = snowTop.data, S = snowSide.data, mow = summer && mode === 0;
   for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
     const a = (px + 0.5 - SCW / 2) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), x = (b - a) / 2, y = (a + b) / 2;
-    const dx = x - cx, dy = y - cy, u = dx * c + dy * s, v = -dx * s + dy * c, nz = mode ? 0 : (hh(px, py) - 0.5) * 0.08;
+    const dx = x - cx, dy = y - cy, u = dx * c + dy * s, v = -dx * s + dy * c, nz = mode ? 0 : mow ? mowEdge(px, py) : (hh(px, py) - 0.5) * 0.08;
     if (u < u0 || u > u1 || v < v0 + nz || v > v1 + nz) continue;
     const i = (py * SCW + px) * 4;
-    if (mode === 0) { if (!inPlot(x, y)) continue; T[i + 3] = 0; S[i + 3] = 0; }
+    if (mode === 0) { if (!inPlot(x, y)) continue; if (mow && T[i + 3]) mowMark(px, py, c, s, Math.min(v - v0, v1 - v)); T[i + 3] = 0; S[i + 3] = 0; }
     else if (T[i + 3]) { if (summer) { T[i] = T[i] * 0.8 + 11; T[i + 1] = T[i + 1] * 0.8 + 19; T[i + 2] = T[i + 2] * 0.8 + 8; }     // painunut ruoho: vähän tummempi
       else { T[i] = T[i] * 0.55 + 146 * 0.45; T[i + 1] = T[i + 1] * 0.55 + 162 * 0.45; T[i + 2] = T[i + 2] * 0.55 + 192 * 0.45; } }
   }
+  if (mow) mowPaint(x0, y0, x1, y1);
   const w = x1 - x0 + 1, hgt = y1 - y0 + 1;
   if (ctx.glRaw && !/[?&]glraw=0\b/.test(location.search)) { ctx.glRaw(topC, snowTop.data, SCW, x0, y0, w, hgt); if (mode === 0) ctx.glRaw(sideC, snowSide.data, SCW, x0, y0, w, hgt); }   // GL: suoraan taulukosta tekstuuriin
   else {
@@ -98,7 +101,7 @@ function snowCut(cx, cy, h, u0, u1, v0, v1, mode) {
   }
 }
 function stampSnowTracks(m) {
-  if (m === reino) { for (const [u, v, fr, hw] of m.wheels) { const a = m.h + (fr ? m.steer : 0), c = Math.cos(a), s = Math.sin(a); snowCut(m.x + u * c - v * s, m.y + u * s + v * c, a, -0.07, 0.07, -hw, hw, 1); } return; }
+  if (m === reino) { for (const [u, v, fr, hw] of m.wheels) { const a = m.h + (fr ? m.steer : 0), c = Math.cos(a), s = Math.sin(a); snowCut(m.x + u * c - v * s, m.y + u * s + v * c, a, -0.07, 0.07, -hw, hw, 1); if (summer && !fr) mowTrack(m.x + u * c - v * s, m.y + u * s + v * c, a, hw); } return; }
   const c = Math.cos(m.h), s = Math.sin(m.h);
   for (const [u, v, st, hw] of m.wheels) snowCut(m.x + u * c - v * s, m.y + u * s + v * c, m.h + (st ? m.steer : 0), -0.07, 0.07, -hw, hw, 1);
 }

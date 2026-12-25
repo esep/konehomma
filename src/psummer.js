@@ -82,6 +82,45 @@ function bakeGrass(under) {                                    // pitkä ruoho s
     if (G) { const c = summerGround(x, y, n, z); G[o] = c[0]; G[o + 1] = c[1]; G[o + 2] = c[2]; G[o + 3] = 255; }
   }
 }
+/* ---- leikkuujälki: maan pikselit väritetään uudelleen. mowM = tila pikseliä kohti: 128 leikattu, 64 renkaan painama, 32 silppua, 0-31 ajosuunnan sävy ---- */
+const MOW = { DIR: 10, SHADE: [0.72, 0.85], TRACK: 9 };                 // raitojen voimakkuus, pitkän ruohon varjo (2 pikseliä), renkaanjäljen tummuus
+const mowEdge = (px, py) => (hh(px, py) - 0.5) * 0.2 + (hh((px >> 1) + 91, (py >> 1) + 17) - 0.5) * 0.2;      // röpelöinen reuna: korsia ja tuppaita
+function mowMark(px, py, c, s, e) {                             // juuri leikattu pikseli; e = etäisyys kaistan reunaan (silppua eniten reunoilla)
+  mowM[py * SCW + px] = 128 | (hh(px + 13, py + 71) < (e < 0.3 ? 0.05 : 0.012) ? 32 : 0) | Math.round(15.5 + 15.5 * (0.8 * s - 0.6 * c));      // ruudulla oikealle ajettu vaaleampi, vasemmalle tummempi
+}
+function mowPaint(x0, y0, x1, y1) {
+  const T = snowTop.data, G = groundD.data, S = snowSide.data;
+  for (let py = Math.max(4, y0); py <= Math.min(SCH - 5, y1); py++) for (let px = Math.max(3, x0); px <= Math.min(SCW - 4, x1); px++) {      // kaistojen väliin ei jää yksittäisiä korsia
+    const k = py * SCW + px; if (!T[k * 4 + 3]) continue;
+    const l = mowM[k - 1] || mowM[k - 2] || mowM[k - 3], r = mowM[k + 1] || mowM[k + 2] || mowM[k + 3];
+    if (l && r && (mowM[k - SCW] || mowM[k - 2 * SCW] || mowM[k - 3 * SCW]) && (mowM[k + SCW] || mowM[k + 2 * SCW] || mowM[k + 3 * SCW])) { mowM[k] = l & 159; T[k * 4 + 3] = S[k * 4 + 3] = 0; }
+  }
+  y1 = Math.min(SCH - 1, y1 + 4);           // varjo ulottuu seinämän (2 pikseliä) alle
+  for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
+    const k = py * SCW + px, m = mowM[k]; if (!m) continue;
+    const a = (px + 0.5 - SCW / 2) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), x = (b - a) / 2, y = (a + b) / 2, i = k * 4;
+    const n = hh(px + 3, py + 41), f = hh(px * 3 + 1, py * 5 + 2), pt = hh(Math.floor(x * 1.3) + 9, Math.floor(y * 1.3) + 4) * 6 - 3;
+    const field = f > 0.99 ? zoneAt(x, y) === 6 : T[i] - T[i + 1] > -30;                                  // pelto on kellertävämpää kuin pihanurmi
+    let c = field ? [168, 180, 98] : [135, 179, 80], d = pt + (n < 0.24 ? -10 : n > 0.8 ? 9 : 0) + ((m & 31) / 15.5 - 1) * MOW.DIR;      // sänki: kolme lähisävyä
+    if (f > 0.9935) { if (n > 0.45) c = field ? [204, 204, 156] : [190, 206, 138]; }      // kukasta jää haalea silppu
+    else if (m & 32) c = n < 0.5 ? [186, 200, 96] : [116, 170, 58];
+    if (m & 64) d -= MOW.TRACK;
+    const up = q => py >= q && T[(k - q * SCW) * 4 + 3] > 0, sh = up(1) || up(2) || up(3) ? MOW.SHADE[0] : up(4) ? MOW.SHADE[1] : 1;
+    G[i] = (c[0] + d) * sh; G[i + 1] = (c[1] + d) * sh; G[i + 2] = (c[2] + d * 0.6) * sh;
+  }
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  if (ctx.glRaw && !/[?&]glraw=0\b/.test(location.search)) ctx.glRaw(groundS, G, SCW, x0, y0, w, h);
+  else { groundS.getContext('2d').putImageData(groundD, 0, 0, x0, y0, w, h); glDirty(groundS, x0, y0, w, h); }
+}
+function mowTrack(cx, cy, h, hw) {                              // Reinon takarenkaat painavat haalean, katkonaisen juovan leikattuun ruohoon
+  const [gx, gy] = gpr(cx, cy), c = Math.cos(h), s = Math.sin(h), r = 5, x0 = Math.max(0, Math.round(gx) - r), y0 = Math.max(0, Math.round(gy) - r), x1 = Math.min(SCW - 1, x0 + 2 * r), y1 = Math.min(SCH - 1, y0 + 2 * r); let hit = false;
+  for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
+    const k = py * SCW + px; if (!mowM[k] || mowM[k] & 64 || hh(px + 7, py + 3) > 0.7) continue;
+    const a = (px + 0.5 - SCW / 2) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), dx = (b - a) / 2 - cx, dy = (a + b) / 2 - cy;
+    if (Math.abs(dx * c + dy * s) < 0.1 && Math.abs(-dx * s + dy * c) < hw * 0.8) { mowM[k] |= 64; hit = true; }
+  }
+  if (hit) mowPaint(x0, y0, x1, y1);
+}
 function grassAt(x, y) { if (!inPlot(x, y)) return false; const [px, py] = gpr(x, y); return snowTop.data[(Math.round(py) * SCW + Math.round(px)) * 4 + 3] > 0; }
 
 /* ---- joki virtaa: vaaleat ja tummat juovat liukuvat alavirtaan ---- */
@@ -158,7 +197,7 @@ const BLOOMS = [], SUM_OBST = [];                             // BLOOMS: kukkasp
 
 /* ---- vuodenajan vaihto: kummallakin kentällä on omat kerroksensa ja koneiden tilansa ---- */
 const LAYERS = {}, SAVED = {}; let season = null;
-function stashLayers() { if (season) LAYERS[season] = { groundS, topC, sideC, banksC, snowTop, snowSide, topX, sideX, bctx, bankN, shadC }; }
+function stashLayers() { if (season) LAYERS[season] = { groundS, topC, sideC, banksC, snowTop, snowSide, topX, sideX, bctx, bankN, shadC, groundD, mowM }; }
 const seasonObjs = () => [tractor, david, quad, reino, TL.plate, TL.bucket, TL.blower, TL.trailer, RT, FOX, STAG, DV, murray];
 const MBTNS = [0, 1, 2].map(i => document.querySelector(`.mb[data-s="${i}"]`)), MBW = MBTNS.map(b => [b.innerHTML, b.getAttribute('style'), b.getAttribute('aria-label')]);
 const MBS = [[MBW[0][0], MBW[0][1], '1 Fiat-traktori ja kauha'],
@@ -176,7 +215,7 @@ function setSeason(su) {
   MBTNS.forEach((b, i) => { const [h, st, l] = (su ? MBS : MBW)[i]; b.innerHTML = h; b.setAttribute('style', st); b.setAttribute('aria-label', l); });
   flakes.length = 0; smoke.length = 0; dustP.length = 0; FOXPR.length = STAGPR.length = 0;
   if (LAYERS[nw]) {
-    ({ groundS, topC, sideC, banksC, snowTop, snowSide, topX, sideX, bctx, bankN, shadC } = LAYERS[nw]);
+    ({ groundS, topC, sideC, banksC, snowTop, snowSide, topX, sideX, bctx, bankN, shadC, groundD, mowM } = LAYERS[nw]);
     const S = SAVED[nw]; seasonObjs().forEach((o, i) => Object.assign(o, S.o[i])); BAGS = S.bags; RT.shown = -1; routeBarSet(); syncObst();
   } else { initSnow(); stashLayers(); for (const s of STONES) if (s.on !== (su ? 'w' : 's')) stoneSprite(s, !su); }      // kivet valmiiksi latausruudun aikana
 }
