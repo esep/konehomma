@@ -160,7 +160,7 @@ body.touch #musbtn.on{background:#5fd068;transform:translateY(4px);box-shadow:in
   </div>
   <div class="routebar" id="routebar" role="img" aria-label="Reittiä jäljellä"><i id="routefill"></i></div>
   <div class="hint" id="hint"></div>
-  <div class="ver">v2.66 · 26.12.2026</div>
+  <div class="ver">v2.67 · 26.12.2026</div>
   <button class="reset fsb" id="fsbtn" aria-label="Koko näyttö" hidden><svg viewBox="0 0 10 10"><path id="fsicon" d="M1 1H4V2.2H2.2V4H1ZM6 1H9V4H7.8V2.2H6ZM1 6H2.2V7.8H4V9H1ZM7.8 6H9V9H6V7.8H7.8Z"/></svg></button>
   <div class="ptime" id="ptime" hidden>Peliaika 00:00</div>
   <button class="reset" id="musbtn" aria-label="Musiikki" aria-pressed="false"><svg viewBox="0 0 10 10"><path d="M3 1L9 0V7A1.6 1.4 0 1 1 7.8 5.7V2.6L4.2 3.2V8.2A1.6 1.4 0 1 1 3 6.9Z"/></svg><i class="mk">M</i></button>
@@ -2327,7 +2327,7 @@ const HOUSES = [
   { r: [680, 196, 695, 224], eave: 2.7, ridge: 3.6, ax: 'x', wall: MC.YEL, roof: MC.RF_NAV,                                       // maitohuone, on the west side of the Navetta
     door: [{ w: 'S', a: [684, 692], h: 2.2, col: MC.WHT }] },
   { r: [572, 101, 624, 134], eave: 4.1, ridge: 5.4, ax: 'x', wall: MC.RED, roof: MC.RF_TILE,                                       // 4 Puoji
-    door: [{ w: 'S', a: [578, 583], h: 2.2 }, { w: 'S', a: [591.5, 601.5], h: 2.2 }, { w: 'S', a: [610, 615], h: 2.2 }],
+    door: [{ w: 'S', a: [578, 583], h: 2.2, diag: 1 }, { w: 'S', a: [591.5, 601.5], h: 2.2, diag: 2 }, { w: 'S', a: [610, 615], h: 2.2, diag: 1 }],
     deco: [{ w: 'S', c: 575.4, hw: 0.3, z: 2.2, t: 'lamp' },
       { w: 'S', c: 596.5, hw: 0.3, z: 3.0, t: 'lamp' },
       { w: 'S', c: 618.2, hw: 0.3, z: 2.2, t: 'lamp' },
@@ -2350,7 +2350,7 @@ const HOUSES = [
     win: [{ w: 'S', c: 476.5, u: 0.85, z: [4.5, 5.4] }, { w: 'S', c: 468, u: 0.9, z: [1.3, 2.5], col: MC.GLASSW }, { w: 'S', c: 488, u: 0.9, z: [1.3, 2.5], col: MC.GLASSW },
       { w: 'E', c: 219, u: 1.0, z: [1.3, 2.5], col: MC.GLASSW }] },
   { id: 'taloC', r: [494, 147, 510, 201], eave: 2.9, ridge: 4.5, ax: 'x', wall: MC.RED, roof: MC.RF_BLK, snow: 0.05, trim: true, noroof: true, gline: true,     // 5 Talo: cross wing, ridge east-west, gable end towards the terrace
-    door: [{ w: 'E', a: [163, 173], h: 2.2 }],
+    door: [{ w: 'E', a: [163, 173], h: 2.2, col: MC.WHT, panel: true }],
     win: [{ w: 'E', c: 153, u: 1.1, z: [1.3, 2.5], col: MC.GLASSW }, { w: 'E', c: 179.8, u: 1.5, z: [1.1, 2.6], col: MC.GLASSW }, { w: 'E', c: 188.6, u: 0.85, z: [1.4, 2.5] }, { w: 'E', c: 195.7, u: 0.85, z: [1.4, 2.5] }] }
 ];
 
@@ -2403,7 +2403,7 @@ function buildHouse(h0) {
   const cv = (w, v) => w === 'S' || w === 'N' ? gX(v) : gY(v);
   const F = [];
   for (const o of h.open || []) F.push({ w: o.w, k: 'open', a0: cv(o.w, o.a[0]), a1: cv(o.w, o.a[1]), z1: o.h, nohole: o.nohole });
-  for (const d of h.door || []) F.push({ w: d.w, k: 'door', a0: cv(d.w, d.a[0]), a1: cv(d.w, d.a[1]), z0: 0, z1: d.h, col: d.col || MC.BROWN, big: d.big });
+  for (const d of h.door || []) F.push({ w: d.w, k: 'door', a0: cv(d.w, d.a[0]), a1: cv(d.w, d.a[1]), z0: 0, z1: d.h, col: d.col || MC.BROWN, big: d.big, diag: d.diag, panel: d.panel });
   for (const n of h.win || []) { const c = cv(n.w, n.c); F.push({ w: n.w, k: 'win', a0: c - n.u / 2, a1: c + n.u / 2, z0: n.z[0], z1: n.z[1], col: n.col || MC.GLASS }); }
   h.F = F;
   // ---- walls (only the two that face the viewer), cut into slices so painter's order works along them ----
@@ -2489,7 +2489,8 @@ function buildHouse(h0) {
           const d = 0.07;
           polys.push(pw([pt(f.a0 - d, 0), pt(f.a1 + d, 0), pt(f.a1 + d, f.z1 + d), pt(f.a0 - d, f.z1 + d)].map((v, i) => i < 4 ? v : v), sh(MC.WHT, k)));
           polys.push(pw([pt(f.a0, 0), pt(f.a1, 0), pt(f.a1, f.z1), pt(f.a0, f.z1)], sh(f.col, k)));
-          polys.push(pw([pt(m - 0.015, 0), pt(m + 0.015, 0), pt(m + 0.015, f.z1), pt(m - 0.015, f.z1)], 'rgba(30,20,14,0.55)'));
+          if (f.diag) diagDoor(pt, f, k, polys); else if (f.panel) panelDoor(pt, f, k, polys);
+          else polys.push(pw([pt(m - 0.015, 0), pt(m + 0.015, 0), pt(m + 0.015, f.z1), pt(m - 0.015, f.z1)], 'rgba(30,20,14,0.55)'));
           const g2 = fl.find(g => g.k === 'win' && m >= g.a0 && m <= g.a1); if (g2) drawWin(g2);
         } else if (f && f.k === 'win' && (det || far)) {
           drawWin(f);
@@ -2565,6 +2566,26 @@ function buildHouse(h0) {
   }
 }
 for (const h of HOUSES) if (h.eave > 1) { const e = h.eave; h.eave = e * 1.25; h.ridge = h.eave + (h.ridge - e) * 1.8; }   // the world is twice as wide: taller walls and a roof pitch that still looks right
+// Vinolaudoitettu ovi: laudat 45 asteessa seinän tasossa (a, z), joten pt() kääntää ne isometriaan. diag 1 = yksi ovi, 2 = pariovi, jonka laudat ovat peilikuvina
+function diagDoor(pt, f, k, polys) {
+  const W = 0.36, SW = 0.07, n = f.diag, mid = (f.a0 + f.a1) / 2;
+  const clip = (P, d, sg) => { const o = []; for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], da = sg * (A[2] - d), db = sg * (B[2] - d); if (da >= 0) o.push(A); if (da * db < 0) { const t = da / (da - db); o.push(A.map((v, j) => v + (B[j] - v) * t)); } } return o; };
+  for (let l = 0; l < n; l++) {
+    const a0 = n === 2 && l ? mid : f.a0, a1 = n === 2 && !l ? mid : f.a1, up = l ? -1 : 1, q = (a, z) => [a, z, up * (a - mid) + z];      // kolmas luku = etäisyys lautojen poikki
+    const R = [q(a0, 0), q(a1, 0), q(a1, f.z1), q(a0, f.z1)], ds = R.map(v => v[2]), i0 = Math.floor(Math.min(...ds) / W), i1 = Math.ceil(Math.max(...ds) / W);
+    for (let i = i0; i < i1; i++) for (const [u, v, b] of [[i * W, (i + 1) * W, 1 + [0.1, -0.05, 0.03, -0.09, 0.06][(i + 50 + l * 2) % 5]], [i * W, i * W + SW, 0.62]]) {
+      const P = clip(clip(R, u, 1), v, -1); if (P.length > 2) polys.push(pw(P.map(c => pt(c[0], c[1])), sh(f.col, k * b)));
+    }
+  }
+  if (n === 2) polys.push(pw([pt(mid - 0.035, 0), pt(mid + 0.035, 0), pt(mid + 0.035, f.z1), pt(mid - 0.035, f.z1)], sh(f.col, k * 0.45)));
+}
+// Talon valkoinen pariovi: harmaat raot ja peilit, jotta ovi erottuu valkoisista karmeista
+function panelDoor(pt, f, k, polys) {
+  const Q = (a0, z0, a1, z1, b) => polys.push(pw([pt(a0, z0), pt(a1, z0), pt(a1, z1), pt(a0, z1)], sh(f.col, k * b))), mid = (f.a0 + f.a1) / 2;
+  Q(f.a0, 0, f.a1, f.z1, 0.68); Q(f.a0 + 0.05, 0.05, mid - 0.025, f.z1 - 0.05, 1.2); Q(mid + 0.025, 0.05, f.a1 - 0.05, f.z1 - 0.05, 1.2);
+  for (const a of [f.a0 + 0.2, mid + 0.17]) for (const [z0, z1] of [[0.25, 0.9], [1.12, f.z1 - 0.22]]) { const w = mid - f.a0 - 0.37; Q(a, z0, a + w, z1, 0.96); Q(a + 0.06, z0, a + w, z1 - 0.06, 1.14); }
+  polys.push(pw([pt(mid + 0.06, 0.96), pt(mid + 0.13, 0.96), pt(mid + 0.13, 1.08), pt(mid + 0.06, 1.08)], 'rgb(70,62,54)'));      // kahva
+}
 for (const h of HOUSES) buildHouse(h);
 
 /* ---- the Talo roof: a long north-south gable with a cross gable towards the terrace; valleys where the two meet ---- */
