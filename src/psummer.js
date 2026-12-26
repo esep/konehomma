@@ -81,6 +81,18 @@ function bakeGrass(under) {                                    // pitkä ruoho s
     }
     if (G) { const c = summerGround(x, y, n, z); G[o] = c[0]; G[o + 1] = c[1]; G[o + 2] = c[2]; G[o + 3] = 255; }
   }
+  tallGrass(T);
+}
+function tallGrass(T) {                                         // siellä täällä yksittäisiä pidempiä korsia, välillä pari vierekkäin; samassa kerroksessa, joten leikkuri vie ne eikä piirto hidastu
+  for (let py = 8; py < SCH; py++) for (let px = 2; px < SCW - 2; px++) {
+    const r = hh(px * 7 + 5, py * 3 + 19); if (r > 0.004) continue;
+    const o = (py * SCW + px) * 4; if (!T[o + 3] || r > 0.004 * Math.pow(hh((px >> 4) + 61, (py >> 3) + 23), 2)) continue;       // laikuittain: joissain kohdissa enemmän, joissain ei yhtään
+    const field = zoneAt(((py + 0.5) / (TH * SRS / 2) - (px + 0.5 - SCW / 2) / (TW * SRS / 2)) / 2, ((py + 0.5) / (TH * SRS / 2) + (px + 0.5 - SCW / 2) / (TW * SRS / 2)) / 2) === 6;
+    const v = hh(px + 5, py + 9), n = 5 + Math.floor(v * 4), lean = hh(px + 17, py + 2) < 0.5 ? -1 : 1, seed = hh(px + 2, py + 33) < 0.3;      // n = korren pituus pikseleinä, seed = tähkä
+    const put = (x, y, c) => { const i = (y * SCW + x) * 4; if (T[i + 3]) { T[i] = c[0]; T[i + 1] = c[1]; T[i + 2] = c[2]; } };
+    const dk = field ? [98, 116, 48] : [56, 101, 36]; put(px - 1, py, dk); for (let k = 0; k < n - 2; k++) put(px + 1, py - k, dk);      // tumma tyvi ja varjopuoli
+    for (let k = 0; k < n; k++) { const q = k / (n - 1), tip = seed && k >= n - 2; put(px + (k >= n - 2 ? lean : 0), py - k, tip ? (field ? [214, 204, 134] : [186, 206, 112]) : field ? [158 + 34 * q, 174 + 30 * q, 78 + 28 * q] : [104 + 44 * q, 158 + 40 * q, 58 + 30 * q]); }
+  }
 }
 /* ---- leikkuujälki: maan pikselit väritetään uudelleen. mowM = tila pikseliä kohti: 128 leikattu, 64 renkaan painama, 32 silppua, 0-31 ajosuunnan sävy ---- */
 const MOW = { DIR: 7, SHADE: [[0.74, 0.8, 0.8], [0.87, 0.9, 0.9]], TRACK: 6 };      // raitojen voimakkuus, pitkän ruohon varjo (2 pikseliä, vihertävä), renkaanjäljen tummuus: kaikki tarkoituksella hillittyjä
