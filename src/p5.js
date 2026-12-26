@@ -304,10 +304,11 @@ function hull2(pts) {
   for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
   return lo.slice(0, -1).concat(up.slice(0, -1));
 }
+const sunK = () => scene === 'snow' && !summer ? 1.6 : 1;      // talviaurinko paistaa matalalta: varjot ovat pidempiä, suunta sama kuin muualla
 const boxPts = (u0, u1, v0, v1, w0, w1) => { const o = []; for (const u of [u0, u1]) for (const v of [v0, v1]) for (const w of [w0, w1]) o.push([u, v, w]); return o; };
 function castHull(m, pts) {                    // lisää osan varjon nykyiseen polkuun (osat täytetään yhdessä, ettei päällekkäisyys tummene)
-  const c = Math.cos(m.h), s = Math.sin(m.h);
-  hull2(pts.map(([u, v, w]) => P([m.x + u * c - v * s - 0.16 * w, m.y + u * s + v * c + 0.45 * w, 0]))).forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]));
+  const c = Math.cos(m.h), s = Math.sin(m.h), k = sunK();
+  hull2(pts.map(([u, v, w]) => P([m.x + u * c - v * s - 0.16 * k * w, m.y + u * s + v * c + 0.45 * k * w, 0]))).forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]));
   ctx.closePath();
 }
 function yardShadows() {

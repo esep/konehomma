@@ -172,8 +172,8 @@ function glMake(cv) {
     quad(r.t, u0, v0, u1, v1, TX(dx, dy), TY(dx, dy), TX(x1, dy), TY(x1, dy), TX(x1, y1), TY(x1, y1), TX(dx, y1), TY(dx, y1), col);
   };
   S.glRaw = (img, data, stride, x, y, w, h) => {                         // sama kuin glDirty, mutta pikselit tulevat RGBA-taulukosta
-    const r = IM.get(img); if (!r || !r.big) { S.glDirty(img, x, y, w, h); return; }
-    r.raw = { data, stride }; S.glDirty(img, x, y, w, h);
+    const r = IM.get(img); if (!r || !r.big) { S.glDirty(img, x, y, w, h); return false; }
+    r.raw = { data, stride }; S.glDirty(img, x, y, w, h); return true;
   };
   S.glDirty = (img, x, y, w, h) => {                                    // piirretty 2D-canvasiin: isot tekstuurit päivitetään vain muuttuneelta osalta
     const r = IM.get(img); if (!r) return;

@@ -271,8 +271,8 @@ function toolWork(dt, L2W) {
     T.bclr += T.speed * dt;
     while (T.bclr >= 0.1) {
       T.bclr -= 0.1;
-      const had = [-0.6, 0, 0.6].some(v => (summer ? looseSoil : snowAt)(...L2W(summer ? 2.9 : 3.3, v)));      // kesällä vain irtomultaa, ei ruohoa
-      if (!summer) snowCut(T.x, T.y, T.h, 2.4, 3.1, -BK_HW, BK_HW, 0);
+      const had = summer && [-0.6, 0, 0.6].some(v => looseSoil(...L2W(2.9, v)));      // kesällä vain irtomultaa, ei ruohoa
+      if (!summer) T.load = Math.min(LMAX, T.load + snowCut(T.x, T.y, T.h, 2.4, 3.1, -BK_HW, BK_HW, 0) / 490);      // talvella juuri se lumi, jonka kauha leikkasi
       clearBanks(T.x, T.y, T.h, 2.4, 3.1, -BK_HW, BK_HW);
       if (had) T.load = Math.min(LMAX, T.load + 1.4);
     }
@@ -282,7 +282,7 @@ function toolWork(dt, L2W) {
     while (T.dumpAcc >= 1 && T.load > 0 && flakes.length < 420) {
       T.dumpAcc -= 1; T.load = Math.max(0, T.load - 1);
       const m = bucketMouth(), v = (Math.random() - 0.5) * 1.4, sp = 1.0 + Math.random() * 0.9, a = T.h + (Math.random() - 0.5) * 0.3;
-      flakes.push({ x: m[0] + c * 0.25 - s * v, y: m[1] + s * 0.25 + c * v, z: m[2], vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 0, d: false, c: Math.random() < 0.5 });
+      flakes.push({ x: m[0] + c * 0.25 - s * v, y: m[1] + s * 0.25 + c * v, z: m[2], vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 0, m: SNW.BIG, d: false, c: Math.random() < 0.5 });
     }
     if (T.load < 0.5) T.load = 0;
   } else T.dumpAcc = 0;
@@ -407,11 +407,13 @@ function drawRing(x, y, ok, r = TOOL_R * 0.8) {
 }
 function drawToolsGround() {                                      // varjot ja renkaat maahan (lumen päälle, koneiden alle)
   const T = tractor;
+  if (!summer) winterShadows(); else {
   ctx.fillStyle = 'rgba(30,44,90,0.3)';
   drawShadow(T, T.rect[0], T.rect[1], 1.3);
   for (const n of ['plate', 'bucket']) { const g = TL[n]; if (!g.on) drawShadow({ x: g.x, y: g.y, h: g.h }, -0.1, n === 'bucket' ? 0.95 : 0.2, n === 'bucket' ? 0.9 : 1.0); }
   if (!TL.blower.on) drawShadow(TL.blower, -3.95, -1.6, 1.3);
   drawShadow(TL.trailer, -1.2, 2.0, 0.95);
+  }
   if (scene === 'snow' && snowMachines.includes(active)) for (const r of ringInfo(active)) if (r.ok || r.near) drawRing(r.x, r.y, r.ok, r.r);
 }
 function drawHoldBar() {                                        // irrotuksen edistyspalkki koneen yläpuolella

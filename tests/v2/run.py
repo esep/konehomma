@@ -66,6 +66,36 @@ async def monkija_ja_karry_eivat_jumitu(pg):
     r = await pg.evaluate("""sd=>{const G=__game,Q=G.quad,R=G.TL.trailer;T.rnd(sd);const r=Math.random;G.setActive(Q);Q.x=G.gX(300);T.run(.1);G.swapRear(Q,'trailer');const ok=Q.rr,st=[];let t=0,seen=new Set;while(t<480){const u=r()<.7;T.keys({up:u,down:!u,left:r()<.3,right:r()<.3});const s=.5+r()*2.5;T.run(s);t+=s;seen.add((Q.x/10|0)+','+(Q.y/10|0));if(r()<.25){const x=Q.x,y=Q.y;let mx=0;for(let k=0;k<4&&mx<.4;k++)for(const o of [{up:1},{down:1},{up:1,left:1},{down:1,left:1},{up:1,right:1},{down:1,right:1}]){T.keys(o);for(let i=0;i<90;i++){G.update(1/60);mx=Math.max(mx,Math.hypot(Q.x-x,Q.y-y))}}if(mx<.4){st.push([Q.x,Q.y,Q.h,R.h,mx].map(v=>+v.toFixed(2)));if(st.length>1)break}}}return{ok,alue:seen.size,st}}""", 2)
     ok(r['ok'] == 'trailer' and not r['st'], f'mönkijä jumissa kärryn kanssa: {r}')
 
+@test('snow')
+async def lumi_auraus_polanne_ja_penkka(pg):
+    r = await pg.evaluate("""()=>{const G=__game,t=G.tractor,o={};G.render();t.x=G.gX(215);t.y=G.gY(560);t.h=0;t.chute=Math.PI/2;const X=t.x,Y=t.y;T.run(1);const s0=G.snowSum();T.keys({up:1});T.run(7);T.keys();T.run(3);
+      o.syva=G.snowDepth(X,Y+3.5);o.ura=G.snowDepth(X+3,Y);let mx=0;for(let v=4;v<13;v+=.1)for(let u=0;u<4;u+=.2)mx=Math.max(mx,G.snowDepth(X+u,Y+v));o.penkka=mx;o.lumi=[G.snowAt(X+3,Y),G.snowAt(X,Y+3.5)];o.jako=G.snowSum()/s0;
+      const x=t.x;G.flakes.length=0;t.x=X;t.y=Y;t.speed=0;T.run(.3);T.keys({up:1});let n=0;for(let i=0;i<100;i++){G.update(1/60);n=Math.max(n,G.flakes.filter(f=>!f.d).length)}T.keys();o.tyhja=n;G.resetSnow();o.nolla=G.snowDepth(X+3,Y);G.render();return o}""")
+    ok(r['syva'] == 48 and 8 <= r['ura'] <= 12 and r['lumi'] == [False, True], f'aurausjälki ei ole polannetta: {r}')
+    ok(r['penkka'] > 80 and 0.99 < r['jako'] < 1.01, f'linkous ei tee penkkaa: {r}'); ok(r['tyhja'] == 0 and r['nolla'] == 48, f'linko heittää tyhjää tai nollaus ei toimi: {r}')
+
+@test('snow')
+async def lumi_levyn_vallit_kaarteessa(pg):
+    r = await pg.evaluate("""()=>{const G=__game,t=G.tractor,o={};G.render();t.x=G.gX(195);t.y=G.gY(560);t.h=0;for(let i=0;i<2;i++){G.actPress();T.run(.1);G.actRelease();T.run(2)}const X=t.x,Y=t.y,side=(x,y,h)=>[1,-1].map(sg=>{let m=0;for(let u=-2;u<2;u+=.1)for(let v=1;v<2;v+=.1)m+=Math.max(0,G.snowDepth(x+u*Math.cos(h)-sg*v*Math.sin(h),y+u*Math.sin(h)+sg*v*Math.cos(h))-48);return Math.round(m)});
+      T.keys({up:1});T.run(4.5);o.suora=side(t.x-1,t.y,t.h);T.keys({up:1,left:1});T.run(3.4);o.kaarre=side(t.x,t.y,t.h);T.keys();T.run(1);G.render();return o}""")
+    ok(min(r['suora']) > 500, f'levy ei jätä vallia molemmin puolin: {r}'); ok(r['kaarre'][1] > r['kaarre'][0] * 1.5, f'kaarteessa valli ei synny ulkoreunalle: {r}')
+
+@test('snow')
+async def lumi_seinassa_ei_ikkunoissa(pg):
+    r = await pg.evaluate("""()=>{const G=__game,t=G.tractor,o={max:0,ikk:0};G.render();t.x=G.gX(134)+7;t.y=G.gY(572)-2;t.h=Math.PI/2;t.chute=Math.PI/2;T.run(.5);T.keys({up:1});for(let i=0;i<420;i++){G.update(1/60);o.max=Math.max(o.max,G.WS.length);for(const w of G.WS)if(G.WMASK.some(q=>q.f===w.f&&Math.abs(q.pl-w.pl)<.05&&w.al>q.a0&&w.al<q.a1&&w.z>q.z0&&w.z<q.z1))o.ikk++;if(i%30===0)G.render()}T.keys();T.run(12);o.loppu=G.WS.length;return o}""")
+    ok(r['max'] > 5 and r['ikk'] == 0 and r['loppu'] == 0, f'seinälumi väärin: {r}')
+
+@test('snow')
+async def lumi_penkka_hidastaa_muttei_pysayta(pg):
+    r = await pg.evaluate("""()=>{const G=__game,t=G.tractor,o={};G.render();const X=G.gX(195),Y=G.gY(560),aja=()=>{t.x=X;t.y=Y;t.h=0;t.speed=0;T.keys({up:1});T.run(3);const v=t.speed;T.keys();T.run(2);return v};G.actPress();T.run(.1);G.actRelease();T.run(2);
+      o.hanki=aja();G.resetSnow();G.actPress();T.run(.1);G.actRelease();T.run(2);for(let u=2;u<14;u+=.15)for(let v=-1.6;v<=1.6;v+=.15)G.snowAdd(X+u,Y+v,500);o.syvyys=G.snowDepth(X+8,Y);o.penkka=aja();G.render();return o}""")
+    ok(r['syvyys'] > 120 and r['penkka'] < r['hanki'] * 0.95 and r['penkka'] > 1.3, f'penkan vastus väärin: {r}')
+
+@test('snow')
+async def lumi_kimaltaa_auringossa_liikkeen_mukaan(pg):
+    r = await pg.evaluate("""()=>{const G=__game,t=G.tractor;t.x=G.gX(215);t.y=G.gY(560);t.h=0;T.run(1.5);G.render();const a=G.spk();G.render();const b=G.spk();T.keys({up:1});const n=[];for(let i=0;i<8;i++){T.run(.3);G.render();n.push(G.spk())}G.setScene('summer');G.render();return{a,b,n}}""")
+    ok(r['a'] == r['b'] and min(r['n']) > 5 and max(r['n']) < 300 and len(set(r['n'])) > 2, f'kimallus väärin: {r}')
+
 # ---- Mikkolan kesä ----
 @test('summer')
 async def reino_leikkaa_ruohon_ja_poyta_nousee(pg):

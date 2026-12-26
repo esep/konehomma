@@ -13,33 +13,36 @@ function lightTri(a, b, c, css) {
 }
 /* varjo maahan: pohjan ja valonsuuntaan (dx -0.16·z, dy 0.45·z) siirretyn pohjan kupera kuori; z0..z1 = esineen alareuna ja yläreuna */
 function hullShadow(a0, b0, a1, b1, z0, z1) {
-  const pts = [];
-  for (const [x, y] of [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]) for (const z of [z0, z1]) pts.push(P([x - 0.16 * z, y + 0.45 * z, 0]));
+  const pts = [], sk = sunK();
+  for (const [x, y] of [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]) for (const z of [z0, z1]) pts.push(P([x - 0.16 * sk * z, y + 0.45 * sk * z, 0]));
   const h = hull2(pts);
   ctx.beginPath(); h.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill();
 }
 /* staattiset varjot (rakennukset, puut, lippu) piirretään kerran omaan canvasiin: ei laskentaa joka kehyksessä */
 let shadC = null;
 function bakeShadows() {
-  shadC = mkCanvas(); const ctx = shadC.getContext('2d'), ox = OX, oy = OY; OX = 0; OY = 0; ctx.scale(SRS, SRS);
-    ctx.fillStyle = summer ? 'rgba(20,40,34,0.26)' : 'rgba(30,44,90,0.2)';
+  shadC = mkCanvas(); const ctx = shadC.getContext('2d', { willReadFrequently: !summer }), sx1 = 0.16 * sunK(), sy1 = 0.45 * sunK(), ox = OX, oy = OY; OX = 0; OY = 0; ctx.scale(SRS, SRS);
+    ctx.fillStyle = summer ? 'rgba(20,40,34,0.26)' : 'rgb(34,82,172)';
     for (const s of SHAD) {
       if (s.on === (summer ? 'w' : 's')) continue;          // building shadows: hull of the footprint and the footprint shifted away from the light
       if (s.rings) {                                       // puun varjo: kehät eri korkeuksilla ja latvan kärki, näiden ympäri vedetty kupera kuori
         const q0 = P([s.x, s.y, 0]); if (q0[0] < -260 || q0[0] > SCW / SRS + 260 || q0[1] < -200 || q0[1] > SCH / SRS + 200) continue;   /* leivotaan koko kartan kokoiselle kankaalle: karsinta kartan, ei ruudun, mukaan */
-        const pts = []; for (const [z, r] of s.rings) for (let k = 0; k < 10; k++) { const t = k / 10 * 6.283; pts.push(P([s.x + Math.cos(t) * r - 0.16 * z, s.y + Math.sin(t) * r + 0.45 * z, 0])); }
-        if (s.tip != null) pts.push(P([s.x - 0.16 * s.tip, s.y + 0.45 * s.tip, 0]));
+        const pts = []; for (const [z, r] of s.rings) for (let k = 0; k < 10; k++) { const t = k / 10 * 6.283; pts.push(P([s.x + Math.cos(t) * r - sx1 * z, s.y + Math.sin(t) * r + sy1 * z, 0])); }
+        if (s.tip != null) pts.push(P([s.x - sx1 * s.tip, s.y + sy1 * s.tip, 0]));
         const hull = hull2(pts);
         ctx.globalAlpha = s.al || 1; ctx.beginPath(); hull.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; continue;
       }
-      if (s.poly) { if (s.al) ctx.globalAlpha = s.al; ctx.beginPath(); s.poly.forEach(([x, y, z], i) => { const q = P([x - 0.16 * z, y + 0.45 * z, 0]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; continue; }
-      const [a0, b0, a1, b1] = s.u, dx = -0.16 * s.h, dy = 0.45 * s.h, pts = [];
+      if (s.poly) { if (s.al) ctx.globalAlpha = s.al; ctx.beginPath(); s.poly.forEach(([x, y, z], i) => { const q = P([x - sx1 * z, y + sy1 * z, 0]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; continue; }
+      const [a0, b0, a1, b1] = s.u, dx = -sx1 * s.h, dy = sy1 * s.h, pts = [];
       for (const [x, y] of [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]) { pts.push(P([x, y, 0]), P([x + dx, y + dy, 0])); }
       const hull = hull2(pts);
       ctx.beginPath(); hull.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill();
     }
+    if (!summer) { ctx.globalCompositeOperation = 'destination-in'; ctx.fillStyle = 'rgba(0,0,0,0.33)'; ctx.fillRect(0, 0, SCW / SRS, SCH / SRS);
+      ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,0.65)'; for (const [a, b, c, d] of footU) { ctx.beginPath(); [[a, b], [c, b], [c, d], [a, d]].forEach(([x, y], k) => { const q = P([x, y, 0]); k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); ctx.fill(); }      // sisälattiat eivät sinerry
+      ctx.globalCompositeOperation = 'source-over'; }      // talvella varjot yhtenä kerroksena: päällekkäiset pitkät varjot eivät tummene
     // ambient occlusion: a soft dark rim on the ground around every building (nested rings, darkest at the wall)
-    ctx.fillStyle = 'rgba(18,26,66,0.16)';
+    ctx.fillStyle = summer ? 'rgba(18,26,66,0.16)' : 'rgba(34,72,150,0.12)';
     for (const s of SHAD) {
       if (s.poly || s.rings || s.ao === false || s.on === (summer ? 'w' : 's')) continue;
       const [a0, b0, a1, b1] = s.u;
@@ -88,17 +91,16 @@ function render() {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(groundS, OX, OY, GW, GH);
     if (summer) drawRiver();
-    ctx.drawImage(sideC, OX, OY + (summer ? 4 : 6), GW, GH);              // the cut edge of the snow layer: deep snow outside the road
-    ctx.drawImage(sideC, OX, OY + (summer ? 2 : 3), GW, GH);
+    if (summer) { ctx.drawImage(sideC, OX, OY + 4, GW, GH); ctx.drawImage(sideC, OX, OY + 2, GW, GH); } else snowFlush();      // talvella lumen leikkauspinta ja penkat ovat samassa kuvassa (psnow.js)
     ctx.drawImage(topC, OX, OY, GW, GH);
-    ctx.drawImage(banksC, OX, OY, GW, GH);
-    if (winter) { ctx.fillStyle = 'rgba(36,56,120,0.14)'; ctx.fillRect(0, 0, IW, IH); }   // winter dusk, so the lights show
+    if (summer) ctx.drawImage(banksC, OX, OY, GW, GH);
     if (!shadC) bakeShadows();
     ctx.imageSmoothingEnabled = true; ctx.drawImage(shadC, OX, OY, GW, GH); ctx.imageSmoothingEnabled = false;   // rakennusten ja puiden varjot: paistettu kerran
-    ctx.fillStyle = 'rgba(30,44,90,0.3)';
+    if (winter) drawSparkles();
+    ctx.fillStyle = winter ? 'rgba(34,82,172,0.33)' : 'rgba(30,44,90,0.3)';
     drawStoneShadows();
     drawToolsGround();                                      // traktori, työkalut, peräkärry: varjot ja oranssit/vihreät renkaat
-    if (winter) drawShadow(david, david.rect[0], david.rect[1], 1.2); if (winter) drawShadow(quad, -1.1, 1.15, 0.7); else drawReinoGround();
+    if (summer) drawReinoGround();
     drawFoxGround(); drawStagGround();
     drawRoute();
     if (summer) drawSoilGround();
@@ -174,7 +176,7 @@ function render() {
   // headlight pools on the ground, under everything standing
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (const l of lamps) {
-    lightTri(P(l.g0), P(l.g1), P(l.g2), l.col || (winter ? 'rgba(255,236,170,0.17)' : 'rgba(255,236,170,0.07)'));
+    lightTri(P(l.g0), P(l.g1), P(l.g2), l.col || (winter ? 'rgba(255,226,140,0.07)' : 'rgba(255,236,170,0.07)'));
   }
   ctx.restore();
   if (!snowy) {
@@ -192,7 +194,8 @@ function render() {
     for (const d of DECO) parts.push({ k: depth([d.p[0], d.p[1], 0.2]), deco: d });
   }
   for (const k of dustP) parts.push({ k: k.x + k.y + 0.3 * k.z + 0.2, puff: k });
-  if (snowy) for (const f of flakes) parts.push({ k: f.sk !== undefined ? f.sk : f.x + f.y + 0.3 * f.z, flake: f });     // thrown snow is sorted with the buildings, so roofs cover it
+  if (snowy) for (const f of flakes) parts.push({ k: f.x + f.y + 0.3 * f.z, flake: f });     // thrown snow is sorted with the buildings, so roofs cover it
+  if (winter) { bankParts(parts); wallSnowParts(parts); }
   // a machine parked under the conveyor never hides it: the raised part of the belt is drawn over the machine
   if (!snowy && beltMach.length) {
     let top = -1e9, lo = 1e9;
@@ -207,8 +210,10 @@ function render() {
   parts.sort((a, b) => a.k - b.k);
   ctx.lineWidth = 1; ctx.lineJoin = 'round';
   for (const p of parts) {
-    if (p.puff) { const k = p.puff, f = k.age / k.life, r = k.sz * k.sc + f * k.grow, q = P([k.x, k.y, k.z]); ctx.globalAlpha = k.a * (1 - f) * Math.min(1, k.age * 8); ctx.drawImage(dustSpr[k.kind], q[0] - r, q[1] - r, r * 2, r * 2); ctx.globalAlpha = 1; continue; }
-    if (p.flake) { const f = p.flake, q = P([f.x, f.y, f.z]), sz = f.d ? 1 : 2; ctx.fillStyle = f.g ? f.c ? '#8fbf4a' : '#5f9434' : summer ? f.c ? '#62503f' : '#3a2c22' : f.c || f.sk !== undefined ? '#ffffff' : '#cfdcf0'; ctx.fillRect(q[0], q[1], sz, sz); continue; }
+    if (p.puff) { const k = p.puff, f = k.age / k.life, r = k.sz * k.sc + f * k.grow, q = P([k.x, k.y, k.z]); ctx.globalAlpha = k.a * (1 - f) * Math.min(1, k.age * 8); ctx.drawImage(dustSpr[k.kind === 1 && winter && inSun(k.x, k.y) ? 3 : k.kind], q[0] - r, q[1] - r, r * 2, r * 2); ctx.globalAlpha = 1; continue; }
+    if (p.flake) { const f = p.flake, q = P([f.x, f.y, f.z]), sz = f.d ? 1 : 2; ctx.fillStyle = f.g ? f.c ? '#8fbf4a' : '#5f9434' : summer ? f.c ? '#62503f' : '#3a2c22' : inSun(f.x, f.y) ? f.c ? '#ffffff' : '#a9c4ea' : f.c ? '#c4d5ee' : '#8fabd6'; ctx.fillRect(q[0], q[1], sz, sz); continue; }
+    if (p.bank) { const b = p.bank; ctx.drawImage(banksC, b[0], b[1], TLW, BKH, b[2], b[3], b[4], b[5]); continue; }
+    if (p.wsn) { drawWallSnow(p.wsn); continue; }
     if (p.wp) {
       const fa = p._fa, ra = p.chim ? CHIM.a : p.rb !== undefined ? 1 - 0.65 * (HB[p.rb].fa || 0) : 1; if (fa) ctx.globalAlpha = 0.4; else if (ra < 1) ctx.globalAlpha = ra;
       for (const pl of p.polys) {
@@ -272,7 +277,7 @@ function render() {
     const q = P(g.p), u = Math.abs(P([g.p[0], g.p[1], g.p[2] + 1])[1] - q[1]);
     if (q[0] < -40 || q[1] < -40 || q[0] > IW + 40 || q[1] > IH + 40) continue;
     const R1 = g.r * u * 4.2, R2 = g.r * u * 1.9;
-    ctx.globalAlpha = 0.5 * g.a; ctx.drawImage(WLIT, q[0] - R1, q[1] - R1, R1 * 2, R1 * 2);
+    ctx.globalAlpha = 0.3 * g.a; ctx.drawImage(WLIT, q[0] - R1, q[1] - R1, R1 * 2, R1 * 2);
     ctx.globalAlpha = 0.6 * g.a; ctx.drawImage(WLIT, q[0] - R2, q[1] - R2, R2 * 2, R2 * 2);
     ctx.globalAlpha = 1;
   }
@@ -303,7 +308,7 @@ function render() {
   drawCelebration();
 }
 
-const dustSpr = [[232, 214, 178], [234, 242, 255], [150, 190, 90]].map(([r, g, b]) => {      // hiekan- ja lumenvärinen pehmeä pilvi
+const dustSpr = [[232, 214, 178], [234, 242, 255], [150, 190, 90], [255, 252, 240]].map(([r, g, b]) => {      // hiekan- ja lumenvärinen pehmeä pilvi
   const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'), gr = x.createRadialGradient(24, 24, 0, 24, 24, 24);
   gr.addColorStop(0, `rgba(${r},${g},${b},0.9)`); gr.addColorStop(0.5, `rgba(${r},${g},${b},0.45)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
   x.fillStyle = gr; x.fillRect(0, 0, 48, 48); return c;
@@ -511,5 +516,5 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { mow: (x, y) => { const [a, b] = gpr(x, y), k = Math.round(b) * SCW + Math.round(a); return [mowM[k], ...groundD.data.slice(k * 4, k * 4 + 3)]; }, MUS, musicToggle, engMuffle: () => engLP && [engLP.frequency.value, engDuck.gain.value], engine: () => curEng && { id: curEng.id, rate: curEng.rate, playing: curEng.now ? curEng.now.s.playbackRate.value : 0 }, SWIFTS, SWSND, murray, BANG, HORN, INSECTS, bumpReq: () => bumpReq, reino, CHIM, SOIL, BERRY, MULTA, PILES, get summer() { return summer; }, update, render, hits, reset, resetSnow, SF, BALL_MAX, audioState: () => AC && AC.state, get active() { return active; }, get started() { return started; }, get scene() { return scene; }, machines, dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, quad, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, get rocks() { return rocks; }, get balls() { return balls; }, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
+window.__game = { spk: () => spkN, snowDepth, snowAdd, WS, WMASK, WALLS: () => HB, snowSum: () => { let s = 0; for (let i = 0; i < snH.length; i++) s += snH[i]; return s; }, mow: (x, y) => { const [a, b] = gpr(x, y), k = Math.round(b) * SCW + Math.round(a); return [mowM[k], ...groundD.data.slice(k * 4, k * 4 + 3)]; }, MUS, musicToggle, engMuffle: () => engLP && [engLP.frequency.value, engDuck.gain.value], engine: () => curEng && { id: curEng.id, rate: curEng.rate, playing: curEng.now ? curEng.now.s.playbackRate.value : 0 }, SWIFTS, SWSND, murray, BANG, HORN, INSECTS, bumpReq: () => bumpReq, reino, CHIM, SOIL, BERRY, MULTA, PILES, get summer() { return summer; }, update, render, hits, reset, resetSnow, SF, BALL_MAX, audioState: () => AC && AC.state, get active() { return active; }, get started() { return started; }, get scene() { return scene; }, machines, dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, quad, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, get rocks() { return rocks; }, get balls() { return balls; }, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
 })();

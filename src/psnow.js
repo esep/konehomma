@@ -1,0 +1,227 @@
+
+/* ================= LUMEN SYVYYSKENTTÄ (Mikkolan talvi) =================
+   Yksi totuus: snH = lumen syvyys pikseliä kohti (lumikerroksen tarkkuus). Kuva (topC, banksC), ajovastus, pito (snowAt), lingon ja levyn lumimäärä lasketaan siitä.
+   Kesä ei käytä tätä: ruoho, leikkuujälki ja multa ovat entisellään (p6.js, psummer.js). */
+const SNW = { DEEP: 48, ROAD: 32, LOOSE: 20, PACK: 12, BARE: 5, CAP: 160, STEP: 16, SLOPE: 24, LUMP: 146, BIG: 440, KEEP: 1.35, GRAIN: 13 };     // syvyydet; KEEP = heitetty lumi on kuohkeampaa kuin koskematon; STEP = syvyys / yksi kuvapikseli; LUMP/BIG = yhden heitetyn paakun / kauhallisen osan lumimäärä
+const LK = { VOID: 128, ROAD: 64, BLD: 32 };                       // snB: alaosa = pinnan sävy (0-5), ylhäällä: ei lunta, tie, rakennus
+let snH = null, snB = null, snK = null, snDirty = null, snDN = 0, bkN = null, bkF = null, bkS = null, snShade = null;     // snK: 0 irtolumi, 1 polanne (aurattu), 2 renkaan painama; + sävy << 2
+const TLW = 32, TLH = 16, TNX = Math.ceil(SCW / TLW), TNY = Math.ceil(SCH / TLH), BKH = 4, BNY = Math.ceil(SCH / BKH);
+const SN_BASE = [SN1, SN2, SN3, SND, SNL], SN_FACE = [128, 157, 205], SN_BFACE = [172, 192, 226], SN_LIT = [255, 251, 238], SN_SH = [198, 212, 235], SN_SH2 = [162, 185, 223], SUNSH = [34, 82, 172];
+const PACKC = [[190, 209, 232], [182, 203, 229], [197, 214, 235], [186, 206, 230], [177, 199, 227], [193, 211, 233], [184, 204, 229], [160, 184, 217]];     // polanteen juovat, viimeinen = renkaan painama
+
+function snowLayerInit(under) {
+  const N = SCW * SCH;
+  snH = new Uint8Array(N); snB = new Uint8Array(N); snK = new Uint8Array(N); snDirty = new Uint8Array(TNX * TNY); bkN = new Uint16Array(TNX * BNY); bkF = new Uint8Array(TNX * BNY); bkS = new Uint16Array(TNX * BNY); snShade = null;
+  const G = under.data;
+  for (let py = 0, i = 0; py < SCH; py++) for (let px = 0; px < SCW; px++, i++) {
+    const a = (px + 0.5 - SCW / 2) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), x = (b - a) / 2, y = (a + b) / 2, o = i * 4;
+    if (x < 0 || y < 0 || x >= MS || y >= MS) { snB[i] = LK.VOID; continue; }
+    const n = hh(px, py), c = mikGround(x, y, n); G[o] = c[0]; G[o + 1] = c[1]; G[o + 2] = c[2]; G[o + 3] = 255;
+    if (inBld(x, y)) { snB[i] = LK.VOID | LK.BLD; continue; }
+    if (x > riverEdge(y)) { snB[i] = LK.VOID; continue; }
+    const pch = hh(Math.floor(x * 1.5) + 555, Math.floor(y * 1.5) + 77), road = x > 2 && x < MS - 2 && y > 2 && y < MS - 2 && mikRoad(mwx(y), mwy(x)) > 0.5;
+    snB[i] = (n < 0.06 ? 3 : n > 0.955 ? 4 : pch < 0.33 ? 0 : pch < 0.66 ? 1 : 2) | (road ? LK.ROAD : 0);
+  }
+  for (const t of TREES) { const [px, py] = gpr(t.x, t.y); for (let r = Math.floor((py - 3) / BKH); r <= (py + 6) / BKH; r++) for (const d of [-3, 3]) { const k = r * TNX + Math.floor((px + d) / TLW); if (k >= 0 && k < bkF.length) bkF[k] = 2; } }     // puun tyvi: edessä oleva penkka peittää sen
+  snowFresh();
+}
+function snowFresh() {                                             // koskematon lumi: piha syvä, tie ohuempi
+  for (let i = 0; i < snH.length; i++) { const b = snB[i]; snH[i] = b & LK.VOID ? 0 : b & LK.ROAD ? SNW.ROAD : SNW.DEEP; snK[i] = 0; }
+  for (let ty = 0; ty < TNY; ty++) for (let tx = 0; tx < TNX; tx++) snowTile(tx, ty);
+  snDirty.fill(0); snDN = 0; WS.length = 0;
+}
+function snowMark(x0, y0, x1, y1) {                                // muuttunut alue: ruudut lasketaan uudelleen kerran kehyksessä
+  const a = Math.max(0, (x0 - 2) >> 5), b = Math.min(TNX - 1, (x1 + 8) >> 5), c = Math.max(0, (y0 - 8) >> 4), d = Math.min(TNY - 1, (y1 + 4) >> 4);
+  for (let ty = c; ty <= d; ty++) for (let tx = a; tx <= b; tx++) { const k = ty * TNX + tx; if (!snDirty[k]) { snDirty[k] = 1; snDN++; } }
+}
+function snowFlush() {
+  if (!snDN) return;
+  let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+  for (let ty = 0; ty < TNY; ty++) for (let tx = 0; tx < TNX; tx++) if (snDirty[ty * TNX + tx]) { snDirty[ty * TNX + tx] = 0; snowTile(tx, ty); x0 = Math.min(x0, tx); x1 = Math.max(x1, tx); y0 = Math.min(y0, ty); y1 = Math.max(y1, ty); }
+  snDN = 0;
+  x0 *= TLW; y0 *= TLH; const w = Math.min(SCW, (x1 + 1) * TLW) - x0, h = Math.min(SCH, (y1 + 1) * TLH) - y0;
+  for (const [cv2, g, d] of [[topC, topX, snowTop], [banksC, bctx, snowSide]])
+    if (!(ctx.glRaw && !/[?&]glraw=0\b/.test(location.search) && ctx.glRaw(cv2, d.data, SCW, x0, y0, w, h))) { g.putImageData(d, 0, 0, x0, y0, w, h); glDirty(cv2, x0, y0, w, h); }
+}
+/* Yhden ruudun kuva: sarake kerrallaan edestä taakse. Syvä lumi on tasossa 0, matalampi pinta painuu alas ja penkka nousee ylös, väliin jää lumen leikkauspinta.
+   T = maan kuva, S = vain koholla olevat pikselit (penkat), jotka piirretään myös koneiden ja seinien eteen. */
+const snTop = [0, 0, 0];
+function snowColor(i, px, py, h) {
+  const b = snB[i], k = snK[i], kind = k & 3, road = b & LK.ROAD, n = hh(px, py), G = groundD.data, o = i * 4; let c;
+  if (kind === 1) {
+    const bare = road ? hh((px >> 1) + 31, py + 7) < 0.62 : h < SNW.PACK && hh((px >> 1) + 5, py + 3) < (SNW.PACK - h) * 0.035;     // tieltä paljastuu sora, pihalla nurmi vasta kun samasta kohdasta ajetaan monta kertaa
+    c = bare ? null : PACKC[k >> 2];
+    const m = n < 0.07 ? 0.95 : n > 0.95 ? 1.05 : 1;
+    if (bare) { const s = road ? 0.16 : 0.3; snTop[0] = G[o] * (1 - s) + 214 * s; snTop[1] = G[o + 1] * (1 - s) + 222 * s; snTop[2] = G[o + 2] * (1 - s) + 236 * s; } else { snTop[0] = c[0] * m; snTop[1] = c[1] * m; snTop[2] = c[2] * m; }
+  } else {
+    c = SN_BASE[b & 7]; snTop[0] = c[0]; snTop[1] = c[1]; snTop[2] = c[2];
+    if (road && h <= SNW.ROAD) { const s = n < 0.15 ? 0.41 : 0.12; for (let q = 0; q < 3; q++) snTop[q] = snTop[q] * (1 - s) + SN_FACE[q] * s; }      // ohut lumi tiellä
+    if (kind === 2) { snTop[0] = snTop[0] * 0.5 + 72; snTop[1] = snTop[1] * 0.5 + 84; snTop[2] = snTop[2] * 0.5 + 106; }
+  }
+  const H = (j, w) => j < 0 || j >= snH.length || snB[j] & LK.VOID ? w : snH[j];
+  const l = H(i - 1, h) + H(i - 2, h) + H(i - 2 + SCW, h) + H(i - 2 - SCW, h), r = H(i + 1, h) + H(i + 2, h) + H(i + 2 + SCW, h) + H(i + 2 - SCW, h), u = H(i - SCW, h) + H(i - 2 * SCW, h), d = H(i + SCW, h) + H(i + 2 * SCW, h);
+  const bank = kind === 0 && h > SNW.DEEP + 6;
+  if (bank) { const f = Math.min(0.75, (h - SNW.DEEP) / 50); for (let q = 0; q < 3; q++) snTop[q] += (SN_LIT[q] - snTop[q]) * f; }      // tuore lumi on puhtaampaa kuin hanki
+  const sl = (r - l) * 0.28 + (d - u) * 0.3 + (n - 0.5) * 7;       // valo ylhäältä vasemmalta (kuten rakennuksilla)
+  if (sl > 13) { const f = sl > 30 ? 0.8 : 0.5; for (let q = 0; q < 3; q++) snTop[q] += (SN_LIT[q] - snTop[q]) * f; }
+  else if (sl < -15) { const t = sl < -38 ? SN_SH2 : SN_SH, f = kind === 1 ? 0.45 : 0.85; for (let q = 0; q < 3; q++) snTop[q] += (t[q] - snTop[q]) * f; }
+  if (Math.max(H(i - 2, h) - 22, H(i - 4, h) - 44, H(i - 7, h) - 74) > h) for (let q = 0; q < 3; q++) snTop[q] += (SUNSH[q] - snTop[q]) * 0.26;      // penkan ja uran reunan oma varjo osuu oikealle
+}
+function snowTile(tx, ty) {
+  const X0 = tx * TLW, X1 = Math.min(SCW, X0 + TLW), Y0 = ty * TLH, Y1 = Math.min(SCH, Y0 + TLH), T = snowTop.data, S = snowSide.data, k0 = ty * (TLH / BKH) * TNX + tx;
+  for (let r = 0; r < TLH / BKH; r++) { const k = k0 + r * TNX; bkN[k] = 0; bkF[k] &= 2; bkS[k] = 0; }
+  for (let px = X0; px < X1; px++) {
+    let minY = Y1;
+    for (let py = Math.min(SCH - 1, Y1 + 7); py >= Y0 - 3 && minY > Y0; py--) {
+      const i = Math.max(0, py) * SCW + px, vd = snB[i] & LK.VOID, h = snH[i], top = py + (vd ? 3 : Math.round((SNW.DEEP - h) / SNW.STEP));
+      if (top >= minY) continue;
+      const up = !vd && h > SNW.DEEP + SNW.STEP / 2;
+      if (!vd) snowColor(i, px, Math.max(0, py), h);
+      for (let y = Math.max(Y0, top); y < minY; y++) {
+        const o = (y * SCW + px) * 4;
+        if (vd) { T[o + 3] = 0; S[o + 3] = 0; continue; }
+        if (y === top) { T[o] = snTop[0]; T[o + 1] = snTop[1]; T[o + 2] = snTop[2]; }
+        else { const f = up ? SN_BFACE : SN_FACE, m = 0.95 + 0.1 * hh(px + 5, y + 9) - (up ? 0 : 0.05 * (y - top - 1)); T[o] = f[0] * m; T[o + 1] = f[1] * m; T[o + 2] = f[2] * m; }
+        T[o + 3] = 255;
+        if (up) {
+          const a = shadeAt(y * SCW + px), k = (y >> 2) * TNX + tx; bkN[k]++; if (py > bkS[k]) bkS[k] = py; if (snB[y * SCW + px] & LK.BLD) bkF[k] |= 1;      // penkka seinän edessä
+          for (let q = 0; q < 3; q++) S[o + q] = T[o + q] * (1 - a) + SUNSH[q] * a; S[o + 3] = 255;      // sama varjo kuin maalla
+        } else S[o + 3] = 0;
+      }
+      minY = top;
+    }
+  }
+}
+function shadeAt(i) {                                              // rakennusten ja puiden paistettu varjo penkan kohdalla
+  if (!snShade) { if (!shadC) return 0; const d = shadC.getContext('2d').getImageData(0, 0, SCW, SCH).data; snShade = new Uint8Array(SCW * SCH); for (let k = 0; k < snShade.length; k++) snShade[k] = d[k * 4 + 3]; }
+  return snShade[i] / 255;
+}
+
+/* mode 0: leikkaa lumen polanteeksi (tiellä sora esiin) ja palauttaa irronneen lumen määrän; mode 1: rengas painaa lunta kasaan */
+function snowPress(cx, cy, h, u0, u1, v0, v1, mode) {
+  const c = Math.cos(h), s = Math.sin(h); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, vol = 0, hit = false;
+  for (const [u, v] of [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]) { const [px, py] = gpr(cx + u * c - v * s, cy + u * s + v * c); x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
+  x0 = Math.max(1, Math.floor(x0) - 1); y0 = Math.max(1, Math.floor(y0) - 1); x1 = Math.min(SCW - 2, Math.ceil(x1) + 1); y1 = Math.min(SCH - 2, Math.ceil(y1) + 1);
+  for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
+    const i = py * SCW + px; if (snB[i] & LK.VOID) continue;
+    const a = (px + 0.5 - SCW / 2) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), dx = (b - a) / 2 - cx, dy = (a + b) / 2 - cy, u = dx * c + dy * s, v = -dx * s + dy * c;
+    if (u < u0 || u > u1) continue;
+    const nz = mode ? 0 : (hh(px >> 1, py) - 0.5) * 0.14; if (v < v0 + nz || v > v1 + nz) continue;
+    const H = snH[i], kind = snK[i] & 3;
+    if (mode === 0) {
+      if (!inPlot(dx + cx, dy + cy)) continue;
+      const t = snB[i] & LK.ROAD ? SNW.BARE : SNW.PACK; if (H <= t && kind === 1) continue;
+      vol += Math.max(0, H - t); snH[i] = Math.min(H, t); snK[i] = 1 | Math.floor(hh(Math.round(v * 7) + 40, 5) * 7) << 2; hit = true;      // juovat levyn suunnassa
+    } else if (kind === 1 && H <= SNW.LOOSE) { if (Math.random() < 0.3 && H > 2) snH[i] = H - 1; snK[i] = 1 | 7 << 2; hit = true; }              // polanne kuluu hitaasti
+    else { const lo = snB[i] & LK.ROAD ? 22 : 30; snH[i] = H > lo + 24 ? H - 24 : Math.max(SNW.LOOSE + 2, Math.min(lo, H - 1)); snK[i] = 2; hit = true; }                 // penkka painuu vähitellen, koskematon lumi urille
+  }
+  if (hit) snowMark(x0, y0, x1, y1);
+  return vol;
+}
+function snowAdd(x, y, mass) {                                     // lunta putoaa maahan: rakeet vierivät alemmas, kunnes rinne on loiva -> penkka levenee ja nousee itsestään
+  const [cx, cy] = gpr(x, y); let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+  for (let n = Math.max(1, Math.round(mass * SNW.KEEP / SNW.GRAIN)); n > 0; n--) {
+    let px = Math.round(cx + (Math.random() + Math.random() - 1) * 4), py = Math.round(cy + (Math.random() + Math.random() - 1) * 2);
+    if (px < 2 || py < 2 || px > SCW - 3 || py > SCH - 3) continue;
+    let i = py * SCW + px; if (snB[i] & LK.VOID) continue;
+    for (let k = 0; k < 14; k++) {
+      let best = i, bh = snH[i] >= SNW.CAP ? 999 : snH[i] - SNW.SLOPE;
+      for (const d of Math.random() < 0.5 ? [1, SCW, -1, -SCW] : [-1, -SCW, 1, SCW]) { const j = i + d; if (!(snB[j] & LK.VOID) && snH[j] < bh) { bh = snH[j]; best = j; } }
+      if (best === i) break; i = best;
+    }
+    if (snH[i] >= SNW.CAP) continue;
+    snH[i] = Math.min(SNW.CAP, snH[i] + SNW.GRAIN); if (snH[i] > SNW.LOOSE) snK[i] = 0;
+    const qx = i % SCW, qy = (i - qx) / SCW; if (qx < x0) x0 = qx; if (qx > x1) x1 = qx; if (qy < y0) y0 = qy; if (qy > y1) y1 = qy;
+  }
+  if (x1 >= 0) snowMark(x0, y0, x1, y1);
+}
+function snowDepth(x, y) { const [px, py] = gpr(x, y), a = Math.floor(px), b = Math.floor(py); return a < 0 || b < 0 || a >= SCW || b >= SCH ? 0 : snH[b * SCW + a]; }
+function snowDrag(m, dt) {                                         // syvä lumi ja penkat hidastavat hieman, polanne ei; kone ei koskaan jää kiinni
+  if (summer || !snH) return 1;
+  const c = Math.cos(m.h), s = Math.sin(m.h); let d = 0;
+  for (const [u, v] of m.wheels) d += snowDepth(m.x + u * c - v * s, m.y + u * s + v * c);
+  m.dep = approach(m.dep || 0, Math.max(0, d / m.wheels.length - SNW.PACK) / 36, 5 * dt);
+  return 1 - Math.min(0.35, m.dep * 0.09);
+}
+
+/* kimallus: harva pisteverkko lumen pinnassa. Kiteen kirkkaus riippuu kameran paikasta, joten hanki kimaltaa kun kone liikkuu; vain auringossa olevalla koskemattomalla lumella ja (terävämmin) polanteella */
+const SPK = { CX: 9, CY: 7, T: 0.35 }; let spkN = 0;
+function drawSparkles() {
+  const x0 = -OX * SRS, y0 = -OY * SRS, a0 = Math.max(0, Math.floor(x0 / SPK.CX)), a1 = Math.min(SCW / SPK.CX - 1, (x0 + IW * SRS) / SPK.CX), b0 = Math.max(0, Math.floor(y0 / SPK.CY)), b1 = Math.min(SCH / SPK.CY - 1, (y0 + IH * SRS) / SPK.CY);
+  spkN = 0; ctx.fillStyle = '#ffffff';
+  for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) {
+    const r = hh(a + 311, b + 97), f = r * 6.283 * 7 + camX * (0.02 + 0.035 * hh(a, b + 5)) + camY * (0.03 + 0.04 * hh(a + 5, b)) + time * SPK.T * (0.5 + r), v = Math.sin(f); if (v < 0.94) continue;
+    const px = Math.floor((a + hh(a + 17, b)) * SPK.CX), py = Math.floor((b + hh(a, b + 29)) * SPK.CY), i = py * SCW + px, h = snH[i], ice = (snK[i] & 3) === 1;
+    if (snB[i] & LK.VOID || !(ice ? h >= 6 : (snK[i] & 3) === 0 && (h === SNW.DEEP || h === SNW.ROAD)) || shadeAt(i) > 0.02) continue;
+    const k = (v - 0.94) / 0.06, x = OX + px / SRS, y = OY + (py + (ice ? 2 : 0)) / SRS; spkN++;
+    ctx.globalAlpha = Math.min(1, k * 2.2); ctx.fillRect(x, y, 2, 2);
+    if (k > (ice ? 0.35 : 0.6)) { ctx.globalAlpha = ice ? 0.9 : 0.75; ctx.fillRect(x - 2, y, 6, 2); ctx.fillRect(x, y - 2, 2, 6); }      // pieni ristin muotoinen välähdys
+  }
+  ctx.globalAlpha = 1;
+}
+const inSun = (x, y) => { const [px, py] = gpr(x, y), i = Math.floor(py) * SCW + Math.floor(px); return !(i >= 0 && i < SCW * SCH) || shadeAt(i) < 0.02; };      // auringossa vai rakennuksen varjossa
+const boxHull = (m, ...a) => castHull(m, boxPts(...a));
+function winterShadows() {                                         // koneiden pitkät siniset varjot
+  ctx.fillStyle = 'rgba(34,82,172,0.33)'; ctx.beginPath();
+  const T = tractor, D = david, R = TL.trailer, B = TL.blower, blw = m => { boxHull(m, -3.0, -2.3, -1.25, 1.25, 0, 0.9); boxHull(m, -3.7, -2.9, -0.35, 0.35, 0.2, 1.6); boxHull(m, -2.4, -1.5, -0.2, 0.2, 0.3, 0.7); };
+  boxHull(T, -1.5, 1.6, -0.95, 0.95, 0, 1.25); boxHull(T, -1.5, 0.1, -0.85, 0.85, 1.2, 2.4);
+  { const G = loaderGeo(T.bl); for (const v of [-0.58, 0.58]) { castHull(T, [...boxPts(LD_P0[0] - 0.05, LD_P0[0] + 0.05, v - 0.06, v + 0.06, LD_P0[1] - 0.1, LD_P0[1]), ...boxPts(G.E[0] - 0.05, G.E[0] + 0.05, v - 0.06, v + 0.06, G.E[1] - 0.1, G.E[1])]); castHull(T, [...boxPts(G.E[0] - 0.05, G.E[0] + 0.05, v - 0.06, v + 0.06, G.E[1] - 0.1, G.E[1]), ...boxPts(G.F[0] - 0.05, G.F[0] + 0.05, v - 0.06, v + 0.06, G.F[1] - 0.1, G.F[1])]); }
+    const z = Math.max(0, G.F[1] - 0.5); boxHull(T, G.F[0] - 0.12, G.F[0] + (T.fr === 'bucket' ? 0.8 : 0.1), -1, 1, z, z + 0.6); }
+  boxHull(D, -2.0, 1.9, -0.9, 0.9, 0, 1.2); boxHull(D, -1.5, 0.1, -0.8, 0.8, 1.1, 2.3);
+  boxHull(quad, -1.0, 1.05, -0.6, 0.6, 0, 0.8); if (active === quad) boxHull(quad, -0.5, 0.1, -0.25, 0.25, 0.8, 1.7);
+  boxHull(R, -1.2, 1.2, -0.92, 0.92, 0, 0.85); boxHull(R, 1.2, 2.0, -0.08, 0.08, 0.2, 0.4);
+  if (T.rr === 'blower') blw(T); else if (D.rr === 'blower') blw({ x: D.x + Math.cos(D.h) * REARD.david.boff, y: D.y + Math.sin(D.h) * REARD.david.boff, h: D.h }); else if (!B.on) blw(B);
+  for (const n of ['plate', 'bucket']) if (!TL[n].on) boxHull(TL[n], -0.1, n === 'bucket' ? 0.9 : 0.2, -0.95, 0.95, 0, 0.6);
+  ctx.fill();
+}
+
+/* penkkojen palat koneiden, seinien ja puiden joukkoon samaan syvyysjärjestykseen: penkan takana oleva kone jää sen taakse */
+function bankParts(parts) {
+  const boxes = [], c0 = Math.max(0, Math.floor(-OX * SRS / TLW)), c1 = Math.min(TNX - 1, Math.floor((IW - OX) * SRS / TLW)), r0 = Math.max(0, Math.floor(-OY * SRS / BKH)), r1 = Math.min(BNY - 1, Math.floor((IH - OY) * SRS / BKH));
+  const R = TL.trailer;
+  for (const m of [...snowMachines, R]) {
+    const c = Math.cos(m.h), s = Math.sin(m.h), q = m === R ? [-1.6, 1.6] : [m.rect[0] - 0.2, m.rect[1] + 0.4]; let a = 1e9, b = 1e9, e = -1e9, f = -1e9;
+    for (const u of q) for (const v of [-1.1, 1.1]) for (const z of [0, 1.2]) { const p = P([m.x + u * c - v * s, m.y + u * s + v * c, z]); a = Math.min(a, p[0]); e = Math.max(e, p[0]); b = Math.min(b, p[1]); f = Math.max(f, p[1]); }
+    if (e > 0 && f > 0 && a < IW && b < IH) boxes.push([a, b, e, f]);
+  }
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    const k = r * TNX + c; if (!bkN[k]) continue;
+    const x = c * TLW, y = r * BKH, sx = OX + x / SRS, sy = OY + y / SRS, w = TLW / SRS, h = BKH / SRS;
+    if (!bkF[k] && !boxes.some(b => sx < b[2] && sx + w > b[0] && sy < b[3] && sy + h > b[1])) continue;
+    parts.push({ k: bkS[k] / (TH * SRS / 2) - 0.1 + (bkF[k] ? 0.6 : 0), bank: [x, y, sx, sy, w, h] });
+  }
+}
+
+/* ---- seinään tarttuva lumi: pienet paakut, jotka kasvavat, valuvat ja putoavat ---- */
+const WS = [], WSN = 70;                             // WMASK: ikkunat, oviaukot, valot { f: 'x1'|'y1', pl, a0, a1, z0, z1 } (p6m.js); niihin ei tartu
+const wsMasked = (face, pl, al, z) => WMASK.some(w => w.f === face && Math.abs(w.pl - pl) < 0.05 && al > w.a0 - 0.18 && al < w.a1 + 0.18 && z > w.z0 - 0.12 && z < w.z1 + 0.3);
+function wallStick(b, face, al, z, mass) {                         // true = paakku jäi seinään
+  const pl = face === 'x1' ? b.x1 : b.y1;
+  for (const w of WS) if (w.b === b && w.f === face && Math.abs(w.al - al) < 0.28 && Math.abs(w.z - z) < 0.24) { if (w.n > 11 || w.age > w.life * 0.6) return false; w.n++; w.m += mass; return true; }
+  if (WS.length >= WSN) return false;
+  al += (Math.random() - 0.5) * 0.7; z += (Math.random() - 0.5) * 1.5;
+  const lo = face === 'x1' ? b.y0 : b.x0, hi = face === 'x1' ? b.y1 : b.x1;
+  if (al < lo + 0.25 || al > hi - 0.25 || z < 0.35 || z > wallTop(b, face[0], al) - 0.25 || wsMasked(face, pl, al, z)) return false;
+  WS.push({ b, f: face, pl, al, z, z0: z, n: 1 + (Math.random() * 3 | 0), m: mass, age: 0, life: 2.5 + Math.random() * 6, v: 0, s: (Math.random() * 1000) | 0 });
+  return true;
+}
+function wallSnowStep(dt) {
+  for (let i = WS.length - 1; i >= 0; i--) {
+    const w = WS[i]; w.age += dt;
+    if (w.age > w.life * 0.7) { w.v = Math.min(0.5, w.v + 0.35 * dt); w.z -= w.v * dt; }      // alkaa valua
+    if (w.age < w.life && w.z > 0.2 && !(w.v && wsMasked(w.f, w.pl, w.al, w.z))) continue;
+    if (flakes.length < 420) flakes.push({ x: w.f === 'x1' ? w.pl + 0.08 : w.al, y: w.f === 'x1' ? w.al : w.pl + 0.08, z: Math.max(0.05, w.z), vx: w.f === 'x1' ? 0.4 : 0, vy: w.f === 'x1' ? 0 : 0.4, vz: -w.v, d: false, c: true, m: w.m });
+    WS[i] = WS[WS.length - 1]; WS.pop();
+  }
+}
+function wallSnowParts(parts) { for (const w of WS) if (!(w.b.enter && w.b.a > 0.5)) parts.push({ k: w.pl + w.al + 0.7, wsn: w }); }
+const WSC = { x1: ['#fffaec', '#ece9e2', '#b7c6e0'], y1: ['#bccde8', '#9fb5d8', '#7f98c2'] };      // valoisa ja varjoisa seinä: yläreuna, runko, alareuna
+function drawWallSnow(w) {
+  const q = P(w.f === 'x1' ? [w.pl, w.al, w.z] : [w.al, w.pl, w.z]), x = Math.round(q[0]), y = Math.round(q[1]), C = WSC[w.f], dir = w.f === 'x1' ? 1 : -1;
+  const f = w.age > w.life * 0.7 ? 1 - (w.age / w.life - 0.7) / 0.3 * 0.6 : 1, cols = w.n > 4 ? 4 : w.n > 1 ? 3 : 2, tr = Math.min(8, Math.round((w.z0 - w.z) * ZH));
+  for (let c = 0; c < cols; c++) {                                // sarakkeet seuraavat seinän suuntaa, joten paakku on seinän pinnassa
+    const hh2 = Math.max(1, Math.round((c === 0 || c === cols - 1 ? 1 : 2) * f + (w.n > 7 ? 1 : 0) + (hh(w.s, c) > 0.6 ? 1 : 0) - (hh(w.s + 9, c) > 0.75 ? 1 : 0))) * 2, cx = x + (c - cols / 2) * 2, cy = y + Math.round((c - cols / 2) * dir);
+    if (tr > 1 && c > 0 && c < cols - 1) { ctx.globalAlpha = 0.3; ctx.fillStyle = C[1]; ctx.fillRect(cx, cy - hh2 - tr, 2, tr); ctx.globalAlpha = 1; }      // valumajälki
+    ctx.fillStyle = C[1]; ctx.fillRect(cx, cy - hh2, 2, hh2); ctx.fillStyle = C[0]; ctx.fillRect(cx, cy - hh2, 2, 1); ctx.fillStyle = C[2]; ctx.fillRect(cx, cy - 1, 2, 1);
+  }
+}

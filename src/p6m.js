@@ -28,7 +28,7 @@ const FACE = { E: 0.94, S: 0.76 };
 const sh = (c, k) => `rgb(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0})`;
 const pw = (pts, col, sc) => ({ w: pts, col, sc });      // sc = väri kesällä (jos eri)
 const only = (on, p) => { p.on = on; return p; };        // on: 'w' = vain talvella, 's' = vain kesällä (monikulmio, osa, hehku tai varjo)
-const MPARTS = [], MINT = [], footU = [], HB = [], SHAD = [], GLH = [], WGLOW = [];   // WGLOW: ikkunoiden ja lamppujen pehmeät hehkut (piirretään p7.js:ssä valon tapaan kaiken päälle)
+const MPARTS = [], MINT = [], footU = [], HB = [], SHAD = [], GLH = [], WGLOW = [], WMASK = [];   // WGLOW: ikkunoiden ja lamppujen pehmeät hehkut (piirretään p7.js:ssä valon tapaan kaiken päälle)
 const XXMARK = 0;     // GLH: lasiseinät (kasvihuone): lumi pysähtyy niihin mutta ei tartu
 const TRAILER_START = { x: 0, y: 0, h: 0 }, BUCKET_START = { x: 0, y: 0, h: 0 };   // peräkärry ja kauha (ptool.js)
 
@@ -136,6 +136,8 @@ function buildHouse(h0) {
   for (const d of h.door || []) F.push({ w: d.w, k: 'door', a0: cv(d.w, d.a[0]), a1: cv(d.w, d.a[1]), z0: 0, z1: d.h, col: d.col || MC.BROWN, big: d.big, diag: d.diag, panel: d.panel, vert: d.vert });
   for (const n of h.win || []) { const c = cv(n.w, n.c); F.push({ w: n.w, k: 'win', a0: c - n.u / 2, a1: c + n.u / 2, z0: n.z[0], z1: n.z[1], col: n.col || MC.GLASS }); }
   h.F = F;
+  for (const f of F) if ((f.w === 'S' || f.w === 'E') && (f.k !== 'door' || f.panel)) { const d = f.k === 'win' ? 0.22 : 0.05; WMASK.push({ f: f.w === 'E' ? 'x1' : 'y1', pl: f.w === 'E' ? x1 : y1, a0: f.a0 - d, a1: f.a1 + d, z0: (f.z0 || 0) - d, z1: f.z1 + d }); }      // lumi ei tartu ikkunoihin eikä aukkoihin (psnow.js)
+  for (const o of h.deco) if ((o.t === 'lamp' || o.t === 'lantern') && (o.w === 'S' || o.w === 'E')) { const c = cv(o.w, o.c); WMASK.push({ f: o.w === 'E' ? 'x1' : 'y1', pl: o.w === 'E' ? x1 : y1, a0: c - 0.2, a1: c + 0.2, z0: o.z - 0.2, z1: o.z + 0.5 }); }
   // ---- walls (only the two that face the viewer), cut into slices so painter's order works along them ----
   const WL = [['S', 'full'], ['E', 'full']]; if (h.enter) WL.push(['S', 'low'], ['E', 'low'], ['N', 'far'], ['W', 'far']);
   for (const [wall, mode] of WL) {
@@ -397,6 +399,7 @@ for (const o of SNOW_OBST) if (o.rot) { o.h = Math.PI / 2; delete o.rot; }
   const fx = FLAG.x, fy = FLAG.y;
   wbox(fx - 0.1, fy - 0.1, 0, fx + 0.1, fy + 0.1, 8.4, MC.WHT, fx + fy + 0.3, 0.5);
   MPARTS.push({ k: fx + fy + 0.5, wp: true, c: [fx, fy + 0.8, 7.8], rad: 1.4, polys: [
+    only('w', pw([[fx, fy, 8.35], [fx, fy + 1.86, 8.35], [fx, fy + 1.86, 6.95], [fx, fy, 6.95]], 'rgb(134,154,190)')),      // lipun reuna erottuu vaaleasta hangesta
     pw([[fx, fy, 8.3], [fx, fy + 1.8, 8.3], [fx, fy + 1.8, 7.0], [fx, fy, 7.0]], sh(MC.WHT, FACE.E)),
     pw([[fx, fy + 0.5, 8.3], [fx, fy + 0.76, 8.3], [fx, fy + 0.76, 7.0], [fx, fy + 0.5, 7.0]], sh([44, 84, 170], FACE.E)),
     pw([[fx, fy, 7.78], [fx, fy + 1.8, 7.78], [fx, fy + 1.8, 7.52], [fx, fy, 7.52]], sh([44, 84, 170], FACE.E))] });
@@ -662,9 +665,9 @@ function mikGround(x, y, n) {
   return n < 0.4 ? FIELD2 : FIELD;
 }
 
-/* ---- falling snow (screen space) ---- */
+/* ---- pakkaspäivän kevyt, auringossa välkkyvä lumihile (maailman koordinaateissa) ---- */
 const SF = [], SFR = 30, SFH = 18; let sfInit = false;
-for (let i = 0; i < 420; i++) SF.push({ x: 0, y: 0, z: 0, vz: 1.3 + Math.random() * 1.2, ph: Math.random() * 6.28, big: Math.random() < 0.25 });
+for (let i = 0; i < 170; i++) SF.push({ x: 0, y: 0, z: 0, vz: 1.3 + Math.random() * 1.2, ph: Math.random() * 6.28, big: Math.random() < 0.25 });
 function snowfallStep(dt) {                      // flakes live in the world: they fall straight down and drift with the wind, whatever the tractor does
   const cx = active.x, cy = active.y;
   if (!sfInit) { sfInit = true; for (const f of SF) { f.x = cx + (Math.random() * 2 - 1) * SFR; f.y = cy + (Math.random() * 2 - 1) * SFR; f.z = Math.random() * SFH; } }
@@ -676,7 +679,7 @@ function snowfallStep(dt) {                      // flakes live in the world: th
 }
 function drawSnowfall() {
   ctx.fillStyle = '#ffffff';
-  for (const f of SF) { const q = P([f.x, f.y, f.z]); if (q[0] < -2 || q[1] < -2 || q[0] > IW || q[1] > IH) continue; ctx.globalAlpha = f.big ? 0.9 : 0.6; const s = f.big ? 2 : 1; ctx.fillRect(q[0], q[1], s, s); }
+  for (const f of SF) { const q = P([f.x, f.y, f.z]); if (q[0] < -2 || q[1] < -2 || q[0] > IW || q[1] > IH) continue; ctx.globalAlpha = (f.big ? 0.95 : 0.7) * (0.55 + 0.45 * Math.sin(f.ph * 5 + time * 3)); const s = f.big ? 2 : 1; ctx.fillRect(q[0], q[1], s, s); }
   ctx.globalAlpha = 1;
 }
 
