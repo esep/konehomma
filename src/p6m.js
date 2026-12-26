@@ -79,7 +79,7 @@ const HOUSES = [
     win: [{ w: 'S', c: 476.5, u: 0.85, z: [4.5, 5.4] }, { w: 'S', c: 468, u: 0.9, z: [1.3, 2.5], col: MC.GLASSW }, { w: 'S', c: 488, u: 0.9, z: [1.3, 2.5], col: MC.GLASSW },
       { w: 'E', c: 219, u: 1.0, z: [1.3, 2.5], col: MC.GLASSW }] },
   { id: 'taloC', r: [494, 147, 510, 201], eave: 2.9, ridge: 4.5, ax: 'x', wall: MC.RED, roof: MC.RF_BLK, snow: 0.05, trim: true, noroof: true, gline: true,     // 5 Talo: cross wing, ridge east-west, gable end towards the terrace
-    door: [{ w: 'E', a: [163, 173], h: 2.2, col: MC.WHT, panel: true }],
+    door: [{ w: 'E', a: [164, 172], h: 2.72, col: MC.WHT, panel: 0.5 }],
     win: [{ w: 'E', c: 153, u: 1.1, z: [1.3, 2.5], col: MC.GLASSW }, { w: 'E', c: 179.8, u: 1.5, z: [1.1, 2.6], col: MC.GLASSW }, { w: 'E', c: 188.6, u: 0.85, z: [1.4, 2.5] }, { w: 'E', c: 195.7, u: 0.85, z: [1.4, 2.5] }] }
 ];
 
@@ -216,7 +216,7 @@ function buildHouse(h0) {
         if ((h.gline && wall === 'S') || (h.glE && wall === 'E')) polys.push(pw([pt(p, E - 0.07), pt(q, E - 0.07), pt(q, E + 0.05), pt(p, E + 0.05)], wt));
         if (f && f.k === 'door' && det) {
           const d = 0.07;
-          polys.push(pw([pt(f.a0 - d, 0), pt(f.a1 + d, 0), pt(f.a1 + d, f.z1 + d), pt(f.a0 - d, f.z1 + d)].map((v, i) => i < 4 ? v : v), sh(MC.WHT, k)));
+          if (!f.panel) polys.push(pw([pt(f.a0 - d, 0), pt(f.a1 + d, 0), pt(f.a1 + d, f.z1 + d), pt(f.a0 - d, f.z1 + d)].map((v, i) => i < 4 ? v : v), sh(MC.WHT, k)));
           polys.push(pw([pt(f.a0, 0), pt(f.a1, 0), pt(f.a1, f.z1), pt(f.a0, f.z1)], sh(f.col, k)));
           if (f.diag) diagDoor(pt, f, k, polys); else if (f.panel) panelDoor(pt, f, k, polys); else if (f.vert) vertDoor(pt, f, k, polys);
           else polys.push(pw([pt(m - 0.015, 0), pt(m + 0.015, 0), pt(m + 0.015, f.z1), pt(m - 0.015, f.z1)], 'rgba(30,20,14,0.55)'));
@@ -313,12 +313,14 @@ function vertDoor(pt, f, k, polys) {
   const n = 2 * Math.round((f.a1 - f.a0) / 0.68), w = (f.a1 - f.a0) / n, Q = (a0, a1, b) => polys.push(pw([pt(a0, 0), pt(a1, 0), pt(a1, f.z1), pt(a0, f.z1)], sh(f.col, k * b)));
   for (let i = 0; i < n; i++) { const a = f.a0 + i * w; Q(a, a + w, 1 + [0.06, -0.05, 0.02, -0.07, 0.09][i % 5]); if (i) Q(a - 0.035, a + 0.035, i === n / 2 ? 0.4 : 0.62); }
 }
-// Talon valkoinen pariovi: harmaat raot ja peilit, jotta ovi erottuu valkoisista karmeista
+// Talon valkoinen etuovi: panel = kynnyksen korkeus (terassin kansi). Karmi, tumma rako ja ovilevy, jossa 2 x 2 samankokoista ruutua; kahva ruudulla oikeassa laidassa (pieni a)
 function panelDoor(pt, f, k, polys) {
-  const Q = (a0, z0, a1, z1, b) => polys.push(pw([pt(a0, z0), pt(a1, z0), pt(a1, z1), pt(a0, z1)], sh(f.col, k * b))), mid = (f.a0 + f.a1) / 2;
-  Q(f.a0, 0, f.a1, f.z1, 0.68); Q(f.a0 + 0.05, 0.05, mid - 0.025, f.z1 - 0.05, 1.2); Q(mid + 0.025, 0.05, f.a1 - 0.05, f.z1 - 0.05, 1.2);
-  for (const a of [f.a0 + 0.2, mid + 0.17]) for (const [z0, z1] of [[0.25, 0.9], [1.12, f.z1 - 0.22]]) { const w = mid - f.a0 - 0.37; Q(a, z0, a + w, z1, 0.96); Q(a + 0.06, z0, a + w, z1 - 0.06, 1.14); }
-  polys.push(pw([pt(mid + 0.06, 0.96), pt(mid + 0.13, 0.96), pt(mid + 0.13, 1.08), pt(mid + 0.06, 1.08)], 'rgb(70,62,54)'));      // kahva
+  const Q = (a0, z0, a1, z1, b) => polys.push(pw([pt(a0, z0), pt(a1, z0), pt(a1, z1), pt(a0, z1)], sh(f.col, k * b))), FR = 0.1, GAP = 0.04, ST = 0.18, LN = 0.05;
+  Q(f.a0, 0, f.a1, f.z1, 1); Q(f.a0 + FR, f.panel, f.a1 - FR, f.z1 - FR, 0.6);
+  const a0 = f.a0 + FR + GAP, a1 = f.a1 - FR - GAP, z0 = f.panel + GAP, z1 = f.z1 - FR - GAP, w = (a1 - a0 - 3 * ST) / 2, h = (z1 - z0 - 3 * ST) / 2;
+  Q(a0, z0, a1, z1, 1.22);
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const a = a0 + ST + i * (w + ST), z = z0 + ST + j * (h + ST); Q(a, z, a + w, z + h, 0.7); Q(a + LN, z + LN, a + w - LN, z + h - LN, 1.02); }
+  polys.push(pw([pt(a0 + 0.05, z0 + 0.93), pt(a0 + 0.13, z0 + 0.93), pt(a0 + 0.13, z0 + 1.13), pt(a0 + 0.05, z0 + 1.13)], 'rgb(58,50,44)'));      // kahva
 }
 for (const h of HOUSES) buildHouse(h);
 
