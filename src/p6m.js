@@ -313,14 +313,14 @@ function vertDoor(pt, f, k, polys) {
   const n = 2 * Math.round((f.a1 - f.a0) / 0.68), w = (f.a1 - f.a0) / n, Q = (a0, a1, b) => polys.push(pw([pt(a0, 0), pt(a1, 0), pt(a1, f.z1), pt(a0, f.z1)], sh(f.col, k * b)));
   for (let i = 0; i < n; i++) { const a = f.a0 + i * w; Q(a, a + w, 1 + [0.06, -0.05, 0.02, -0.07, 0.09][i % 5]); if (i) Q(a - 0.035, a + 0.035, i === n / 2 ? 0.4 : 0.62); }
 }
-// Talon valkoinen etuovi: panel = kynnyksen korkeus (terassin kansi). Karmi, tumma rako ja ovilevy, jossa 2 x 2 samankokoista ruutua; kahva ruudulla oikeassa laidassa (pieni a)
+// Talon valkoinen etuovi: panel = kynnyksen korkeus (terassin kansi). Karmi, tumma rako ja sileä ovilevy, jossa kolme pientä ikkunaa päällekkäin keskellä; kahva ruudulla vasemmassa laidassa (suuri a). Mallina oikean talon ovi
 function panelDoor(pt, f, k, polys) {
-  const Q = (a0, z0, a1, z1, b) => polys.push(pw([pt(a0, z0), pt(a1, z0), pt(a1, z1), pt(a0, z1)], sh(f.col, k * b))), FR = 0.1, GAP = 0.04, ST = 0.18, LN = 0.05;
+  const Q = (a0, z0, a1, z1, b) => polys.push(pw([pt(a0, z0), pt(a1, z0), pt(a1, z1), pt(a0, z1)], sh(f.col, k * b))), FR = 0.1, GAP = 0.04;
   Q(f.a0, 0, f.a1, f.z1, 1); Q(f.a0 + FR, f.panel, f.a1 - FR, f.z1 - FR, 0.6);
-  const a0 = f.a0 + FR + GAP, a1 = f.a1 - FR - GAP, z0 = f.panel + GAP, z1 = f.z1 - FR - GAP, w = (a1 - a0 - 3 * ST) / 2, h = (z1 - z0 - 3 * ST) / 2;
+  const a0 = f.a0 + FR + GAP, a1 = f.a1 - FR - GAP, z0 = f.panel + GAP, z1 = f.z1 - FR - GAP, mid = (a0 + a1) / 2, H = z1 - z0;
   Q(a0, z0, a1, z1, 1.22);
-  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const a = a0 + ST + i * (w + ST), z = z0 + ST + j * (h + ST); Q(a, z, a + w, z + h, 0.7); Q(a + LN, z + LN, a + w - LN, z + h - LN, 1.02); }
-  polys.push(pw([pt(a0 + 0.05, z0 + 0.93), pt(a0 + 0.13, z0 + 0.93), pt(a0 + 0.13, z0 + 1.13), pt(a0 + 0.05, z0 + 1.13)], 'rgb(58,50,44)'));      // kahva
+  for (const c of [0.22, 0.5, 0.78]) { const z = z0 + c * H, q = (dw, dz, col) => polys.push(pw([pt(mid - dw, z - dz), pt(mid + dw, z - dz), pt(mid + dw, z + dz), pt(mid - dw, z + dz)], col)); q(0.15, 0.21, sh(f.col, k * 0.8)); q(0.11, 0.17, sh([96, 106, 118], k)); }
+  polys.push(pw([pt(a1 - 0.2, z0 + 0.93), pt(a1 - 0.08, z0 + 0.93), pt(a1 - 0.08, z0 + 1.07), pt(a1 - 0.2, z0 + 1.07)], 'rgb(74,70,68)'));      // kahva
 }
 for (const h of HOUSES) buildHouse(h);
 
