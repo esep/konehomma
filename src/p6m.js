@@ -44,10 +44,10 @@ const HOUSES = [
     open: [{ w: 'E', a: [-85, -44], h: 3.5 }],
     win: [{ w: 'S', c: 686, u: 1.1, z: [2.0, 3.1] }, { w: 'S', c: 704, u: 1.1, z: [2.0, 3.1] }].concat([0, 1, 2, 3, 4].map(i => ({ w: 'N', c: 612 + 108 * (i + 0.5) / 5, u: 1.4, z: [2.0, 3.2] }))) },   // pohjoisseinällä (näkyy sisältä) 5 ikkunaa tasavälein
   { r: [629, -44, 670, -7], eave: 3.0, ridge: 4.2, ax: 'y', wall: MC.RED, roof: MC.RF_HALL,
-    door: [{ w: 'S', a: [635, 653], h: 2.4 }], win: [{ w: 'E', c: -34.75, u: 0.9, z: [1.3, 2.2] }, { w: 'E', c: -16.25, u: 0.9, z: [1.3, 2.2] }] },   // peräkärryn takana: 2 ikkunaa tasavälein
+    door: [{ w: 'S', a: [635, 653], h: 2.4, col: [78, 82, 88], vert: true }], win: [{ w: 'E', c: -34.75, u: 0.9, z: [1.3, 2.2] }, { w: 'E', c: -16.25, u: 0.9, z: [1.3, 2.2] }] },   // peräkärryn takana: 2 ikkunaa tasavälein
   { r: [522, -21, 558, 28], eave: 3.6, ridge: 4.8, ax: 'x', wall: MC.RED, roof: MC.RF_KUIV, enter: true,                          // 6 Kuivaaja
     open: [{ w: 'E', a: [-15, 20], h: 3.3 }],
-    door: [{ w: 'S', a: [524, 534], h: 2.3 }, { w: 'S', a: [546, 556], h: 2.3 }] },
+    door: [{ w: 'S', a: [524, 534], h: 2.3, diag: 2 }, { w: 'S', a: [546, 556], h: 2.3, diag: 2 }] },
   { r: [688, 77, 786, 124], eave: 4.4, ridge: 6.0, ax: 'y', wall: MC.YEL, roof: MC.RF_LATO, enter: true, frame: true,                           // 2 Lato
     open: [{ w: 'N', a: [700, 740], h: 3.4 }, { w: 'S', a: [695, 745], h: 3.4, nohole: true }] },
   { r: [695, 124, 745, 261], eave: 3.4, ridge: 4.5, ax: 'y', wall: MC.YEL, roof: MC.RF_NAV, enter: true, nowallN: true,                // 3 Navetta
@@ -132,7 +132,7 @@ function buildHouse(h0) {
   const cv = (w, v) => w === 'S' || w === 'N' ? gX(v) : gY(v);
   const F = [];
   for (const o of h.open || []) F.push({ w: o.w, k: 'open', a0: cv(o.w, o.a[0]), a1: cv(o.w, o.a[1]), z1: o.h, nohole: o.nohole });
-  for (const d of h.door || []) F.push({ w: d.w, k: 'door', a0: cv(d.w, d.a[0]), a1: cv(d.w, d.a[1]), z0: 0, z1: d.h, col: d.col || MC.BROWN, big: d.big, diag: d.diag, panel: d.panel });
+  for (const d of h.door || []) F.push({ w: d.w, k: 'door', a0: cv(d.w, d.a[0]), a1: cv(d.w, d.a[1]), z0: 0, z1: d.h, col: d.col || MC.BROWN, big: d.big, diag: d.diag, panel: d.panel, vert: d.vert });
   for (const n of h.win || []) { const c = cv(n.w, n.c); F.push({ w: n.w, k: 'win', a0: c - n.u / 2, a1: c + n.u / 2, z0: n.z[0], z1: n.z[1], col: n.col || MC.GLASS }); }
   h.F = F;
   // ---- walls (only the two that face the viewer), cut into slices so painter's order works along them ----
@@ -218,7 +218,7 @@ function buildHouse(h0) {
           const d = 0.07;
           polys.push(pw([pt(f.a0 - d, 0), pt(f.a1 + d, 0), pt(f.a1 + d, f.z1 + d), pt(f.a0 - d, f.z1 + d)].map((v, i) => i < 4 ? v : v), sh(MC.WHT, k)));
           polys.push(pw([pt(f.a0, 0), pt(f.a1, 0), pt(f.a1, f.z1), pt(f.a0, f.z1)], sh(f.col, k)));
-          if (f.diag) diagDoor(pt, f, k, polys); else if (f.panel) panelDoor(pt, f, k, polys);
+          if (f.diag) diagDoor(pt, f, k, polys); else if (f.panel) panelDoor(pt, f, k, polys); else if (f.vert) vertDoor(pt, f, k, polys);
           else polys.push(pw([pt(m - 0.015, 0), pt(m + 0.015, 0), pt(m + 0.015, f.z1), pt(m - 0.015, f.z1)], 'rgba(30,20,14,0.55)'));
           const g2 = fl.find(g => g.k === 'win' && m >= g.a0 && m <= g.a1); if (g2) drawWin(g2);
         } else if (f && f.k === 'win' && (det || far)) {
@@ -295,18 +295,23 @@ function buildHouse(h0) {
   }
 }
 for (const h of HOUSES) if (h.eave > 1) { const e = h.eave; h.eave = e * 1.25; h.ridge = h.eave + (h.ridge - e) * 1.8; }   // the world is twice as wide: taller walls and a roof pitch that still looks right
-// Vinolaudoitettu ovi: laudat 45 asteessa seinän tasossa (a, z), joten pt() kääntää ne isometriaan. diag 1 = yksi ovi, 2 = pariovi, jonka laudat ovat peilikuvina
+// Vinolaudoitettu ovi: laudat 45 asteessa seinän tasossa (a, z), joten pt() kääntää ne isometriaan. diag 1 = yksi ovi, 2 = pariovi, jonka laudat nousevat molemmilta puolilta kohti keskisaumaa
 function diagDoor(pt, f, k, polys) {
   const W = 0.36, SW = 0.07, n = f.diag, mid = (f.a0 + f.a1) / 2;
   const clip = (P, d, sg) => { const o = []; for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], da = sg * (A[2] - d), db = sg * (B[2] - d); if (da >= 0) o.push(A); if (da * db < 0) { const t = da / (da - db); o.push(A.map((v, j) => v + (B[j] - v) * t)); } } return o; };
   for (let l = 0; l < n; l++) {
-    const a0 = n === 2 && l ? mid : f.a0, a1 = n === 2 && !l ? mid : f.a1, up = l ? -1 : 1, q = (a, z) => [a, z, up * (a - mid) + z];      // kolmas luku = etäisyys lautojen poikki
+    const a0 = n === 2 && l ? mid : f.a0, a1 = n === 2 && !l ? mid : f.a1, up = n === 2 && !l ? -1 : 1, q = (a, z) => [a, z, up * (a - mid) + z];      // kolmas luku = etäisyys lautojen poikki
     const R = [q(a0, 0), q(a1, 0), q(a1, f.z1), q(a0, f.z1)], ds = R.map(v => v[2]), i0 = Math.floor(Math.min(...ds) / W), i1 = Math.ceil(Math.max(...ds) / W);
     for (let i = i0; i < i1; i++) for (const [u, v, b] of [[i * W, (i + 1) * W, 1 + [0.1, -0.05, 0.03, -0.09, 0.06][(i + 50 + l * 2) % 5]], [i * W, i * W + SW, 0.62]]) {
       const P = clip(clip(R, u, 1), v, -1); if (P.length > 2) polys.push(pw(P.map(c => pt(c[0], c[1])), sh(f.col, k * b)));
     }
   }
   if (n === 2) polys.push(pw([pt(mid - 0.035, 0), pt(mid + 0.035, 0), pt(mid + 0.035, f.z1), pt(mid - 0.035, f.z1)], sh(f.col, k * 0.45)));
+}
+// Hallin iso tummanharmaa ovi: pystylaudat, tumma sauma laudan reunassa ja keskellä puoliskojen rako
+function vertDoor(pt, f, k, polys) {
+  const n = 2 * Math.round((f.a1 - f.a0) / 0.68), w = (f.a1 - f.a0) / n, Q = (a0, a1, b) => polys.push(pw([pt(a0, 0), pt(a1, 0), pt(a1, f.z1), pt(a0, f.z1)], sh(f.col, k * b)));
+  for (let i = 0; i < n; i++) { const a = f.a0 + i * w; Q(a, a + w, 1 + [0.06, -0.05, 0.02, -0.07, 0.09][i % 5]); if (i) Q(a - 0.035, a + 0.035, i === n / 2 ? 0.4 : 0.62); }
 }
 // Talon valkoinen pariovi: harmaat raot ja peilit, jotta ovi erottuu valkoisista karmeista
 function panelDoor(pt, f, k, polys) {
