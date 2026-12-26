@@ -1,6 +1,6 @@
-/* ---- kuulokemusiikki: Reino ja Murray, nappi M tai nuotti. Kappaleet soivat peräkkäin loputtomasti; toisella koneella musiikki odottaa samassa kohdassa ---- */
+/* ---- kuulokemusiikki: vain Reino, nappi M tai nuotti. Kappaleet soivat peräkkäin loputtomasti; toisella koneella musiikki odottaa samassa kohdassa ---- */
 const MUS = { on: false, i: 0, pos: 0, src: null, t0: 0, buf: null, bufI: -1, busy: false, hp: 0, VOL: 0.8, LP: 480, DUCK: 0.3 };      // hp = kuulokkeiden näkyvyys 0..1, LP/DUCK = moottorin vaimennus
-const mowing = () => scene === 'snow' && summer && (active === reino || active === murray);
+const mowing = () => scene === 'snow' && summer && active === reino;
 let musG = null;
 function musicToggle() { if (!mowing()) return; MUS.on = !MUS.on; musicBtn(); }
 function musicBtn() { const b = document.getElementById('musbtn'); b.classList.toggle('on', MUS.on); b.setAttribute('aria-pressed', MUS.on); }

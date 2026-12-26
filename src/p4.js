@@ -66,7 +66,7 @@ function tPlay(E, name, loop, fade) {
 const MOWER = { leikR: { idle: 0.86, run: 1.04 }, leikM: { idle: 0.74, run: 0.92 }, LOAD: 0.84, VOL: 0.62 };
 function mowerRate(E, m) {
   const o = MOWER[E.id], go = keys.up || keys.down, load = E.id === 'leikR' ? 1 - (1 - MOWER.LOAD) * (1 - m.lift) : 1;      // lift 0 = pöytä alhaalla, 1 = ylhäällä
-  return (go ? o.run + 0.06 * Math.min(1, Math.abs(m.speed) / (m.vmax || 2)) : o.idle) * load;
+  return (go ? o.run + 0.06 * Math.min(m.vtop ? 2.5 : 1, m.vtop && m.speed > m.vmax ? 1 + 1.5 * (m.speed - m.vmax) / (m.vtop - m.vmax) : Math.abs(m.speed) / (m.vmax || 2)) : o.idle) * load;
 }
 function mowerEngine(E, m) {
   if (!E.now) { tPlay(E, 'leikkuri', true, 0.25); E.st = 'run'; E.now.s.playbackRate.value = 0.45; }         // käynnistyessä kierrokset nousevat

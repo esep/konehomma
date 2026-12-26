@@ -160,7 +160,7 @@ body.touch #musbtn.on{background:#5fd068;transform:translateY(4px);box-shadow:in
   </div>
   <div class="routebar" id="routebar" role="img" aria-label="Reittiä jäljellä"><i id="routefill"></i></div>
   <div class="hint" id="hint"></div>
-  <div class="ver">v2.65 · 26.12.2026</div>
+  <div class="ver">v2.66 · 26.12.2026</div>
   <button class="reset fsb" id="fsbtn" aria-label="Koko näyttö" hidden><svg viewBox="0 0 10 10"><path id="fsicon" d="M1 1H4V2.2H2.2V4H1ZM6 1H9V4H7.8V2.2H6ZM1 6H2.2V7.8H4V9H1ZM7.8 6H9V9H6V7.8H7.8Z"/></svg></button>
   <div class="ptime" id="ptime" hidden>Peliaika 00:00</div>
   <button class="reset" id="musbtn" aria-label="Musiikki" aria-pressed="false"><svg viewBox="0 0 10 10"><path d="M3 1L9 0V7A1.6 1.4 0 1 1 7.8 5.7V2.6L4.2 3.2V8.2A1.6 1.4 0 1 1 3 6.9Z"/></svg><i class="mk">M</i></button>
@@ -1000,7 +1000,7 @@ const reino = {
 // Murray: vanha pieni ajoleikkuri, jolla vain ajetaan (psummer.js, vain Mikkolan kesä). Ei taitu, ei leikkaa
 const murray = {
   kind: 'murray', icon: 'M1 6H4V10H1Z M4 5H6V11H4Z M6 4H7V12H6Z M7 3H8V13H7Z M8 2H9V14H8Z M10 6H11V10H10Z M12 4H13V5H14V11H13V12H12V10H13V6H12Z',   // töötti
-  rect: [-1.05, 1.5, 0.8], wb: 1.6, R: 0.38, tyre: 0.18, vmax: 3.3, vrev: 1.8, maxSteer: 0.56, sr: 1.8, top: 2.0,
+  rect: [-1.05, 1.5, 0.8], wb: 1.6, R: 0.38, tyre: 0.18, vmax: 3.3, vtop: 4.6, creep: 0.45, vrev: 1.8, maxSteer: 0.56, sr: 1.8, top: 2.0,
   wheels: [[1.02, 0.6, 1, 0.12], [1.02, -0.6, 1, 0.12], [-0.58, 0.6, 0, 0.18], [-0.58, -0.6, 0, 0.18]]
 };
 let summer = false;                             // scene 'snow' = Mikkola; summer kertoo, onko vuodenaika kesä (kenttä 3) vai talvi (kenttä 2)
@@ -1061,7 +1061,7 @@ const acticon = document.getElementById('acticon');
 const mbtns = [...document.querySelectorAll('.mb[data-m]')], sbtns = [...document.querySelectorAll('.mb[data-s]')];
 function setActive(m) {
   active = m; if (typeof AH !== 'undefined') { AH.on = false; AH.bar = 0; } acticon.setAttribute('d', m.icon);
-  document.body.classList.toggle('exc', !!m.swingable); document.body.classList.toggle('quadmode', m === quad); document.body.classList.toggle('mower', summer && (m === reino || m === murray));
+  document.body.classList.toggle('exc', !!m.swingable); document.body.classList.toggle('quadmode', m === quad); document.body.classList.toggle('mower', summer && m === reino);
   mbtns.forEach((b, i) => b.classList.toggle('sel', machines[i] === m));
   sbtns.forEach((b, i) => b.classList.toggle('sel', snowMachines[i] === m));
   if (scene === 'snow') {
@@ -1165,6 +1165,7 @@ function drive(m, dt, on) {
   else if (sAx) m.steer = approach(m.steer, -sAx * m.maxSteer, sr * dt);   // gamepad stick: the stick position is the steering angle
   else if (on) m.steer = approach(m.steer, 0, (m.sr || 0.8) * dt * (m.art ? Math.min(1, Math.abs(m.speed) / 0.5) : 1));
   const quick = fiatFast(m), target = k.up ? quick ? 3.7 : m.vmax * (m === quad && m.rr ? 0.8 : 1) : k.down ? quick ? -2.0 : -m.vrev : 0;
+  const gear = m.vtop && k.up && m.speed >= m.vmax - 0.01;                        // Murray: vmax:n jälkeen vauhti nousee hitaasti (creep) vtop:iin, kun kaasu on pohjassa
   const slick = scene === 'snow' && !summer && SLIP > 0, ac = m.acc || (quick ? 1.4 : 1);   // jäinen tie lumen alla: renkaat pyörivät tyhjää ja kone liukuu
   const fo0 = Math.cos(m.h), fo1 = Math.sin(m.h), sp0 = m.speed;
   if (slick) {
@@ -1175,7 +1176,7 @@ function drive(m, dt, on) {
     m.speed = approach(m.speed, m.wsp, (Math.abs(m.wsp) > Math.abs(m.speed) && m.wsp * m.speed >= 0 ? accA : accB) * ac * dt);   // maavauhti seuraa renkaita vain pidon sallimalla vauhdilla
     m.wsp = Math.max(m.speed - spin, Math.min(m.speed + spin, m.wsp));
     m.slip = target !== 0 ? m.wsp - m.speed : 0;
-  } else { m.speed = approach(m.speed, target, (target === 0 ? 2.8 : 1.8) * dt); m.wsp = m.speed; m.slip = 0; m.lx = m.ly = 0; }
+  } else { m.speed = gear ? approach(m.speed, m.vtop, m.creep * dt) : approach(m.speed, target, (target === 0 ? 2.8 : 1.8) * dt); m.wsp = m.speed; m.slip = 0; m.lx = m.ly = 0; }
   if (scene === 'snow' && m === active) aniBrake(m);
   if (m.art) {
     // bending: both halves swing around the centre joint
@@ -1429,7 +1430,7 @@ function tPlay(E, name, loop, fade) {
 const MOWER = { leikR: { idle: 0.86, run: 1.04 }, leikM: { idle: 0.74, run: 0.92 }, LOAD: 0.84, VOL: 0.62 };
 function mowerRate(E, m) {
   const o = MOWER[E.id], go = keys.up || keys.down, load = E.id === 'leikR' ? 1 - (1 - MOWER.LOAD) * (1 - m.lift) : 1;      // lift 0 = pöytä alhaalla, 1 = ylhäällä
-  return (go ? o.run + 0.06 * Math.min(1, Math.abs(m.speed) / (m.vmax || 2)) : o.idle) * load;
+  return (go ? o.run + 0.06 * Math.min(m.vtop ? 2.5 : 1, m.vtop && m.speed > m.vmax ? 1 + 1.5 * (m.speed - m.vmax) / (m.vtop - m.vmax) : Math.abs(m.speed) / (m.vmax || 2)) : o.idle) * load;
 }
 function mowerEngine(E, m) {
   if (!E.now) { tPlay(E, 'leikkuri', true, 0.25); E.st = 'run'; E.now.s.playbackRate.value = 0.45; }         // käynnistyessä kierrokset nousevat
@@ -4435,7 +4436,7 @@ function drawSoilGuide() {                                       // nuoli: tyhj�
   const near = PILES.reduce((a, b) => Math.hypot(b.x - tractor.x, b.y - tractor.y) < Math.hypot(a.x - tractor.x, a.y - tractor.y) ? b : a);      // lähempi kasa
   const t = soilLoaded() ? z : near; if (Math.hypot(t.x - tractor.x, t.y - tractor.y) > 5) guideArrow(tractor, t.x, t.y);
 }
-const summerHint = () => '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (active === murray ? 'töötti' : active === reino ? 'leikkuupöytä ylös / alas' : 'kauha' + (tractor.rr ? ' / kärry · <b>pidä pohjassa</b> irrota' : '')) + ' · <b class="num">1 2 3</b> kone · ' + (active === tractor ? '<b>M</b> valikko' : '<b>M</b> musiikki · <b>Esc</b> valikko');
+const summerHint = () => '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (active === murray ? 'töötti' : active === reino ? 'leikkuupöytä ylös / alas' : 'kauha' + (tractor.rr ? ' / kärry · <b>pidä pohjassa</b> irrota' : '')) + ' · <b class="num">1 2 3</b> kone · ' + (active !== reino ? '<b>M</b> valikko' : '<b>M</b> musiikki · <b>Esc</b> valikko');
 
 /* ---- Murray: vanha, likaisen punainen; vain ajoa, nappi on töötti. 4 s pysähdyksen jälkeen moottori sammuu itsestään ja 2 s siitä poksahtaa; ajonappi käynnistää ja peruu poksahduksen ---- */
 const BANG = { n: 0, STILL: 4, T: 2 };                         // n = poksahduksia, STILL = pysähdyksestä sammumiseen (s), T = sammumisesta poksahdukseen (s)
@@ -4504,7 +4505,7 @@ function buildMurray(parts) {
   box(-0.55, -0.27, -0.135, 0.135, 1.6, 1.88, C.SKIN, kh); box(-0.42, -0.255, -0.14, 0.14, 1.6, 1.7, C.BEARD, kh + 0.04);
   for (const sg of [1, -1]) box(-0.56, -0.44, ...sv(0.125, 0.145, sg), 1.74, 1.86, C.BEARD, kh + 0.02); box(-0.565, -0.52, -0.13, 0.13, 1.7, 1.86, C.BEARD, kh + 0.01);
   // lippalakki: pyöristyvä kupu kahdessa kerroksessa, vaaleampi etupaneeli, nappi ja pitkä tummempi lippa
-  box(-0.58, -0.25, -0.16, 0.16, 1.85, 1.96, C.CAP, kh + 0.03); box(-0.54, -0.29, -0.125, 0.125, 1.96, 2.04, C.CAP, kh + 0.05); box(-0.44, -0.39, -0.025, 0.025, 2.04, 2.065, C.CAP2, kh + 0.07); headphones(box, -0.42, 0.16, [1.76, 2.04], kh + 0.09);
+  box(-0.58, -0.25, -0.16, 0.16, 1.85, 1.96, C.CAP, kh + 0.03); box(-0.54, -0.29, -0.125, 0.125, 1.96, 2.04, C.CAP, kh + 0.05); box(-0.44, -0.39, -0.025, 0.025, 2.04, 2.065, C.CAP2, kh + 0.07);
   box(-0.26, -0.235, -0.09, 0.09, 1.89, 1.98, C.CAPF, kh + 0.05); box(-0.27, 0.02, -0.135, 0.135, 1.835, 1.87, C.CAP2, kh + 0.06);
   PJ[1] = 0;
 }
@@ -4647,9 +4648,9 @@ function insectParts(parts) {
     const spr = o.b ? BFLY[o.c][Math.sin(o.f) > -0.1 ? 0 : 1] : BUG[o.c]; parts.push({ k: o.x + o.y + 0.8 * o.z + 0.3, deco: { p: [o.x, o.y], z: o.z, spr, ax: spr.width >> 1, ay: spr.height >> 1, sc: 1 } });
   }
 }
-/* ---- kuulokemusiikki: Reino ja Murray, nappi M tai nuotti. Kappaleet soivat peräkkäin loputtomasti; toisella koneella musiikki odottaa samassa kohdassa ---- */
+/* ---- kuulokemusiikki: vain Reino, nappi M tai nuotti. Kappaleet soivat peräkkäin loputtomasti; toisella koneella musiikki odottaa samassa kohdassa ---- */
 const MUS = { on: false, i: 0, pos: 0, src: null, t0: 0, buf: null, bufI: -1, busy: false, hp: 0, VOL: 0.8, LP: 480, DUCK: 0.3 };      // hp = kuulokkeiden näkyvyys 0..1, LP/DUCK = moottorin vaimennus
-const mowing = () => scene === 'snow' && summer && (active === reino || active === murray);
+const mowing = () => scene === 'snow' && summer && active === reino;
 let musG = null;
 function musicToggle() { if (!mowing()) return; MUS.on = !MUS.on; musicBtn(); }
 function musicBtn() { const b = document.getElementById('musbtn'); b.classList.toggle('on', MUS.on); b.setAttribute('aria-pressed', MUS.on); }
@@ -5888,7 +5889,7 @@ addEventListener('keydown', e => {
     else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); const c = cards[fi < 0 ? 0 : fi]; startLevel(c.dataset.lv, c); }
     return;
   }
-  if ((e.key === 'm' || e.key === 'M') && mowing()) { e.preventDefault(); firstInput(); if (!e.repeat) musicToggle(); return; }      // leikkureilla M = musiikki, valikko Escillä
+  if ((e.key === 'm' || e.key === 'M') && mowing()) { e.preventDefault(); firstInput(); if (!e.repeat) musicToggle(); return; }      // Reinolla M = musiikki, valikko Escillä
   if (e.key === 'Escape' || e.key === 'm' || e.key === 'M') { e.preventDefault(); showMenu(); return; }
   if (KEYMAP[e.key]) { keys[KEYMAP[e.key]] = 1; e.preventDefault(); firstInput(); }
   else if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); firstInput(); if (!e.repeat) actPress(); }

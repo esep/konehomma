@@ -166,6 +166,11 @@ T.keys({up:1});T.run(1);T.keys();let st=0;while(Math.abs(M.speed)>.06)T.run(1/60
     ok(all(r['ulos']) and all(r[k] for k in ('kay', 'sammui', 'kaynnissa', 'sammui2', 'uudestaan', 'ruoho')) and r['tootti'] == 2, f'Murrayn ajo väärin: {r}'); ok([r[k] for k in ('ajossa', 'ennen', 'jalkeen', 'kerran', 'peruttu', 'vaihto', 'seisoo')] == [0, 0, 1, 1, 1, 1, 1], f'poksahdus väärin: {r}'); ok(not r['david'], 'David tai säkit kesällä')
 
 @test('summer')
+async def murray_kiihtyy_vahitellen(pg):
+    r = await pg.evaluate("""()=>{const G=__game,M=G.murray;G.setActive(M);M.x=G.gX(215);M.y=G.gY(560);M.h=M.speed=0;const o=[];const x=M.x;T.keys({up:1});for(let i=0;i<6;i++){M.x=x;T.run(1);o.push(M.speed)}T.keys();T.run(2);o.push(M.speed);M.x=x;T.keys({down:1});T.run(3);o.push(M.speed);T.keys();return o}""")
+    ok(r[0] < 2 and 3.2 < r[1] < 3.6 and r[1] < r[2] < r[3] < r[4] <= 4.6 and abs(r[5] - 4.6) < .01 and r[6] == 0 and abs(r[7] + 1.8) < .01, f'Murray ei kiihdy vähitellen: {r}')
+
+@test('summer')
 async def paaskyt_lahtevat_ja_palaavat(pg):
     r = await pg.evaluate("""()=>{const G=__game,B=G.SWIFTS,o={koti:B.every(b=>b.st==='home')};const x0=B.map(b=>[b.x,b.y,b.z]);T.run(9);o.ulkona=B.filter(b=>b.st!=='home').length;let far=0,lo=99;for(let i=0;i<3600;i++){G.update(1/60);B.forEach((b,k)=>{far=Math.max(far,Math.hypot(b.x-x0[k][0],b.y-x0[k][1]));if(b.st==='out'&&b.t<18)lo=Math.min(lo,b.z)})}T.run(20);
       o.matkat=Math.min(...B.map(b=>b.trips));o.far=far;o.lo=lo;o.perilla=B.every((b,k)=>b.st!=='home'||Math.hypot(b.x-x0[k][0],b.y-x0[k][1],b.z-x0[k][2])<.01);G.render();return o}""")
@@ -243,7 +248,7 @@ async def kuulokemusiikki(pg):
     await pg.wait_for_function("()=>{T.run(.1);return !!__game.MUS.src}", timeout=30000); await pg.wait_for_timeout(1200)
     a = await pg.evaluate("()=>{const G=__game;T.run(1);return [G.MUS.on,G.MUS.hp,G.started,...G.engMuffle(),G.MUS.buf.duration]}")
     ok(a[0] and a[1] == 1 and a[2] and a[3] < 900 and a[4] < .4 and a[5] > 100, f'musiikki tai vaimennus ei toimi: {a}')
-    b = await pg.evaluate("()=>{const G=__game,m=G.MUS;G.setActive(G.tractor);T.run(1);const o=[!!m.src,m.pos>.5,document.getElementById('musbtn').offsetWidth];G.setActive(G.murray);T.run(.3);o.push(!!m.src,m.pos>.5);const s=m.src;m.src.onended();o.push(m.i,m.pos);s.stop();return o}")
+    b = await pg.evaluate("()=>{const G=__game,m=G.MUS;G.setActive(G.tractor);T.run(1);const o=[!!m.src,m.pos>.5,document.getElementById('musbtn').offsetWidth];G.setActive(G.murray);T.run(.3);G.musicToggle();o[0]=o[0]||!!m.src||!m.on;o[2]+=document.getElementById('musbtn').offsetWidth;G.setActive(G.reino);T.run(.3);o.push(!!m.src,m.pos>.5);const s=m.src;m.src.onended();o.push(m.i,m.pos);s.stop();return o}")
     ok(b[:5] == [False, True, 0, True, True] and b[5:] == [1, 0], f'koneen vaihto tai seuraava kappale: {b}')
     await pg.wait_for_function("()=>{T.run(.1);return !!__game.MUS.src&&__game.MUS.bufI===1}", timeout=30000)
     c = await pg.evaluate("()=>{const G=__game,m=G.MUS;m.src.onended();const i=m.i;document.getElementById('musbtn').click();T.run(1);return [i,m.on,!!m.src,m.hp]}")

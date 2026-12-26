@@ -64,7 +64,7 @@ const reino = {
 // Murray: vanha pieni ajoleikkuri, jolla vain ajetaan (psummer.js, vain Mikkolan kesä). Ei taitu, ei leikkaa
 const murray = {
   kind: 'murray', icon: 'M1 6H4V10H1Z M4 5H6V11H4Z M6 4H7V12H6Z M7 3H8V13H7Z M8 2H9V14H8Z M10 6H11V10H10Z M12 4H13V5H14V11H13V12H12V10H13V6H12Z',   // töötti
-  rect: [-1.05, 1.5, 0.8], wb: 1.6, R: 0.38, tyre: 0.18, vmax: 3.3, vrev: 1.8, maxSteer: 0.56, sr: 1.8, top: 2.0,
+  rect: [-1.05, 1.5, 0.8], wb: 1.6, R: 0.38, tyre: 0.18, vmax: 3.3, vtop: 4.6, creep: 0.45, vrev: 1.8, maxSteer: 0.56, sr: 1.8, top: 2.0,
   wheels: [[1.02, 0.6, 1, 0.12], [1.02, -0.6, 1, 0.12], [-0.58, 0.6, 0, 0.18], [-0.58, -0.6, 0, 0.18]]
 };
 let summer = false;                             // scene 'snow' = Mikkola; summer kertoo, onko vuodenaika kesä (kenttä 3) vai talvi (kenttä 2)
@@ -125,7 +125,7 @@ const acticon = document.getElementById('acticon');
 const mbtns = [...document.querySelectorAll('.mb[data-m]')], sbtns = [...document.querySelectorAll('.mb[data-s]')];
 function setActive(m) {
   active = m; if (typeof AH !== 'undefined') { AH.on = false; AH.bar = 0; } acticon.setAttribute('d', m.icon);
-  document.body.classList.toggle('exc', !!m.swingable); document.body.classList.toggle('quadmode', m === quad); document.body.classList.toggle('mower', summer && (m === reino || m === murray));
+  document.body.classList.toggle('exc', !!m.swingable); document.body.classList.toggle('quadmode', m === quad); document.body.classList.toggle('mower', summer && m === reino);
   mbtns.forEach((b, i) => b.classList.toggle('sel', machines[i] === m));
   sbtns.forEach((b, i) => b.classList.toggle('sel', snowMachines[i] === m));
   if (scene === 'snow') {
@@ -229,6 +229,7 @@ function drive(m, dt, on) {
   else if (sAx) m.steer = approach(m.steer, -sAx * m.maxSteer, sr * dt);   // gamepad stick: the stick position is the steering angle
   else if (on) m.steer = approach(m.steer, 0, (m.sr || 0.8) * dt * (m.art ? Math.min(1, Math.abs(m.speed) / 0.5) : 1));
   const quick = fiatFast(m), target = k.up ? quick ? 3.7 : m.vmax * (m === quad && m.rr ? 0.8 : 1) : k.down ? quick ? -2.0 : -m.vrev : 0;
+  const gear = m.vtop && k.up && m.speed >= m.vmax - 0.01;                        // Murray: vmax:n jälkeen vauhti nousee hitaasti (creep) vtop:iin, kun kaasu on pohjassa
   const slick = scene === 'snow' && !summer && SLIP > 0, ac = m.acc || (quick ? 1.4 : 1);   // jäinen tie lumen alla: renkaat pyörivät tyhjää ja kone liukuu
   const fo0 = Math.cos(m.h), fo1 = Math.sin(m.h), sp0 = m.speed;
   if (slick) {
@@ -239,7 +240,7 @@ function drive(m, dt, on) {
     m.speed = approach(m.speed, m.wsp, (Math.abs(m.wsp) > Math.abs(m.speed) && m.wsp * m.speed >= 0 ? accA : accB) * ac * dt);   // maavauhti seuraa renkaita vain pidon sallimalla vauhdilla
     m.wsp = Math.max(m.speed - spin, Math.min(m.speed + spin, m.wsp));
     m.slip = target !== 0 ? m.wsp - m.speed : 0;
-  } else { m.speed = approach(m.speed, target, (target === 0 ? 2.8 : 1.8) * dt); m.wsp = m.speed; m.slip = 0; m.lx = m.ly = 0; }
+  } else { m.speed = gear ? approach(m.speed, m.vtop, m.creep * dt) : approach(m.speed, target, (target === 0 ? 2.8 : 1.8) * dt); m.wsp = m.speed; m.slip = 0; m.lx = m.ly = 0; }
   if (scene === 'snow' && m === active) aniBrake(m);
   if (m.art) {
     // bending: both halves swing around the centre joint

@@ -385,7 +385,7 @@ function drawSoilGuide() {                                       // nuoli: tyhj�
   const near = PILES.reduce((a, b) => Math.hypot(b.x - tractor.x, b.y - tractor.y) < Math.hypot(a.x - tractor.x, a.y - tractor.y) ? b : a);      // lähempi kasa
   const t = soilLoaded() ? z : near; if (Math.hypot(t.x - tractor.x, t.y - tractor.y) > 5) guideArrow(tractor, t.x, t.y);
 }
-const summerHint = () => '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (active === murray ? 'töötti' : active === reino ? 'leikkuupöytä ylös / alas' : 'kauha' + (tractor.rr ? ' / kärry · <b>pidä pohjassa</b> irrota' : '')) + ' · <b class="num">1 2 3</b> kone · ' + (active === tractor ? '<b>M</b> valikko' : '<b>M</b> musiikki · <b>Esc</b> valikko');
+const summerHint = () => '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (active === murray ? 'töötti' : active === reino ? 'leikkuupöytä ylös / alas' : 'kauha' + (tractor.rr ? ' / kärry · <b>pidä pohjassa</b> irrota' : '')) + ' · <b class="num">1 2 3</b> kone · ' + (active !== reino ? '<b>M</b> valikko' : '<b>M</b> musiikki · <b>Esc</b> valikko');
 
 /* ---- Murray: vanha, likaisen punainen; vain ajoa, nappi on töötti. 4 s pysähdyksen jälkeen moottori sammuu itsestään ja 2 s siitä poksahtaa; ajonappi käynnistää ja peruu poksahduksen ---- */
 const BANG = { n: 0, STILL: 4, T: 2 };                         // n = poksahduksia, STILL = pysähdyksestä sammumiseen (s), T = sammumisesta poksahdukseen (s)
@@ -454,7 +454,7 @@ function buildMurray(parts) {
   box(-0.55, -0.27, -0.135, 0.135, 1.6, 1.88, C.SKIN, kh); box(-0.42, -0.255, -0.14, 0.14, 1.6, 1.7, C.BEARD, kh + 0.04);
   for (const sg of [1, -1]) box(-0.56, -0.44, ...sv(0.125, 0.145, sg), 1.74, 1.86, C.BEARD, kh + 0.02); box(-0.565, -0.52, -0.13, 0.13, 1.7, 1.86, C.BEARD, kh + 0.01);
   // lippalakki: pyöristyvä kupu kahdessa kerroksessa, vaaleampi etupaneeli, nappi ja pitkä tummempi lippa
-  box(-0.58, -0.25, -0.16, 0.16, 1.85, 1.96, C.CAP, kh + 0.03); box(-0.54, -0.29, -0.125, 0.125, 1.96, 2.04, C.CAP, kh + 0.05); box(-0.44, -0.39, -0.025, 0.025, 2.04, 2.065, C.CAP2, kh + 0.07); headphones(box, -0.42, 0.16, [1.76, 2.04], kh + 0.09);
+  box(-0.58, -0.25, -0.16, 0.16, 1.85, 1.96, C.CAP, kh + 0.03); box(-0.54, -0.29, -0.125, 0.125, 1.96, 2.04, C.CAP, kh + 0.05); box(-0.44, -0.39, -0.025, 0.025, 2.04, 2.065, C.CAP2, kh + 0.07);
   box(-0.26, -0.235, -0.09, 0.09, 1.89, 1.98, C.CAPF, kh + 0.05); box(-0.27, 0.02, -0.135, 0.135, 1.835, 1.87, C.CAP2, kh + 0.06);
   PJ[1] = 0;
 }

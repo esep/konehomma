@@ -392,7 +392,7 @@ addEventListener('keydown', e => {
     else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); const c = cards[fi < 0 ? 0 : fi]; startLevel(c.dataset.lv, c); }
     return;
   }
-  if ((e.key === 'm' || e.key === 'M') && mowing()) { e.preventDefault(); firstInput(); if (!e.repeat) musicToggle(); return; }      // leikkureilla M = musiikki, valikko Escillä
+  if ((e.key === 'm' || e.key === 'M') && mowing()) { e.preventDefault(); firstInput(); if (!e.repeat) musicToggle(); return; }      // Reinolla M = musiikki, valikko Escillä
   if (e.key === 'Escape' || e.key === 'm' || e.key === 'M') { e.preventDefault(); showMenu(); return; }
   if (KEYMAP[e.key]) { keys[KEYMAP[e.key]] = 1; e.preventDefault(); firstInput(); }
   else if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); firstInput(); if (!e.repeat) actPress(); }
