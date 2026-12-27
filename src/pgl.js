@@ -291,11 +291,11 @@ function glMake(cv) {
     return res;
   };
   const stencilNormal = () => { if (clipOn) { gl.enable(gl.STENCIL_TEST); gl.stencilMask(0); gl.stencilFunc(gl.EQUAL, 1, 1); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); } else gl.disable(gl.STENCIL_TEST); };
-  const fillStencil = (subs, c) => {                                     // mielivaltainen / reikäinen monikulmio: stencil (even-odd) + peittosuorakulmio
+  const fillStencil = (subs, c, uni) => {      /* uni: samansuuntaiset kuperat kuviot yhdistetään (kuten canvasin nonzero), päällekkäisyys ei tee reikää */                                     // mielivaltainen / reikäinen monikulmio: stencil (even-odd) + peittosuorakulmio
     stat.fsten++; flush(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const p of subs) for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); }
     if (x1 < x0) return;
-    gl.enable(gl.STENCIL_TEST); gl.colorMask(false, false, false, false); gl.stencilMask(2); gl.stencilFunc(gl.ALWAYS, 0, 2); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT);
+    gl.enable(gl.STENCIL_TEST); gl.colorMask(false, false, false, false); gl.stencilMask(2); gl.stencilFunc(gl.ALWAYS, uni ? 2 : 0, 2); gl.stencilOp(gl.KEEP, gl.KEEP, uni ? gl.REPLACE : gl.INVERT);
     use(WH.t, 0); for (const p of subs) if (p.length >= 6) fan(p, 0, 0, WH.u, WH.v); flush();
     gl.colorMask(true, true, true, true); const ref = clipOn ? 3 : 2; gl.stencilFunc(gl.EQUAL, ref, ref); gl.stencilOp(gl.ZERO, gl.ZERO, gl.ZERO);
     use(WH.t, bl()); room(6); vtx(x0, y0, WH.u, WH.v, c); vtx(x1, y0, WH.u, WH.v, c); vtx(x0, y1, WH.u, WH.v, c); vtx(x1, y0, WH.u, WH.v, c); vtx(x1, y1, WH.u, WH.v, c); vtx(x0, y1, WH.u, WH.v, c); flush();
@@ -322,7 +322,7 @@ function glMake(cv) {
       const pcs = unionPieces(ps);
       if (pcs) { use(WH.t, bl()); for (const q of pcs) if (q.length >= 6) fan(q, c, 0, WH.u, WH.v); return; }
     }
-    fillStencil(ps, c);
+    fillStencil(ps, c, rule !== 'evenodd' && ps.length > 1 && ps.every(p => convex(p) && area2(p) > 0 === area2(ps[0]) > 0));
   };
   S.clip = () => {
     const ps = sub.filter(p => p.length >= 6); stat.fclip++; flush();

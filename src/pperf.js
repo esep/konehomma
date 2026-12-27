@@ -96,6 +96,11 @@ const PF = (() => {
       if (exc.x > 100 || exc.y > 100 || exc.x < 5 || exc.y < 5) { exc.x = CR.x - 4; exc.y = CR.y - 8; exc.h = -3 * Math.PI / 4; }
       return;
     }
+    if (o.auto === 4) {                                       // auto=4: Mikkolan talvi, uutta lunta koko ajan: linko, levy + linko ja mönkijä koskemattomassa hangessa 9 s välein
+      const k = Math.min(2, Math.floor(s / 9)), X = gX(205), Y = gY(545);
+      if (o.scn !== k) { o.scn = k; resetSnow(); const m = k === 2 ? quad : tractor; setActive(m); m.x = X; m.y = Y; m.h = 0; m.speed = 0; m.steer = 0; if (k === 1) { actPress(); setTimeout(actRelease, 80); setTimeout(() => { actPress(); setTimeout(actRelease, 80); }, 900); } }
+      const u = s % 9; keys.up = 1; keys.down = 0; keys.left = u > 3 && u < 7 ? 1 : 0; keys.right = 0; return;
+    }
     keys.up = 1; keys.down = 0;
     turn = (s % 6) < 4 ? 1 : 2; keys.left = turn === 1 ? 1 : 0; keys.right = turn === 2 ? 1 : 0;
     if (s > nextSw) { nextSw = s + 8; if (o.auto && s > 0.5) nextMachine(); }

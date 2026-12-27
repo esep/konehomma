@@ -62,9 +62,11 @@ function kit(m, parts, off = 0) {
   }
   function wheel(u, v, st, side, R, hub, hw = 0.17, n = 12) {
     const C = W(u, v, R), ax = Dv(-Math.sin(st), Math.cos(st), 0), f = Dv(Math.cos(st), Math.sin(st), 0);
+    const cut = wheelCut(R + ':' + u + ':' + v, C[0], C[1], Math.atan2(f[1], f[0]), side, R, hw);      // talvella lumen pinta renkaan kyljessä (psnow.js)
     const ring = (off, rad) => { const r = [];
       for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 - m.roll;
         r.push(add3(add3(add3(C, ax, off), f, rad * Math.cos(a)), [0, 0, 1], rad * Math.sin(a))); }
+      if (cut) for (const p of r) { const z = cut + cutEdge(p[0], p[1]); if (p[2] < z) p[2] = z; }
       return r; };
     const out = ring(hw * side, R), inn = ring(-hw * side, R), polys = [];
     for (let i = 0; i < n; i++) {
