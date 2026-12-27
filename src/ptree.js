@@ -33,7 +33,7 @@ function treeKick(t, dx, dy, sp) {                          // (dx, dy) = työnn
   const L = t.hits || (t.hits = []), near = time - (t.touch ?? -9) < 0.25; t.touch = time;
   if (near || sp < TSW.VMIN || L.length > 3) return;        // puuhun nojaava kone ei heiluta sitä uudelleen
   const d = Math.hypot(dx, dy) || 1, lx = (dy - dx) / d / 1.415, a = 0.3 + 0.7 * Math.min(1, sp / 4);
-  treeShed(t, a);
+  treeShed(t, a); tikat.hit(t);
   L.push({ t: time, a, lat: Math.sign(lx || 1) * Math.max(0.4, Math.abs(lx)) });      // ruudulla poispäin ajettaessakin pieni sivuheilahdus
 }
 function treeTouch(body, dx, dy, sp) { for (const t of TREES) if (t.ob && Math.hypot(t.x - body.x, t.y - body.y) < 6 && hits(body, t.ob)) treeKick(t, dx, dy, sp); }

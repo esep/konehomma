@@ -256,7 +256,7 @@ function updateSnow(dt) {
   if (active === reino) soundStep(dt, reino.lift > 0.02 && reino.lift < 0.98, reino.deck ? 0.22 : 0);      // terien humina kun pöytä on alhaalla
   else if (active === quad || active === murray) soundStep(dt, false, 0);
   else soundStep(dt, TA ? moving : dMoving, (TA ? T : D).rpm * (0.4 + 0.6 * Math.min(1, Math.abs((TA ? T : D).speed) / 2.2)));
-  treeBitsStep(dt);
+  treeBitsStep(dt); tikkaStep(dt);
   if (!summer) snowfallStep(dt);
   followCam(dt);
 }

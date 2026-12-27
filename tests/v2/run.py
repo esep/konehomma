@@ -425,6 +425,31 @@ async def pehmea_penkki_ei_kolahda(pg):
       const B=G.BED,r=G.BERRY[1];return{penkki:osu(B.x-7,B.y,0),mansikka:osu(r.x+6,51.8,Math.PI),sein:osu(G.gX(200),G.gY(745)+7,-Math.PI/2)}}""")
     ok(r['penkki'][0] == 0 and r['mansikka'][0] == 0 and r['penkki'][1] > .2 and r['mansikka'][1] > .2, f'penkki kolahtaa tai siihen ei osuttu: {r}'); ok(r['sein'][0] > 0, f'seinä ei enää kolahda: {r}')
 
+TIKKA = """()=>{const G=__game,K=G.tikat,o={tilat:{},sisalla:0,vaara:0,lennot:0};G.active.x=60;G.active.y=60;G.render();T.run(.5);o.n=K.birds.length;let was={};
+  for(let i=0;i<60*240;i++){G.update(1/60);if(i%600==0)G.render();K.birds.forEach((q,j)=>{o.tilat[q.state]=1;if(q.state=='fly'){if(was[j]!='fly')o.lennot++;const z=q.h/22;for(const h of G.WALLS())if(q.y>h.x0&&q.y<h.x1&&q.x>h.y0&&q.x<h.y1&&z<h.r)o.sisalla++}else if(q.tree.src.t!=='b'||q.z<q.T.lo||q.z>q.T.hi)o.vaara++;was[j]=q.state})}
+  o.sama=K.birds[0].tree===K.birds[1].tree;return o}"""
+def tikka_ok(r):
+    ok(r['n'] == 2 and not r['vaara'] and not r['sama'], f'tikka ei ole koivun rungolla: {r}')
+    ok(all(k in r['tilat'] for k in ('tap', 'drum', 'hide', 'fly')) and r['lennot'] > 1 and r['sisalla'] == 0, f'tikka ei hakkaa/lennä tai lentää talon läpi: {r}')
+
+@test('snow')
+async def tikka_koivuissa_talvella(pg): tikka_ok(await pg.evaluate(TIKKA))
+
+@test('summer')
+async def tikka_koivuissa_kesalla(pg): tikka_ok(await pg.evaluate(TIKKA))
+
+@test('snow')
+async def tikka_lahtee_kun_koivuun_osutaan(pg):
+    r = await pg.evaluate("""()=>{const G=__game,K=G.tikat;T.run(.5);const q=K.birds[0],t=q.tree.src;G.treeKick(t,1,0,4);const a=q.state;let n=0;while(q.state==='fly'&&n++<900){G.update(1/60);if(n%20==0)G.render()}return[a,q.state,q.tree.src.t,n]}""")
+    ok(r[0] == 'fly' and r[1] != 'fly' and r[2] == 'b', f'tikka ei lähde osumasta tai ei laskeudu: {r}')
+
+@test('summer', frozen=False)
+async def tikan_koputus_kuuluu(pg):
+    r = await pg.evaluate("""async()=>{const G=__game,K=G.tikat,A=G.active,w=ms=>new Promise(r=>setTimeout(r,ms)),out=[];const c=AudioNode.prototype.connect,st=AudioBufferSourceNode.prototype.start;let g=0;
+      AudioNode.prototype.connect=function(n){if(this instanceof GainNode&&n instanceof StereoPannerNode)this.__p=1,out.push(this);return c.apply(this,arguments)};await w(6000);const q=K.birds[0];A.x=q.tree.src.x+5;A.y=q.tree.src.y+3;K.go(q,'look',99);out.length=0;K.tap(q,3);await w(1200);
+      return{n:out.length,v:Math.max(0,...out.map(x=>x.gain.value))}}""")
+    ok(r['n'] >= 2, f'koputus ei soi: {r}')
+
 def build_matches():
     """v2/index.html on rakennettu nykyisistä lähteistä (päivämäärää ei verrata)"""
     norm = lambda s: re.sub(r' · \d\d\.\d\d\.\d{4}', '', s)
