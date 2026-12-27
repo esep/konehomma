@@ -160,7 +160,7 @@ body.touch #musbtn.on{background:#5fd068;transform:translateY(4px);box-shadow:in
   </div>
   <div class="routebar" id="routebar" role="img" aria-label="Reittiä jäljellä"><i id="routefill"></i></div>
   <div class="hint" id="hint"></div>
-  <div class="ver">v2.83 · 27.12.2026</div>
+  <div class="ver">v2.84 · 27.12.2026</div>
   <button class="reset fsb" id="fsbtn" aria-label="Koko näyttö" hidden><svg viewBox="0 0 10 10"><path id="fsicon" d="M1 1H4V2.2H2.2V4H1ZM6 1H9V4H7.8V2.2H6ZM1 6H2.2V7.8H4V9H1ZM7.8 6H9V9H6V7.8H7.8Z"/></svg></button>
   <div class="ptime" id="ptime" hidden>Peliaika 00:00</div>
   <button class="reset" id="musbtn" aria-label="Musiikki" aria-pressed="false"><svg viewBox="0 0 10 10"><path d="M3 1L9 0V7A1.6 1.4 0 1 1 7.8 5.7V2.6L4.2 3.2V8.2A1.6 1.4 0 1 1 3 6.9Z"/></svg><i class="mk">M</i></button>
@@ -5121,17 +5121,30 @@ function insectParts(parts) {
 /* ================= AUTOMAATTINEN TRIMMAUS (Mikkolan kesä, Reino) =================
    Reino ei yllä esteiden juureen, joten jäljelle jäävä ruoho siistitään itsestään. Kaksi sääntöä:
    1) YMPYRÄ: leikkaamattoman ruohon yhtenäinen alue (tulvatäyttö ruuduittain leikkuupöydän vierestä) on suljettu, jos täyttö loppuu ennen rajaa.
-      Suljettu alue trimmataan, jos sen sisällä tai reunalla on puu, mansikkarivi, kukkapenkki tms. ja ala on enintään TRIM.RING,
-      seinän viereinen tasku enintään TRIM.NOOK ja pelkkä irtotupsu enintään TRIM.TUFT.
+      Suljettu alue trimmataan, jos sen sisällä on puu, mansikkarivi tai kukkapenkki eikä mikään alueen kohta ole kauempana sen reunasta kuin TRIM.FAR
+      (= Reinon oma pituus, Esko 27.12.) ja ala on enintään TRIM.RING. Väljä tai vino kierros ei siis trimmaa.
+           seinän viereinen tasku enintään TRIM.NOOK ja pelkkä irtotupsu enintään TRIM.TUFT.
    2) SEINÄ: jos leikkuupöydän sivulla tai edessä on seinä enintään TRIM.WALL:n päässä, väli leikataan seinään asti.
    Alat neliöyksiköitä, etäisyys pelin yksiköitä. Säädöt TRIM; TRIM.on = false ottaa koko toiminnon pois. */
-const TRIM = { on: true, RING: 65, NOOK: 12, TUFT: 1.6, WALL: 1.6, EVERY: 0.2 };
+const TRIM = { on: true, FAR: RD_U1 + 1.18 * RSC, RING: 65, NOOK: 12, TUFT: 1.6, WALL: 1.6, EVERY: 0.2 };
 const TCW = 4, TCH = 2, TNW = Math.ceil(SCW / TCW), TNH = Math.ceil(SCH / TCH), TCA = TCW * TCH / 100;      // ruutu 4 x 2 pikseliä; TCA = sen ala neliöyksikköinä
 let trimO = null, trimS = null, trimT = 0, trimN = 0; const trimQ = [];
 const pxw = (px, py) => { const a = (px + 0.5 - SOX) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2); return [(b - a) / 2, (a + b) / 2]; };
+let trimR = [];                                                 // kierrettävät esteet
+function trimDist(x, y) {                                       // etäisyys lähimmän kierrettävän esteen reunaan
+  let m = 1e9;
+  for (const o of trimR) {
+    const dx = Math.abs(x - o.x), dy = Math.abs(y - o.y); let d;
+    if (o.x === BED.x && o.y === BED.y) { const k = Math.hypot(dx / BED.rx, dy / BED.ry); d = k <= 1 ? 0 : Math.hypot(dx, dy) * (1 - 1 / k); }      // soikea penkki
+    else d = Math.hypot(Math.max(0, dx - o.rect[1]), Math.max(0, dy - o.rect[2]));
+    if (d < m) m = d;
+  }
+  return m;
+}
 function trimMap() {                                            // esteruudut: 1 = kierrettävä (puu, mansikat, kukkapenkki), 2 = seinä, terassi tai muu suora este
   trimO = new Uint8Array(TNW * TNH); trimS = new Uint8Array(TNW * TNH);
   const round = new Set(TREES.map(t => t.ob).filter(Boolean)); for (const o of SUM_OBST) if (o.soft) round.add(o);
+  trimR = [...round];
   for (const o of SNOW_OBST) {
     if (o === TRL_OBST || o === BLW_OBST) continue;
     const c = Math.cos(o.h), s = Math.sin(o.h), r = Math.max(-o.rect[0], o.rect[1], o.rect[2]) * 1.42, [gx, gy] = gpr(o.x, o.y), kind = round.has(o) ? 1 : 2;
@@ -5168,6 +5181,7 @@ function trimRings(x, y) {                                      // sääntö 1: 
     const [L, all] = trimFlood(k0, TRIM.RING / TCA, full); used.push(...all); if (!L) continue;
     let ob = 0; for (const k of L) { for (let j = -2; j <= 2 && ob !== 1; j++) for (let i = -2; i <= 2; i++) { const o = trimO[k + j * TNW + i]; if (o === 1) { ob = 1; break; } if (o) ob = 2; } if (ob === 1) break; }
     if (!ob || L.length * TCA > (ob === 1 ? TRIM.RING : TRIM.NOOK)) continue;
+    if (ob === 1 && L.some(k => trimDist(...pxw(k % TNW * TCW + 1.5, Math.floor(k / TNW) * TCH + 0.5)) > TRIM.FAR)) continue;      // jokin kohta kierroksesta kävi liian kaukana
     let edge = L; for (const k of L) cut.add(k);
     for (let r = 0; r < 14 && edge.length; r++) { const nx = []; for (const k of edge) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const q = k + j * TNW + i; if (!cut.has(q) && (trimO[q] ? trimO[q] === 1 : r < 3 && !full(q)) && trimCell(q)) { cut.add(q); nx.push(q); } } edge = nx; }      // rosoinen reuna ja puun tyvi mukaan
   }

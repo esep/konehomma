@@ -408,6 +408,9 @@ async def trimmaus_ympyran_sisalta(pg):
     for sel, rx, ry in [('G.TREES.find(t=>t.ob&&t.y>132&&t.y<134)', 3.6, 3.6), ('G.BED', 4.3, 5.4), ('({x:G.BERRY[1].x,y:51.8})', 3.2, 6.6)]:
         r = await pg.evaluate(TRIMJS, [sel, rx, ry]); ok(r['puoli'] > r['ennen'] * 0.35 and r['jalkeen'] == 0, f'ympyrän sisus ei siistiydy tai siistiytyy liian aikaisin ({sel}): {r}')
         await pg.evaluate("()=>{__game.resetSnow();T.run(.2)}")
+    for sel, rx, ry in [('({x:G.BED.x,y:G.BED.y-2})', 4.3, 7.2), ('G.TREES.find(t=>t.ob&&t.y>132&&t.y<134)', 5.2, 5.2)]:      # vino tai väljä kierros: ala mahtuisi rajaan, mutta jokin kohta on yli Reinon pituuden päässä esteestä
+        r = await pg.evaluate(TRIMJS, [sel, rx, ry]); ok(r['jalkeen'] > r['ennen'] * 0.3, f'väljä kierros trimmaa ({sel}): {r}')
+        await pg.evaluate("()=>{__game.resetSnow();T.run(.2)}")
     r = await pg.evaluate(TRIMJS, ['G.TREES.find(t=>t.ob&&t.y>132&&t.y<134)', 7.5, 7.5]); ok(r['jalkeen'] > r['ennen'] * 0.7, f'liian laaja ympyrä trimmataan: {r}')
 
 @test('summer')
