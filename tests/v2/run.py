@@ -393,6 +393,13 @@ async def tikka_lahtee_kun_koivuun_osutaan(pg):
     r = await pg.evaluate("""()=>{const G=__game,K=G.tikat;T.run(.5);const q=K.birds[0],t=q.tree.src;G.treeKick(t,1,0,4);const a=q.state;let n=0;while(q.state==='fly'&&n++<900){G.update(1/60);if(n%20==0)G.render()}return[a,q.state,q.tree.src.t,n]}""")
     ok(r[0] == 'fly' and r[1] != 'fly' and r[2] == 'b', f'tikka ei lähde osumasta tai ei laskeudu: {r}')
 
+@test('summer', frozen=False)
+async def tikan_koputus_kuuluu(pg):
+    r = await pg.evaluate("""async()=>{const G=__game,K=G.tikat,A=G.active,w=ms=>new Promise(r=>setTimeout(r,ms)),out=[];const c=AudioNode.prototype.connect,st=AudioBufferSourceNode.prototype.start;let g=0;
+      AudioNode.prototype.connect=function(n){if(this instanceof GainNode&&n instanceof StereoPannerNode)this.__p=1,out.push(this);return c.apply(this,arguments)};await w(6000);const q=K.birds[0];A.x=q.tree.src.x+5;A.y=q.tree.src.y+3;K.go(q,'look',99);out.length=0;K.tap(q,3);await w(1200);
+      return{n:out.length,v:Math.max(0,...out.map(x=>x.gain.value))}}""")
+    ok(r['n'] >= 2, f'koputus ei soi: {r}')
+
 def build_matches():
     """v2/index.html on rakennettu nykyisistä lähteistä (päivämäärää ei verrata)"""
     norm = lambda s: re.sub(r' · \d\d\.\d\d\.\d{4}', '', s)

@@ -3,7 +3,7 @@
 // Linnun kuvat, käytös ja lento tulevat Lone Operatorin paketista (pwoodpecker.js, ei muokata täällä). Tämä tiedosto sovittaa sen Mikkolaan:
 // paketin x = pelin y ja päinvastoin, korkeus ruudun pisteinä. Rungon reunat annetaan itse, koska ne kapenevat ja puu voi heilua (treeBend).
 // Lennon kuvat: "Dark Crow" by Aske4 (itch.io), muokattu. Äänet snd_tool.js: `tikka` = Woodpecker Drumming 1 by Darina Evstafeva (nematoki), `siivet` = Bird Wings by DRAGON-STUDIO, Pixabay.
-const TIK = { N: 2, SCARE: 3, FMIN: 4, FMAX: 22, VOL: 0.2, FAR: 32, ROOF: 0.9 };      // lintuja, koneen pelottava etäisyys, lennon pituus, äänen voimakkuus ja kantama, väli kattoon
+const TIK = { N: 2, SCARE: 3, FMIN: 4, FMAX: 22, TAP: 1.7, DRUM: 0.95, WINGS: 0.3, FAR: 32, ROOF: 0.9 };      // lintuja, koneen pelottava etäisyys, lennon pituus, äänten voimakkuudet (yksi nakutus kestää vain 20 ms, joten se tarvitsee eniten; pitää kuulua moottorin yli) ja kantama, väli kattoon
 class Tikat extends Woodpeckers {
   constructor() {
     super({ HW: TW / 2, HH: TH / 2, scareDist: TIK.SCARE, flyMin: TIK.FMIN, flyMax: TIK.FMAX });
@@ -44,10 +44,11 @@ class Tikat extends Woodpeckers {
     if (t.fa) c.globalAlpha = 1 - TSW.FADE * t.fa;
     super.draw(c, q); c.globalAlpha = 1; this.dx = 0;
   }
-  sound(name, x, y, z, from, len) {                          // hiljainen taustaääni: vaimenee kaukana ja tulee linnun puolelta
-    const b = TB[name === 'drum' ? 'tikka' : 'siivet'], ex = y - active.x, ey = x - active.y, vol = TIK.VOL * (name === 'drum' ? 1 : 0.6) * Math.max(0, 1 - Math.hypot(ex, ey) / TIK.FAR) ** 1.5;
+  sound(name, x, y, z, from, len) {                          // vaimenee kaukana ja tulee linnun puolelta
+    const tap = name === 'drum' && len < 0.1, b = TB[name === 'drum' ? 'tikka' : 'siivet'], ex = y - active.x, ey = x - active.y, rate = tap ? 0.8 + Math.sin(time * 37) * 0.05 : 1;      // nakutus hieman matalampana: puisempi ja pidempi
+    const vol = (tap ? TIK.TAP : name === 'drum' ? TIK.DRUM : TIK.WINGS) * Math.max(0, 1 - Math.hypot(ex, ey) / TIK.FAR);
     if (!AC || !b || vol < 0.01) return;
-    const t = AC.currentTime + 0.005, s = AC.createBufferSource(), g = AC.createGain(); s.buffer = b; g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + len * 0.7); g.gain.linearRampToValueAtTime(0, t + len);
+    const t = AC.currentTime + 0.005, s = AC.createBufferSource(), g = AC.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + len / rate * 0.7); g.gain.linearRampToValueAtTime(0, t + len / rate);
     let e = s.connect(g); if (AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = Math.max(-0.6, Math.min(0.6, (ey - ex) / 24)); e = e.connect(p); }
     e.connect(master); s.start(t, from, len + 0.02);
   }
