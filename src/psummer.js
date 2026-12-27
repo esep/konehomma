@@ -608,9 +608,17 @@ function insectStep(dt) {
     }
   }
 }
+/* rakennuksen takana oleva hyönteinen jää seinän taakse: kuljetaan pisteestä katsojaa kohti ja katsotaan, osuuko seinään (takaseinät piirretään ennen muita osia, joten syvyysjärjestys ei riitä) */
+function behindHouse(x, y, z) {
+  for (const b of HB) {
+    const tx = b.x0 - x, ty = b.y0 - y, t0 = Math.max(tx, ty, 0), t1 = Math.min(b.x1 - x, b.y1 - y); if (t1 <= t0) continue;
+    const zt = z + t0 * TH / ZH; if (zt < wallTop(b, tx > ty ? 'x' : 'y', tx > ty ? y + t0 : x + t0) + 0.25) return true;
+  }
+  return false;
+}
 function insectParts(parts) {
   for (const o of INSECTS) {
-    if (o.st === 'new' || o.st === 'wait') continue; const q = P([o.x, o.y, o.z]); if (q[0] < -8 || q[0] > IW + 8 || q[1] < -8 || q[1] > IH + 8) continue;
+    if (o.st === 'new' || o.st === 'wait' || behindHouse(o.x, o.y, o.z)) continue; const q = P([o.x, o.y, o.z]); if (q[0] < -8 || q[0] > IW + 8 || q[1] < -8 || q[1] > IH + 8) continue;
     const spr = o.b ? BFLY[o.c][Math.sin(o.f) > -0.1 ? 0 : 1] : BUG[o.c]; parts.push({ k: o.x + o.y + 0.8 * o.z + 0.3, deco: { p: [o.x, o.y], z: o.z, spr, ax: spr.width >> 1, ay: spr.height >> 1, sc: 1 } });
   }
 }

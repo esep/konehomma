@@ -136,6 +136,15 @@ async def multakasa_ei_kolahda(pg):
     ok(r.pop('seina') > 0, 'seinään osuminen ei enää kolahda'); ok(all(v[0] == 0 and 1 < v[1] < 4.5 for v in r.values()), f'multakasa kolahtaa: {r}')
 
 @test('summer')
+async def hyonteiset_eivat_nay_seinien_lapi(pg):
+    r = await pg.evaluate("""()=>{const G=__game,I=G.INSECTS,c=document.getElementById('cv'),k=document.createElement('canvas');T.run(1);k.width=c.width;k.height=c.height;const g=k.getContext('2d',{willReadFrequently:true});
+      const kuva=()=>{G.render();g.drawImage(c,0,0);return g.getImageData(0,0,k.width,k.height).data},b=G.WALLS()[0],o=I[0];for(const i of I)i.st='wait';kuva();const pohja=kuva();
+      const ero=(x,y,z)=>{o.st='fly';o.x=x;o.y=y;o.z=z;const d=kuva();o.st='wait';let n=0;for(let i=0;i<d.length;i+=4)if(Math.abs(d[i]-pohja[i])+Math.abs(d[i+1]-pohja[i+1])+Math.abs(d[i+2]-pohja[i+2])>24)n++;return n};
+      const r={takana:0,edessa:1e9,m:0};for(let u=0;u<14;u+=1)for(const e of [.5,1.2,2]){for(const [x,y] of [[b.x0-e,b.y0+1+u],[b.x0+1+u*.6,b.y0-e]])if(x+e<b.x1-.5&&y+e<b.y1-.5){r.takana=Math.max(r.takana,ero(x,y,1));r.m++}}
+      const a=G.active;for(const [dx,dy] of [[-9,-3],[-3,-9]]){const x=dx<dy?b.x0-7:a.x-2,y=dx<dy?a.y-2:b.y0-7;r.edessa=Math.min(r.edessa,ero(x,y,1))}return r}""")
+    ok(r['takana'] == 0 and r['m'] > 60, f'hyönteinen näkyy seinän läpi: {r}'); ok(r['edessa'] > 0, f'hyönteinen katoaa kauempanakin seinästä: {r}')
+
+@test('summer')
 async def hyonteiset_pysyvat_ulkona(pg):
     r = await pg.evaluate("""()=>{const G=__game,I=G.INSECTS,o={sis:0,lahella:0,n:0};
       for(const [m,s] of [[G.reino,0],[G.tractor,0],[G.murray,0]]){G.setActive(m);T.run(.1);for(let i=0;i<2400;i++){T.keys(i%800<300?{up:1}:i%800<400?{down:1,left:1}:{});G.update(1/60);for(const b of I){if(b.st==='new'||b.st==='wait')continue;o.n++;if(G.inBld(b.x,b.y))o.sis++;if(!G.insectFree(b.x,b.y,-.05))o.lahella++}if(i%200===0)G.render()}T.keys()}return o}""")
