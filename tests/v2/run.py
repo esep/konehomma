@@ -375,6 +375,30 @@ async def kone_nakyy_puun_takaa(pg):
     r = await pg.evaluate("""()=>{const G=__game,Q=G.quad;G.setActive(Q);const t=G.TREES.find(t=>t.ob&&t.y>142&&t.x>50);Q.x=t.x-3;Q.y=t.y-3;T.run(1);G.render();const a=t.fa,n=G.TREES.filter(q=>q.fa>0).length;Q.y=t.y-25;T.run(2);return[a,n,t.fa]}""")
     ok(r[0] == 1 and r[1] < 8 and r[2] == 0, f'puu peittää koneen: {r}')
 
+TRIMJS = """([sel,rx,ry])=>{const G=__game,R=G.reino,o={};G.setActive(R);G.render();const c=eval(sel);R.x=c.x+rx;R.y=c.y;R.h=Math.PI/2;R.steer=0;R.speed=0;R.deck=1;R.lift=0;T.run(.1);
+      const cnt=()=>{let n=0;for(let u=-rx;u<=rx;u+=.1)for(let v=-ry;v<=ry;v+=.1)if((u/rx)**2+(v/ry)**2<.8&&G.grassAt(c.x+u,c.y+v))n++;return n},w=d=>{while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d},th=()=>Math.atan2((R.y-c.y)/ry,(R.x-c.x)/rx);
+      o.ennen=cnt();let tot=0;for(let i=0;i<3600&&tot<6.9;i++){if(!o.puoli&&tot>3.2)o.puoli=cnt();const a=th(),t2=a+.38,d=w(Math.atan2(c.y+ry*Math.sin(t2)-R.y,c.x+rx*Math.cos(t2)-R.x)-(R.h+R.steer));T.keys({up:1,left:d>.05,right:d<-.05});G.update(1/60);tot+=w(th()-a)}
+      T.keys();T.run(2);o.jalkeen=cnt();G.render();return o}"""
+
+@test('summer')
+async def trimmaus_ympyran_sisalta(pg):
+    for sel, rx, ry in [('G.TREES.find(t=>t.ob&&t.y>132&&t.y<134)', 3.6, 3.6), ('G.BED', 4.3, 5.4), ('({x:G.BERRY[1].x,y:51.8})', 3.2, 6.6)]:
+        r = await pg.evaluate(TRIMJS, [sel, rx, ry]); ok(r['puoli'] > r['ennen'] * 0.35 and r['jalkeen'] == 0, f'ympyrän sisus ei siistiydy tai siistiytyy liian aikaisin ({sel}): {r}')
+        await pg.evaluate("()=>{__game.resetSnow();T.run(.2)}")
+    r = await pg.evaluate(TRIMJS, ['G.TREES.find(t=>t.ob&&t.y>132&&t.y<134)', 7.5, 7.5]); ok(r['jalkeen'] > r['ennen'] * 0.7, f'liian laaja ympyrä trimmataan: {r}')
+
+@test('summer')
+async def trimmaus_seinaan_asti(pg):
+    r = await pg.evaluate("""()=>{const G=__game,R=G.reino,w=G.gY(745),X=G.gX(140),cnt=(a,b)=>{let n=0;for(let x=X+4;x<X+12;x+=.1)for(let v=a;v<b;v+=.1)if(G.grassAt(x,w+v))n++;return n};G.setActive(R);G.render();
+      const aja=d=>{G.resetSnow();G.setActive(R);R.deck=1;R.lift=0;R.x=X;R.y=w+d;R.h=0;R.steer=0;R.speed=0;T.run(.1);T.keys({up:1});T.run(8);T.keys();T.run(1);return[cnt(.05,1),cnt(d+2,d+3)]};return{lahella:aja(2.3),kaukana:aja(4)}}""")
+    ok(r['lahella'][0] == 0 and r['lahella'][1] > 700, f'seinän vierus ei siistiydy: {r}'); ok(r['kaukana'][0] > 700, f'kaukana ajettu kaista trimmaa seinään asti: {r}')
+
+@test('summer')
+async def pehmea_penkki_ei_kolahda(pg):
+    r = await pg.evaluate("""()=>{const G=__game,M=G.murray,osu=(x,y,h)=>{G.setActive(M);M.x=x;M.y=y;M.h=h;M.steer=0;M.speed=0;T.run(.2);const n=G.bumpReq();T.keys({up:1});let v=0;for(let i=0;i<240;i++){const s=M.speed;G.update(1/60);v=Math.max(v,s-M.speed)}T.keys();T.run(.5);return[G.bumpReq()-n,+v.toFixed(2)]};
+      const B=G.BED,r=G.BERRY[1];return{penkki:osu(B.x-7,B.y,0),mansikka:osu(r.x+6,51.8,Math.PI),sein:osu(G.gX(200),G.gY(745)+7,-Math.PI/2)}}""")
+    ok(r['penkki'][0] == 0 and r['mansikka'][0] == 0 and r['penkki'][1] > .2 and r['mansikka'][1] > .2, f'penkki kolahtaa tai siihen ei osuttu: {r}'); ok(r['sein'][0] > 0, f'seinä ei enää kolahda: {r}')
+
 def build_matches():
     """v2/index.html on rakennettu nykyisistä lähteistä (päivämäärää ei verrata)"""
     norm = lambda s: re.sub(r' · \d\d\.\d\d\.\d{4}', '', s)

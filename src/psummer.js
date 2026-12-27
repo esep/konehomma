@@ -238,6 +238,7 @@ function setSeason(su) {
   }
   season = nw; summer = su; AH.on = false; AH.bar = 0;
   for (const o of SUM_OBST) { const i = SNOW_OBST.indexOf(o); if (su && i < 0) SNOW_OBST.push(o); else if (!su && i >= 0) SNOW_OBST.splice(i, 1); }
+  if (su && !trimO) trimMap();                                 // estekartta valmiiksi latauksessa, ettei ensimmäinen leikkuu tökkää
   snowMachines.length = 0; snowMachines.push(...(su ? [tractor, reino, murray] : [tractor, david, quad]));
   MBTNS.forEach((b, i) => { const [h, st, l] = (su ? MBS : MBW)[i]; b.innerHTML = h; b.setAttribute('style', st); b.setAttribute('aria-label', l); });
   flakes.length = 0; smoke.length = 0; dustP.length = 0; FOXPR.length = STAGPR.length = 0;
