@@ -11,7 +11,7 @@ const SRS = 0.5, SCW = MS * TW * SRS, SCH = MS * TH * SRS;     // the snow layer
 const gpr = (x, y) => [SCW / 2 + (y - x) * TW * SRS / 2, (x + y) * TH * SRS / 2];
 const BKC = 0.3, BKN = Math.ceil(MS / BKC); let bankN = null;
 const SNOW_BG = '#eeece5';
-const SN1 = [239, 237, 230], SN2 = [234, 234, 230], SN3 = [244, 241, 232], SND = [218, 225, 236], SNL = [253, 250, 241];      // aurinkoinen pakkaspäivä: valossa lämmin kermanvaalea, varjossa kylmä sininen
+const SN1 = [239, 237, 230], SN2 = [234, 234, 230], SN3 = [244, 241, 232], SND = [226, 230, 234], SNL = [249, 247, 239];      // aurinkoinen pakkaspäivä: valossa lämmin kermanvaalea, varjossa kylmä sininen
 const flakes = [];
 let snowReady = false, snowTop, snowSide, topC, sideC, groundS, banksC, topX, sideX, bctx;
 let groundD = null, mowM = null;                 // vain kesä: maan pikselit ja leikkuujäljen tila (mowPaint, psummer.js)

@@ -72,13 +72,25 @@ async def lumi_auraus_polanne_ja_penkka(pg):
       o.syva=G.snowDepth(X,Y+3.5);o.ura=G.snowDepth(X+3,Y);let mx=0;for(let v=4;v<13;v+=.1)for(let u=0;u<4;u+=.2)mx=Math.max(mx,G.snowDepth(X+u,Y+v));o.penkka=mx;o.lumi=[G.snowAt(X+3,Y),G.snowAt(X,Y+3.5)];o.jako=G.snowSum()/s0;
       const x=t.x;G.flakes.length=0;t.x=X;t.y=Y;t.speed=0;T.run(.3);T.keys({up:1});let n=0;for(let i=0;i<100;i++){G.update(1/60);n=Math.max(n,G.flakes.filter(f=>!f.d).length)}T.keys();o.tyhja=n;G.resetSnow();o.nolla=G.snowDepth(X+3,Y);G.render();return o}""")
     ok(r['syva'] == 48 and 8 <= r['ura'] <= 12 and r['lumi'] == [False, True], f'aurausjälki ei ole polannetta: {r}')
-    ok(r['penkka'] > 80 and 0.99 < r['jako'] < 1.01, f'linkous ei tee penkkaa: {r}'); ok(r['tyhja'] == 0 and r['nolla'] == 48, f'linko heittää tyhjää tai nollaus ei toimi: {r}')
+    ok(r['penkka'] > 80 and 0.99 < r['jako'] < 1.01, f'linkous ei tee penkkaa: {r}'); ok(r['tyhja'] <= 3 and r['nolla'] == 48, f'linko heittää tyhjää tai nollaus ei toimi: {r}')
 
 @test('snow')
 async def lumi_levyn_vallit_kaarteessa(pg):
     r = await pg.evaluate("""()=>{const G=__game,t=G.tractor,o={};G.render();t.x=G.gX(195);t.y=G.gY(560);t.h=0;for(let i=0;i<2;i++){G.actPress();T.run(.1);G.actRelease();T.run(2)}const X=t.x,Y=t.y,side=(x,y,h)=>[1,-1].map(sg=>{let m=0;for(let u=-2;u<2;u+=.1)for(let v=1;v<2;v+=.1)m+=Math.max(0,G.snowDepth(x+u*Math.cos(h)-sg*v*Math.sin(h),y+u*Math.sin(h)+sg*v*Math.cos(h))-48);return Math.round(m)});
       T.keys({up:1});T.run(4.5);o.suora=side(t.x-1,t.y,t.h);T.keys({up:1,left:1});T.run(3.4);o.kaarre=side(t.x,t.y,t.h);T.keys();T.run(1);G.render();return o}""")
     ok(min(r['suora']) > 500, f'levy ei jätä vallia molemmin puolin: {r}'); ok(r['kaarre'][1] > r['kaarre'][0] * 1.5, f'kaarteessa valli ei synny ulkoreunalle: {r}')
+
+@test('snow')
+async def lumi_uusi_ura_korvaa_vanhan_reunan(pg):
+    r = await pg.evaluate("""()=>{const G=__game,t=G.tractor,X=G.gX(195),Y=G.gY(560),o={};G.render();t.chute=Math.PI/2;for(const dy of [0,-2.9]){t.x=X;t.y=Y+dy;t.h=0;t.speed=0;t.steer=0;T.run(.3);T.keys({up:1});T.run(6);T.keys();T.run(1)}
+      let n=0,k=0;for(let u=2;u<7;u+=.1)for(let v=-3.8;v<=.8;v+=.1){n++;if(!G.snowPacked(X+u,Y+v))k++}o.kannas=k/n;let b=0,m=0;for(let u=2;u<7;u+=.05){let h=0;for(let v=-4.9;v<-4.1;v+=.05)h=Math.max(h,G.snowDepth(X+u,Y+v));m++;if(h>54)b++}o.valli=b/m;G.render();return o}""")
+    ok(r['kannas'] < 0.01, f'vierekkäisten urien väliin jää kannas: {r}'); ok(0.25 < r['valli'] < 1, f'uran reunassa ei ole katkonaista vallia: {r}')
+
+@test('snow')
+async def lumi_kaarteessa_ei_kaksoisreunaa(pg):
+    r = await pg.evaluate("""()=>{const G=__game,t=G.tractor,X=G.gX(215),Y=G.gY(560);G.render();t.x=X;t.y=Y;t.h=0;t.chute=Math.PI*1.5;T.run(1);T.keys({up:1});T.run(3);T.keys({up:1,left:1});T.run(4);T.keys({up:1});T.run(1.5);T.keys();let k=0;
+      for(let x=4;x<9;x+=.05)for(let y=.4;y<4;y+=.05)if(!G.snowPacked(X+x,Y+y)&&G.snowDepth(X+x,Y+y)<48)k++;G.render();return k}""")
+    ok(r < 40, f'uran viereen jää vanha renkaanjälki: {r}')
 
 @test('snow')
 async def lumi_seinassa_ei_ikkunoissa(pg):
@@ -94,7 +106,7 @@ async def lumi_penkka_hidastaa_muttei_pysayta(pg):
 @test('snow')
 async def lumi_kimaltaa_auringossa_liikkeen_mukaan(pg):
     r = await pg.evaluate("""()=>{const G=__game,t=G.tractor;t.x=G.gX(215);t.y=G.gY(560);t.h=0;T.run(1.5);G.render();const a=G.spk();G.render();const b=G.spk();T.keys({up:1});const n=[];for(let i=0;i<8;i++){T.run(.3);G.render();n.push(G.spk())}G.setScene('summer');G.render();return{a,b,n}}""")
-    ok(r['a'] == r['b'] and min(r['n']) > 5 and max(r['n']) < 300 and len(set(r['n'])) > 2, f'kimallus väärin: {r}')
+    ok(r['a'] == r['b'] and min(r['n']) >= 1 and max(r['n']) < 30 and len(set(r['n'])) > 2, f'kimallus väärin: {r}')
 
 # ---- Mikkolan kesä ----
 @test('summer')

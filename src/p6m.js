@@ -665,9 +665,9 @@ function mikGround(x, y, n) {
   return n < 0.4 ? FIELD2 : FIELD;
 }
 
-/* ---- pakkaspäivän kevyt, auringossa välkkyvä lumihile (maailman koordinaateissa) ---- */
+/* ---- pakkaspäivän harva, kevyt lumihile (maailman koordinaateissa) ---- */
 const SF = [], SFR = 30, SFH = 18; let sfInit = false;
-for (let i = 0; i < 170; i++) SF.push({ x: 0, y: 0, z: 0, vz: 1.3 + Math.random() * 1.2, ph: Math.random() * 6.28, big: Math.random() < 0.25 });
+for (let i = 0; i < 80; i++) SF.push({ x: 0, y: 0, z: 0, vz: 1.3 + Math.random() * 1.2, ph: Math.random() * 6.28, big: Math.random() < 0.25 });
 function snowfallStep(dt) {                      // flakes live in the world: they fall straight down and drift with the wind, whatever the tractor does
   const cx = active.x, cy = active.y;
   if (!sfInit) { sfInit = true; for (const f of SF) { f.x = cx + (Math.random() * 2 - 1) * SFR; f.y = cy + (Math.random() * 2 - 1) * SFR; f.z = Math.random() * SFH; } }
@@ -679,7 +679,7 @@ function snowfallStep(dt) {                      // flakes live in the world: th
 }
 function drawSnowfall() {
   ctx.fillStyle = '#ffffff';
-  for (const f of SF) { const q = P([f.x, f.y, f.z]); if (q[0] < -2 || q[1] < -2 || q[0] > IW || q[1] > IH) continue; ctx.globalAlpha = (f.big ? 0.95 : 0.7) * (0.55 + 0.45 * Math.sin(f.ph * 5 + time * 3)); const s = f.big ? 2 : 1; ctx.fillRect(q[0], q[1], s, s); }
+  for (const f of SF) { const q = P([f.x, f.y, f.z]); if (q[0] < -2 || q[1] < -2 || q[0] > IW || q[1] > IH) continue; ctx.globalAlpha = (f.big ? 0.7 : 0.5); const s = f.big ? 2 : 1; ctx.fillRect(q[0], q[1], s, s); }
   ctx.globalAlpha = 1;
 }
 
