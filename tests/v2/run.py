@@ -216,6 +216,25 @@ async def koko_naytto_enintaan_4_3(pg):
     ok(o['itch'][0] == 1280 and o['ikkuna'][0] == 1800 and o['puhelin'][0] == 915, f'4:3-raja väärässä paikassa: {o}')
 
 @test('summer')
+async def ohjauspalkki(pg):
+    b = pg.context.browser; o = {}
+    for n, w, h in (('pysty', 360, 760), ('vaaka', 800, 360)):
+        cx = await b.new_context(viewport={'width': w, 'height': h}, is_mobile=True, has_touch=True); q = await cx.new_page()
+        await q.add_init_script(FROZEN); await q.goto('file://' + PAGE); await q.wait_for_function('window.__game'); await q.evaluate(LIB)
+        o[n] = await q.evaluate("""()=>{const G=__game,o={},S=document.getElementById('steer');G.startLevel('yard');const r=S.getBoundingClientRect(),c=r.left+r.width/2,y=r.top+r.height/2;
+          const ev=(t,x,id=5)=>S.dispatchEvent(new PointerEvent(t,{pointerId:id,clientX:x,clientY:y,bubbles:true,cancelable:true})),K=()=>G.keys.barAxis;
+          o.gap=document.querySelector('.pad.r').getBoundingClientRect().left-r.right;o.left=r.left;
+          const M=G.truck||G.machines[1];G.setActive(M);T.run(.5);
+          ev('pointerdown',c);o.mid=K();ev('pointermove',c+r.width*.15);o.a=K();T.run(2);o.s1=M.steer/M.maxSteer;ev('pointermove',c+r.width*.25);o.b=K();T.run(2);o.s2=M.steer/M.maxSteer;
+          ev('pointermove',c-900);o.vasen=K();ev('pointerdown',c+40,6);ev('pointerup',c+40,6);o.toinen=K();T.run(2);o.s3=M.steer/M.maxSteer;
+          ev('pointerup',c-900);o.irti=K();o.nuppi=document.getElementById('knob').style.transform;T.run(3);o.s4=M.steer;
+          ev('pointerdown',c+60);window.dispatchEvent(new Event('blur'));o.blur=K();return o}"""); await cx.close()
+    for n, r in o.items():
+        ok(r['gap'] >= 8 and r['left'] >= 0, f'{n}: palkki osuu muihin nappeihin: {r}')
+        ok(r['mid'] == 0 and 0 < r['a'] < r['b'] < 1 and r['vasen'] == r['toinen'] == -1 and r['irti'] == r['blur'] == 0 and r['nuppi'] == '', f'{n}: palkin arvo väärin: {r}')
+        ok(abs(r['s1'] + r['a']) < .02 and abs(r['s2'] + r['b']) < .02 and abs(r['s3'] - 1) < .02 and abs(r['s4']) < .01, f'{n}: pyörät eivät seuraa palkkia: {r}')
+
+@test('summer')
 async def leikkuujalki(pg):
     r = await pg.evaluate("""()=>{const G=__game,R=G.reino,o={};G.setActive(R);const X=G.gX(215),Y=G.gY(560),av=(x,y)=>{let s=0,n=0,c=new Set();for(let a=-.5;a<=.5;a+=.1)for(let b=-.5;b<=.5;b+=.1){const m=G.mow(x+a,y+b);if(m[0]){s+=m[2];n++;c.add(m.slice(1).join())}}return[n,s/n,c.size]},go=(x,h)=>{R.x=x;R.y=Y;R.h=h;R.steer=R.sv=0;R.speed=2;T.keys({up:1});T.run(2.5);T.keys()};
       const y2=Y+9;o.ennen=av(X+5,Y);go(X,0);o.vasen=av(X+5,Y);let e=[];for(let i=0;i<20;i++){let y=Y-1.6;while(y<Y&&!G.mow(X+4+i*.1,y)[0])y+=.02;e.push(y)}o.reuna=Math.max(...e)-Math.min(...e);

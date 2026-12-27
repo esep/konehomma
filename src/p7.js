@@ -429,6 +429,21 @@ for (const el of document.querySelectorAll('.btn[data-k]')) {
   el.addEventListener('pointerdown', on);
   el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
 }
+/* ohjauspalkki: sormen paikka palkilla = ohjauskulma portaattomasti, irrotus palauttaa keskelle. Sormi saa liukua palkin ulkopuolelle */
+{
+  const bar = document.getElementById('steer'), knob = document.getElementById('knob'), DEAD = 0.07; let pid = null;
+  const put = (v, px) => { keys.barAxis = v; knob.style.transform = px ? `translateX(${px.toFixed(1)}px)` : ''; bar.setAttribute('aria-valuenow', Math.round(v * 100)); };
+  const move = e => {
+    if (e.pointerId !== pid) return;
+    const r = bar.getBoundingClientRect(), half = Math.max(1, (bar.clientWidth - knob.offsetWidth) / 2 - 3), t = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / half)), a = Math.abs(t);
+    put(a < DEAD ? 0 : Math.sign(t) * (a - DEAD) / (1 - DEAD), t * half);
+  };
+  const free = () => { pid = null; bar.classList.remove('on'); put(0, 0); }, off = e => { if (e.pointerId === pid) free(); };
+  bar.addEventListener('pointerdown', e => { e.preventDefault(); if (pid !== null) return; firstInput(); pid = e.pointerId; bar.classList.add('on'); try { bar.setPointerCapture(pid); } catch (_) {} move(e); });
+  bar.addEventListener('pointermove', move);
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) bar.addEventListener(ev, off);
+  addEventListener('blur', free); document.addEventListener('visibilitychange', free);
+}
 [...mbtns, ...sbtns].forEach((b, i) => {
   b.addEventListener('pointerdown', e => { e.preventDefault(); pickMachine(b.dataset.s !== undefined ? +b.dataset.s : +b.dataset.m); b.classList.add('on'); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => b.classList.remove('on'));

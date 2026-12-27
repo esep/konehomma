@@ -81,7 +81,7 @@ const CR_DROP = crLocal(4.85, 0, 0);
 const machines = [loader, truck, exc];
 let active = loader;
 let balls = [], rocks = [];
-const keys = { left: 0, right: 0, up: 0, down: 0, swl: 0, swr: 0, steerAxis: 0, swAxis: 0 };   // steerAxis/swAxis: analog -1..1 from a gamepad stick (left = negative)
+const keys = { left: 0, right: 0, up: 0, down: 0, swl: 0, swr: 0, steerAxis: 0, swAxis: 0, barAxis: 0 };   // steerAxis/swAxis: analog -1..1 from a gamepad stick (left = negative); barAxis: the same from the touch steering bar
 const SNOW_OBST = [], DOORS = [];   // DOORS: oviaukot { horiz, plane, a0, a1 } (nosturi painuu matalaksi niiden kohdalla)
    // later: buildings in the snow yard, each { x, y, h, rect: [u0, u1, vHalf] }
 
@@ -210,10 +210,10 @@ function softTurn(m, goal, sr, dt) {
 }
 function drive(m, dt, on) {
   const k = on ? keys : { left: 0, right: 0, up: 0, down: 0 };
-  const sAx = on ? keys.steerAxis : 0, swD = keys.swl !== keys.swr ? (keys.swl ? 1 : -1) : -keys.swAxis;   // swD: turret direction/amount, 1 = full left
+  const sAx = on ? keys.barAxis || keys.steerAxis : 0, swD = keys.swl !== keys.swr ? (keys.swl ? 1 : -1) : -keys.swAxis;   // swD: turret direction/amount, 1 = full left
   const prev = [m.x, m.y, m.h, m.steer], s0 = m.steer;
   let sr = m.sr || (m.art ? 0.9 : 1.5);                      // ohjauksen kääntönopeus
-  { const dir = k.left && !k.right ? 1 : k.right && !k.left ? -1 : -Math.sign(sAx); if (m.softSteer && dir * m.steer > m.softSteer) sr = 0.42; }   // Reino: nappia pitämällä taittuu hitaasti vielä jyrkemmäksi
+  { const dir = k.left && !k.right ? 1 : k.right && !k.left ? -1 : Math.abs(sAx) * m.maxSteer > Math.abs(m.steer) ? -Math.sign(sAx) : 0; if (m.softSteer && dir * m.steer > m.softSteer) sr = 0.42; }   // Reino: nappia pitämällä taittuu hitaasti vielä jyrkemmäksi
   m.swung = false;
   if (m.swingable && on && swD && !m.rr) {
     const sw0 = m.swing; m.swing += swD * 0.9 * dt; m.swung = true;

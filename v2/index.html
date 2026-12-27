@@ -33,6 +33,15 @@ body.touch.exc .pad.sw,body.touch.snowmode .pad.sw{display:flex}
   display:grid;place-items:center;touch-action:none;cursor:pointer}
 .btn.on{transform:translateY(4px);box-shadow:inset 5px 5px 0 var(--yellow-lo),0 1px 0 var(--ink)}
 .btn svg{width:56%;height:56%;fill:var(--ink);shape-rendering:crispEdges;pointer-events:none}
+/* ohjauspalkki (kosketus): nuppi seuraa sormea ja palaa itse keskelle; kapealla näytöllä palkki mahtuu oikean reunan nappien viereen */
+.steer{position:relative;box-sizing:border-box;height:var(--s);width:min(calc(var(--s) * 3.2),calc(100vw - var(--s) * 2.35 - 58px));border:4px solid var(--ink);border-radius:6px;
+  background:rgba(255,244,214,.8);box-shadow:inset 0 6px 0 rgba(42,36,32,.18),0 5px 0 var(--ink);display:flex;align-items:center;justify-content:space-between;padding:0 6px;touch-action:none;cursor:pointer}
+.steer svg{width:calc(var(--s) * .42);height:calc(var(--s) * .42);fill:var(--ink);opacity:.55;shape-rendering:crispEdges;pointer-events:none}
+.steer .mid{position:absolute;left:calc(50% - 2px);top:0;bottom:0;width:4px;background:var(--ink);opacity:.3;pointer-events:none}
+.steer .knob{--k:calc(var(--s) * .72);position:absolute;box-sizing:border-box;left:calc(50% - var(--k) / 2);top:3px;bottom:3px;width:var(--k);border:4px solid var(--ink);border-radius:6px;pointer-events:none;
+  background:linear-gradient(90deg,transparent 28%,var(--ink) 28% 36%,transparent 36% 46%,var(--ink) 46% 54%,transparent 54% 64%,var(--ink) 64% 72%,transparent 72%) center/100% 40% no-repeat var(--yellow);
+  box-shadow:inset -4px -4px 0 var(--yellow-lo),inset 4px 4px 0 var(--yellow-hi);transition:transform .16s ease-out}
+.steer.on .knob{transition:none}
 .btn.act{width:calc(var(--s) * 1.35);height:calc(var(--s) * 1.35);border-radius:50%;background:var(--red);
   box-shadow:inset -6px -6px 0 var(--red-lo),inset 6px 6px 0 var(--red-hi),0 5px 0 var(--ink)}
 .btn.act.on{box-shadow:inset 6px 6px 0 var(--red-lo),0 1px 0 var(--ink)}
@@ -139,8 +148,7 @@ body.touch #musbtn.on{background:#5fd068;transform:translateY(4px);box-shadow:in
     <button class="btn sw" tabindex="-1" data-k="swr" id="swrb" aria-label="Käännä tornia oikealle"><svg viewBox="0 0 12 12" style="transform:scaleX(-1)"><path d="M6 2A4 4 0 1 1 2.2 7.2H4A2.3 2.3 0 1 0 6 3.7V5.2L2.5 3.2L6 0.7Z"/></svg></button>
   </div>
   <div class="pad l">
-    <button class="btn" tabindex="-1" data-k="left" aria-label="Käännä vasemmalle"><svg viewBox="0 0 8 8" style="transform:rotate(-90deg)"><path d="M4 1L7 4H5V7H3V4H1Z"/></svg></button>
-    <button class="btn" tabindex="-1" data-k="right" aria-label="Käännä oikealle"><svg viewBox="0 0 8 8" style="transform:rotate(90deg)"><path d="M4 1L7 4H5V7H3V4H1Z"/></svg></button>
+    <div class="steer" id="steer" role="slider" aria-label="Ohjaus" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><svg viewBox="0 0 8 8" style="transform:rotate(-90deg)"><path d="M4 1L7 4H5V7H3V4H1Z"/></svg><i class="mid"></i><svg viewBox="0 0 8 8" style="transform:rotate(90deg)"><path d="M4 1L7 4H5V7H3V4H1Z"/></svg><b class="knob" id="knob"></b></div>
   </div>
   <div class="pad r">
     <button class="btn act" tabindex="-1" id="act" aria-label="Kauha tai lava"><svg viewBox="0 0 16 16"><path id="acticon" d=""/></svg></button>
@@ -160,7 +168,7 @@ body.touch #musbtn.on{background:#5fd068;transform:translateY(4px);box-shadow:in
   </div>
   <div class="routebar" id="routebar" role="img" aria-label="Reittiä jäljellä"><i id="routefill"></i></div>
   <div class="hint" id="hint"></div>
-  <div class="ver">v2.85 · 27.12.2026</div>
+  <div class="ver">v2.86 · 27.12.2026</div>
   <button class="reset fsb" id="fsbtn" aria-label="Koko näyttö" hidden><svg viewBox="0 0 10 10"><path id="fsicon" d="M1 1H4V2.2H2.2V4H1ZM6 1H9V4H7.8V2.2H6ZM1 6H2.2V7.8H4V9H1ZM7.8 6H9V9H6V7.8H7.8Z"/></svg></button>
   <div class="ptime" id="ptime" hidden>Peliaika 00:00</div>
   <button class="reset" id="musbtn" aria-label="Musiikki" aria-pressed="false"><svg viewBox="0 0 10 10"><path d="M3 1L9 0V7A1.6 1.4 0 1 1 7.8 5.7V2.6L4.2 3.2V8.2A1.6 1.4 0 1 1 3 6.9Z"/></svg><i class="mk">M</i></button>
@@ -1020,7 +1028,7 @@ const CR_DROP = crLocal(4.85, 0, 0);
 const machines = [loader, truck, exc];
 let active = loader;
 let balls = [], rocks = [];
-const keys = { left: 0, right: 0, up: 0, down: 0, swl: 0, swr: 0, steerAxis: 0, swAxis: 0 };   // steerAxis/swAxis: analog -1..1 from a gamepad stick (left = negative)
+const keys = { left: 0, right: 0, up: 0, down: 0, swl: 0, swr: 0, steerAxis: 0, swAxis: 0, barAxis: 0 };   // steerAxis/swAxis: analog -1..1 from a gamepad stick (left = negative); barAxis: the same from the touch steering bar
 const SNOW_OBST = [], DOORS = [];   // DOORS: oviaukot { horiz, plane, a0, a1 } (nosturi painuu matalaksi niiden kohdalla)
    // later: buildings in the snow yard, each { x, y, h, rect: [u0, u1, vHalf] }
 
@@ -1149,10 +1157,10 @@ function softTurn(m, goal, sr, dt) {
 }
 function drive(m, dt, on) {
   const k = on ? keys : { left: 0, right: 0, up: 0, down: 0 };
-  const sAx = on ? keys.steerAxis : 0, swD = keys.swl !== keys.swr ? (keys.swl ? 1 : -1) : -keys.swAxis;   // swD: turret direction/amount, 1 = full left
+  const sAx = on ? keys.barAxis || keys.steerAxis : 0, swD = keys.swl !== keys.swr ? (keys.swl ? 1 : -1) : -keys.swAxis;   // swD: turret direction/amount, 1 = full left
   const prev = [m.x, m.y, m.h, m.steer], s0 = m.steer;
   let sr = m.sr || (m.art ? 0.9 : 1.5);                      // ohjauksen kääntönopeus
-  { const dir = k.left && !k.right ? 1 : k.right && !k.left ? -1 : -Math.sign(sAx); if (m.softSteer && dir * m.steer > m.softSteer) sr = 0.42; }   // Reino: nappia pitämällä taittuu hitaasti vielä jyrkemmäksi
+  { const dir = k.left && !k.right ? 1 : k.right && !k.left ? -1 : Math.abs(sAx) * m.maxSteer > Math.abs(m.steer) ? -Math.sign(sAx) : 0; if (m.softSteer && dir * m.steer > m.softSteer) sr = 0.42; }   // Reino: nappia pitämällä taittuu hitaasti vielä jyrkemmäksi
   m.swung = false;
   if (m.swingable && on && swD && !m.rr) {
     const sw0 = m.swing; m.swing += swD * 0.9 * dt; m.swung = true;
@@ -6652,6 +6660,21 @@ for (const el of document.querySelectorAll('.btn[data-k]')) {
   const off = () => { keys[k] = 0; el.classList.remove('on'); };
   el.addEventListener('pointerdown', on);
   el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
+}
+/* ohjauspalkki: sormen paikka palkilla = ohjauskulma portaattomasti, irrotus palauttaa keskelle. Sormi saa liukua palkin ulkopuolelle */
+{
+  const bar = document.getElementById('steer'), knob = document.getElementById('knob'), DEAD = 0.07; let pid = null;
+  const put = (v, px) => { keys.barAxis = v; knob.style.transform = px ? `translateX(${px.toFixed(1)}px)` : ''; bar.setAttribute('aria-valuenow', Math.round(v * 100)); };
+  const move = e => {
+    if (e.pointerId !== pid) return;
+    const r = bar.getBoundingClientRect(), half = Math.max(1, (bar.clientWidth - knob.offsetWidth) / 2 - 3), t = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / half)), a = Math.abs(t);
+    put(a < DEAD ? 0 : Math.sign(t) * (a - DEAD) / (1 - DEAD), t * half);
+  };
+  const free = () => { pid = null; bar.classList.remove('on'); put(0, 0); }, off = e => { if (e.pointerId === pid) free(); };
+  bar.addEventListener('pointerdown', e => { e.preventDefault(); if (pid !== null) return; firstInput(); pid = e.pointerId; bar.classList.add('on'); try { bar.setPointerCapture(pid); } catch (_) {} move(e); });
+  bar.addEventListener('pointermove', move);
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) bar.addEventListener(ev, off);
+  addEventListener('blur', free); document.addEventListener('visibilitychange', free);
 }
 [...mbtns, ...sbtns].forEach((b, i) => {
   b.addEventListener('pointerdown', e => { e.preventDefault(); pickMachine(b.dataset.s !== undefined ? +b.dataset.s : +b.dataset.m); b.classList.add('on'); });
