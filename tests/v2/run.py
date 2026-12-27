@@ -98,6 +98,29 @@ async def lumi_seinassa_ei_ikkunoissa(pg):
     ok(r['max'] > 5 and r['ikk'] == 0 and r['loppu'] == 0, f'seinälumi väärin: {r}')
 
 @test('snow')
+async def lumi_renkaat_uppoavat_auraamattomaan(pg):
+    r = await pg.evaluate("""()=>{const G=__game,X=G.gX(215),Y=G.gY(560),o={};T.run(.3);
+      const up=m=>{for(let i=0;i<40;i++)G.render();return m.wheels.map(w=>[...G.SKC].filter(([k])=>k.endsWith(':'+w[0]+':'+w[1])).map(q=>+q[1].toFixed(3))[0])};
+      for(const [n,m] of [['fiat',G.tractor],['david',G.david],['quad',G.quad]]){G.setActive(m);m.x=X;m.y=Y;m.h=.5;m.speed=0;T.run(2);o[n]=up(m);m.x=X+40}
+      const t=G.tractor;G.setActive(t);G.resetSnow();t.x=X;t.y=Y;t.h=0;t.speed=0;T.run(2);const h=up(t);for(let i=0;i<30;i++)for(let k=-3;k<=3;k++)G.snowAdd(X-3+i*.2,Y+k*.5,900);o.penkka=[h[2],up(t)[2]];
+      G.resetSnow();for(let i=0;i<30;i++)for(let k=-3;k<=3;k++)G.snowCut(X-3+i*.2,Y+k*.8,0,-.3,.3,-.6,.6,0);T.run(1);o.ura=up(t);return o}""")
+    ok(all(min(r[n]) > 0.12 for n in ('fiat', 'david', 'quad')), f'renkaat eivät uppoa hankeen: {r}'); ok(max(r['ura']) < 0.03, f'renkaat uppoavat auratulla: {r}'); ok(r['penkka'][1] > r['penkka'][0] + 0.1, f'rengas ei uppoa penkkaan syvemmälle: {r}')
+
+@test('snow')
+async def lumi_koneen_varjo_on_ehja(pg):
+    r = await pg.evaluate("""()=>{const G=__game,t=G.tractor;for(const M of [G.david,G.quad]){M.x-=60}t.x=G.gX(215);t.y=G.gY(560);t.h=1.3;T.run(2);t.h=1.3;G.render();const c=document.getElementById('cv'),k=document.createElement('canvas');k.width=c.width;k.height=c.height;const g=k.getContext('2d',{willReadFrequently:true}),o={};
+      const w=k.width,h=k.height,luku=()=>{g.drawImage(c,0,0);return g.getImageData(0,0,w,h).data};
+      G.ctx.fillStyle='#ffffff';G.ctx.fillRect(0,0,w,h);G.winterShadows();if(G.ctx.glFlush)G.ctx.glFlush();const d=luku();const s=i=>d[i*4]<250;let reika=0,n=0;const ulko=new Uint8Array(w*h),q=[0];ulko[0]=1;while(q.length){const i=q.pop(),x=i%w;for(const j of [x?i-1:-1,x<w-1?i+1:-1,i-w,i+w])if(j>=0&&j<w*h&&!ulko[j]&&!s(j)){ulko[j]=1;q.push(j)}}
+      const sav=new Set();for(let i=0;i<w*h;i++){if(s(i)){n++;sav.add(d[i*4]>>2)}else if(!ulko[i])reika++}G.render();return{n,reika,sav:sav.size}}""")
+    ok(r['n'] > 1500 and r['reika'] < r['n'] * 0.05, f'koneen varjossa on reikiä: {r}')
+
+@test('snow')
+async def lumi_ajo_ei_lisaa_piirtokutsuja(pg):
+    r = await pg.evaluate("""()=>{let d=0;for(const C of [window.WebGLRenderingContext,window.WebGL2RenderingContext])if(C)for(const n of ['drawArrays','drawElements']){const o=C.prototype[n];C.prototype[n]=function(...a){d++;return o.apply(this,a)}}
+      const G=__game,t=G.tractor,X=G.gX(195),Y=G.gY(560);for(let u=2;u<14;u+=.15)for(let v=-1.6;v<=1.6;v+=.15)G.snowAdd(X+u,Y+v,250);t.x=X;t.y=Y;t.h=0;T.run(1);T.keys({up:1});T.run(1);G.render();d=0;for(let i=0;i<60;i++){G.update(1/60);G.render()}return d/60}""")
+    ok(0 < r < 60, f'lumessa ajo piirtää liian monessa erässä: {r}/kehys')
+
+@test('snow')
 async def lumi_penkka_hidastaa_muttei_pysayta(pg):
     r = await pg.evaluate("""()=>{const G=__game,t=G.tractor,o={};G.render();const X=G.gX(195),Y=G.gY(560),aja=()=>{t.x=X;t.y=Y;t.h=0;t.speed=0;T.keys({up:1});T.run(3);const v=t.speed;T.keys();T.run(2);return v};G.actPress();T.run(.1);G.actRelease();T.run(2);
       o.hanki=aja();G.resetSnow();G.actPress();T.run(.1);G.actRelease();T.run(2);for(let u=2;u<14;u+=.15)for(let v=-1.6;v<=1.6;v+=.15)G.snowAdd(X+u,Y+v,500);o.syvyys=G.snowDepth(X+8,Y);o.penkka=aja();G.render();return o}""")
