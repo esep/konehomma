@@ -136,6 +136,12 @@ async def multakasa_ei_kolahda(pg):
     ok(r.pop('seina') > 0, 'seinään osuminen ei enää kolahda'); ok(all(v[0] == 0 and 1 < v[1] < 4.5 for v in r.values()), f'multakasa kolahtaa: {r}')
 
 @test('summer')
+async def hyonteiset_pysyvat_ulkona(pg):
+    r = await pg.evaluate("""()=>{const G=__game,I=G.INSECTS,o={sis:0,lahella:0,n:0};
+      for(const [m,s] of [[G.reino,0],[G.tractor,0],[G.murray,0]]){G.setActive(m);T.run(.1);for(let i=0;i<2400;i++){T.keys(i%800<300?{up:1}:i%800<400?{down:1,left:1}:{});G.update(1/60);for(const b of I){if(b.st==='new'||b.st==='wait')continue;o.n++;if(G.inBld(b.x,b.y))o.sis++;if(!G.insectFree(b.x,b.y,-.05))o.lahella++}if(i%200===0)G.render()}T.keys()}return o}""")
+    ok(r['n'] > 50000 and r['sis'] == 0 and r['lahella'] == 0, f'hyönteisiä sisällä: {r}')
+
+@test('summer')
 async def hyonteiset(pg):
     r = await pg.evaluate("""()=>{const G=__game,I=G.INSECTS;let far=0,sit=0;for(let i=0;i<3600;i++){T.keys(i%900<500?{up:1}:{up:1,left:1});G.update(1/60);for(const o of I){far=Math.max(far,Math.hypot(o.x-G.active.x,o.y-G.active.y));if(o.st==='sit')sit++}if(i%200===0)G.render()}T.keys();return{far,sit,nan:I.some(o=>!(o.x+o.y+o.z<1e4)),n:I.length}}""")
     ok(r['far'] < 26 and r['sit'] > 0 and not r['nan'], f'hyönteiset väärin: {r}')
