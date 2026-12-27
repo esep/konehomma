@@ -272,7 +272,7 @@ function drive(m, dt, on) {
     if (!blocked(...prev) && blocked(m.x, m.y, m.h, m.steer)) {      // jo päällekkäin (esim. työkalun vaihto seinän vieressä): ei lukita, kone pääsee irti
       const nx = m.x, ny = m.y, nh = m.h, ns = m.steer; treeHit(m, sm);
       const tries = [[nx, prev[1], nh, ns], [prev[0], ny, nh, ns], [nx, ny, prev[2], prev[3]], [nx, prev[1], prev[2], prev[3]], [prev[0], ny, prev[2], prev[3]], [prev[0], prev[1], nh, ns]];
-      const soft = summer && soilBlocks({ x: nx, y: ny, h: nh, steer: ns, art: m.art, rect: sm }, m);      // multakasa on pehmeä: ei kolahdusta
+      const bq = { x: nx, y: ny, h: nh, steer: ns, art: m.art, rect: sm }, soft = summer && (soilBlocks(bq, m) || SUM_OBST.some(o => o.soft && hits(bq, o)));      // multakasa, mansikat ja kukkapenkki ovat pehmeitä: ei kolahdusta
       let ok = false;
       for (const t of tries) if (!blocked(...t)) { [m.x, m.y, m.h, m.steer] = t; ok = true; break; }
       if (!ok) { [m.x, m.y, m.h, m.steer] = prev; m.lx = m.ly = 0; if (m === active && !soft) bump(Math.abs(m.speed)); trapped(m); }
