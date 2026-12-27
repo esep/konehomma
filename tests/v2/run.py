@@ -352,6 +352,29 @@ async def puun_oksat_ovat_omia_haarojaan(pg):
       const t=G.TREES.find(t=>t.ob);G.treeKick(t,1,0,4);G.active.x=t.x+3;G.active.y=t.y+3;for(let i=0;i<40;i++){G.update(1/60);G.render()}return o}""")
     ok(all(v[0] == 1 and v[1] > 20 and v[3] for v in r.values()) and r['paljas'][2] >= 3 and r['koivu'][2] >= 1, f'oksat eivät ole omina haaroinaan: {r}')
 
+@test('snow')
+async def puusta_varisee_lunta(pg):
+    r = await pg.evaluate("""()=>{const G=__game,Q=G.quad,o={};G.render();G.setActive(Q);const t=G.TREES.filter(t=>t.ob&&t.y>126&&t.y<135)[0];Q.x=t.x-8;Q.y=t.y;Q.h=0;Q.speed=0;const sum=()=>{let m=0;for(let a=-3;a<3;a+=.1)for(let b=-3;b<3;b+=.1)m+=G.snowDepth(t.x+a+2,t.y+b);return m};const s0=sum();
+      T.keys({up:1});let n=0;for(let i=0;i<150;i++){G.update(1/60);n=Math.max(n,G.TBIT.length)}T.keys();o.n=n;o.laji=[...new Set(G.TBIT.map(b=>b.kind))].join();T.run(6);o.jai=G.TBIT.length;G.render();const s1=G.snowSum();T.run(1);return o}""")
+    ok(r['n'] > 25 and r['laji'] in ('', 's') and r['jai'] == 0, f'lumi ei tipu oksilta tai jää ilmaan: {r}')
+
+@test('summer')
+async def puusta_varisee_silppua(pg):
+    r = await pg.evaluate("""()=>{const G=__game,o={};for(const [n,t] of [['b',G.TREES.find(t=>t.t==='b')],['n',G.TREES.find(t=>t.t==='s'&&t.ob)]]){G.treeKick(t,1,0,4);o[n]=G.TBIT.filter(b=>b.kind===n).length;o[n+'muu']=G.TBIT.filter(b=>b.kind!==n).length;T.run(1);G.render();T.run(18);o[n+'jai']=G.TBIT.length}return o}""")
+    ok(r['b'] > 25 and r['n'] > 25 and r['bmuu'] == r['nmuu'] == 0 and r['bjai'] == r['njai'] == 0, f'vihreä silppu puuttuu: {r}')
+
+@test('snow')
+async def kentta_ja_tie_jatkuvat_itaan(pg):
+    r = await pg.evaluate("""()=>{const G=__game,Q=G.quad,o={};G.render();G.setActive(Q);Q.y=100;Q.x=G.roadE(100);Q.h=2.1;Q.speed=0;o.pois=0;for(let i=0;i<60*40&&Q.y<143;i++){const ty=Q.y+4,a=Math.atan2(ty-Q.y,G.roadE(ty)-Q.x);let d=a-Q.h;while(d>3.1416)d-=6.2832;while(d<-3.1416)d+=6.2832;T.keys({up:1,left:d>.06,right:d<-.06});G.update(1/60);o.pois=Math.max(o.pois,Math.abs(Q.x-G.roadE(Q.y)))}
+      T.keys();o.y=Q.y;o.vapaat=G.TREES.filter(t=>t.x>8&&t.y>113&&t.y<G.PY1&&!t.ob).length;o.itareuna=G.TREES.filter(t=>t.ob&&t.y>140).length;
+      const t=G.TREES.find(t=>t.ob&&t.y>142&&t.x>50);Q.x=t.x;Q.y=t.y-7;Q.h=Math.PI/2;Q.speed=0;Q.steer=0;T.keys({up:1});T.run(3);o.heilui=!!t.hits&&t.hits.length>0;T.keys();G.render();return o}""")
+    ok(r['y'] >= 143 and r['pois'] < 3, f'tietä ei voi ajaa itään: {r}'); ok(r['vapaat'] == 0 and r['itareuna'] > 12 and r['heilui'], f'itälaidan kuusiin ei voi törmätä: {r}')
+
+@test('snow')
+async def kone_nakyy_puun_takaa(pg):
+    r = await pg.evaluate("""()=>{const G=__game,Q=G.quad;G.setActive(Q);const t=G.TREES.find(t=>t.ob&&t.y>142&&t.x>50);Q.x=t.x-3;Q.y=t.y-3;T.run(1);G.render();const a=t.fa,n=G.TREES.filter(q=>q.fa>0).length;Q.y=t.y-25;T.run(2);return[a,n,t.fa]}""")
+    ok(r[0] == 1 and r[1] < 8 and r[2] == 0, f'puu peittää koneen: {r}')
+
 def build_matches():
     """v2/index.html on rakennettu nykyisistä lähteistä (päivämäärää ei verrata)"""
     norm = lambda s: re.sub(r' · \d\d\.\d\d\.\d{4}', '', s)

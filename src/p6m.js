@@ -6,12 +6,20 @@
 const MK = 0.184;
 const gX = wy => (wy + 215) * MK + 6, gY = wx => (wx - 441) * MK + 28;
 const mwx = Y => (Y - 28) / MK + 441, mwy = X => (X - 6) / MK - 215;
-const RIVER = gX(335), PX0 = 7, PX1 = RIVER - 2.8, PY0 = 7, PY1 = 113;
+const RIVER = gX(335), PX0 = 7, PX1 = RIVER - 2.8, PY0 = 7, PY1 = 146;      // PY1 = itäraja: kuusirivi (y ~144) on sen sisäpuolella, joten siihenkin voi törmätä
 const FLAG = { x: gX(197), y: gY(603) };                   // K1: the flag pole stands here
 const START_S = { x: gX(-65), y: gY(720) - 4.6, h: Math.PI / 2 };   // the tractor starts inside the Halli, nose towards the open door (east)
 
 const ROADG = (() => { const bin = atob(ROAD.d), g = new Uint8Array(ROAD.w * ROAD.h); for (let i = 0; i < g.length; i++) g[i] = (bin.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1; return g; })();
+// Tie jatkuu itään: kartan tiekuva loppuu koillisnurkkaan, joten ROADE:n itäpuolella keskilinja x = roadE(y) kaartuu pellon poikki itäreunalle
+const ROADE = 95, RE = { x0: 28.9, k0: -1.28, y1: 113, x1: 18, HW: 3.45 };
+function roadE(y) {
+  if (y >= RE.y1) return RE.x1 + 1.6 * Math.sin((y - RE.y1) * 0.13) ** 2;
+  const L = RE.y1 - ROADE, t = (y - ROADE) / L, t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * RE.x0 + (t3 - 2 * t2 + t) * L * RE.k0 + (3 * t2 - 2 * t3) * RE.x1;
+}
 function mikRoad(wx, wy) {
+  { const y = gY(wx); if (y > ROADE) { const x = gX(wy), k = (roadE(y + 0.5) - roadE(y - 0.5)); return Math.max(0, Math.min(1, 0.5 + RE.HW * Math.sqrt(1 + k * k) - Math.abs(x - roadE(y)) + 0.12 * Math.sin(y * 2.3) + 0.1 * Math.sin(y * 5.1 + x))); } }
   const fx = Math.max(0, Math.min(ROAD.w - 1.001, (wx - ROAD.x0) / ROAD.st)), fy = Math.max(0, Math.min(ROAD.h - 1.001, (wy - ROAD.y0) / ROAD.st));
   const ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy, o = iy * ROAD.w + ix;
   return (ROADG[o] * (1 - tx) + ROADG[o + 1] * tx) * (1 - ty) + (ROADG[o + ROAD.w] * (1 - tx) + ROADG[o + ROAD.w + 1] * tx) * ty;
@@ -563,11 +571,17 @@ const TREES = [];
   { const Rw = rng(31); for (let wy = 318; wy > 100; wy -= 17 + Rw() * 6) add(gX(wy), gY(340 + Rw() * 10), 's', true); }
   for (let i = 0; i < 900 && TREES.length < 110; i++) {
     const x = 1.6 + R() * (MS - 3.2), y = 1.6 + R() * (MS - 3.2);
-    if (x > PX0 - 2.8 && x < RIVER + 3.5 && y > PY0 - 2.8 && y < PY1 + 2.8) continue;
+    if (x > PX0 - 2.8 && x < RIVER + 3.5 && y > PY0 - 2.8 && y < 115.8) continue;
     if (x > RIVER - 1.5) continue;
     if (TREES.some(t => Math.hypot(t.x - x, t.y - y) < 3.2)) continue;
-    add(x, y, 's', false);
+    add(x, y, 's', y > 115 && x > PX0 - 1);                    // entisen itäreunan kuuset seisovat nyt pellon keskellä: niihin voi törmätä
   }
+  // itäpelto: muutama yksittäinen kuusi, uusi itäreuna (törmättävä rivi + tausta sen takana) ja pohjoisreunan jatko; tie jää vapaaksi
+  const Re = rng(77), far = (x, y, d) => Math.abs(x - roadE(y)) > 6.2 && x < RIVER - 1.5 && !TREES.some(t => Math.hypot(t.x - x, t.y - y) < d);
+  for (const [x, y] of [[33, 129], [47, 134.5], [58, 126], [73, 133], [88, 128], [92, 137]]) add(x, y, 's', true);
+  for (let x = 3; x < RIVER - 2; x += 4 + Re() * 2.4) { const y = 142.6 + Re() * 1.8; if (far(x, y, 2.6)) add(x, y, 's', true); }
+  for (let x = 1.6; x < RIVER - 2; x += 2.6 + Re() * 2) { const y = 147.6 + Re() * 3; if (far(x, y, 2.4)) add(x, y, 's', false); }
+  for (let y = 121; y < 147; y += 3.4 + Re() * 2.4) { const x = 1.6 + Re() * 2.4; if (far(x, y, 2.6)) add(x, y, 's', false); }
 }
 const BARE = (() => {
   const c = document.createElement('canvas'); c.width = 44; c.height = 60; const g = c.getContext('2d'), R = rng(3);

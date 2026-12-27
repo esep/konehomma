@@ -7,9 +7,9 @@ function loaderGeo(L) {                          // boom and stick with a bend b
   const E = [LD_P0[0] + LD_B * Math.cos(tb), LD_P0[1] + LD_B * Math.sin(tb)];
   return { E, F: [E[0] + LD_S * Math.cos(ts), E[1] + LD_S * Math.sin(ts)], tb, ts };
 }
-const SRS = 0.5, SCW = MS * TW * SRS, SCH = MS * TH * SRS;     // the snow layers are drawn at half resolution: the world is twice as wide
-const gpr = (x, y) => [SCW / 2 + (y - x) * TW * SRS / 2, (x + y) * TH * SRS / 2];
-const BKC = 0.3, BKN = Math.ceil(MS / BKC); let bankN = null;
+const SRS = 0.5, SCW = (MS + MSY) * TW * SRS / 2, SCH = (MS + MSY) * TH * SRS / 2, SOX = MS * TW * SRS / 2;     // the snow layers are drawn at half resolution: the world is twice as wide
+const gpr = (x, y) => [SOX + (y - x) * TW * SRS / 2, (x + y) * TH * SRS / 2];
+const BKC = 0.3, BKN = Math.ceil(Math.max(MS, MSY) / BKC); let bankN = null;
 const SNOW_BG = '#eeece5';
 const SN1 = [239, 237, 230], SN2 = [234, 234, 230], SN3 = [244, 241, 232], SND = [226, 230, 234], SNL = [249, 247, 239];      // aurinkoinen pakkaspäivä: valossa lämmin kermanvaalea, varjossa kylmä sininen
 const flakes = [];
@@ -39,7 +39,7 @@ function resetSnow(first) {
   if (!first) { if (summer) { bakeGrass(groundD); mowM.fill(0); groundS.getContext('2d').putImageData(groundD, 0, 0); glDirty(groundS); } else snowFresh(); }
   topX.putImageData(snowTop, 0, 0); bctx.clearRect(0, 0, SCW, SCH); bankN.fill(0); if (summer) { sideX.putImageData(snowSide, 0, 0); glDirty(sideC); }
   glDirty(topC); glDirty(banksC);
-  flakes.length = 0; smoke.length = 0; dustP.length = 0;
+  flakes.length = 0; TBIT.length = 0; smoke.length = 0; dustP.length = 0;
   resetMachine(tractor, START_S);
   Object.assign(tractor, { state: 0, bl: 1, bw: 1, rpm: 0, aug: 0, chute: Math.PI / 2, clr: 0, pclr: 0, pile: 0, em: 0, smk: 0 });
   toolsReset();
@@ -62,7 +62,7 @@ function snowCut(cx, cy, h, u0, u1, v0, v1, mode) {      // palauttaa irronneen 
   if (x1 < x0 || y1 < y0) return;
   const T = snowTop.data, S = snowSide.data, mow = mode === 0;
   for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
-    const a = (px + 0.5 - SCW / 2) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), x = (b - a) / 2, y = (a + b) / 2;
+    const a = (px + 0.5 - SOX) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), x = (b - a) / 2, y = (a + b) / 2;
     const dx = x - cx, dy = y - cy, u = dx * c + dy * s, v = -dx * s + dy * c, nz = mode ? 0 : mowEdge(px, py);
     if (u < u0 || u > u1 || v < v0 + nz || v > v1 + nz) continue;
     const i = (py * SCW + px) * 4;
@@ -253,6 +253,7 @@ function updateSnow(dt) {
   if (active === reino) soundStep(dt, reino.lift > 0.02 && reino.lift < 0.98, reino.deck ? 0.22 : 0);      // terien humina kun pöytä on alhaalla
   else if (active === quad || active === murray) soundStep(dt, false, 0);
   else soundStep(dt, TA ? moving : dMoving, (TA ? T : D).rpm * (0.4 + 0.6 * Math.min(1, Math.abs((TA ? T : D).speed) / 2.2)));
+  treeBitsStep(dt);
   if (!summer) snowfallStep(dt);
   followCam(dt);
 }

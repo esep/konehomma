@@ -14,14 +14,14 @@ function snowLayerInit(under) {
   snH = new Uint8Array(N); snB = new Uint8Array(N); snK = new Uint8Array(N); snDirty = new Uint8Array(TNX * TNY); bkN = new Uint16Array(TNX * BNY); bkF = new Uint8Array(TNX * BNY); bkS = new Uint16Array(TNX * BNY); snShade = null;
   const G = under.data;
   for (let py = 0, i = 0; py < SCH; py++) for (let px = 0; px < SCW; px++, i++) {
-    const a = (px + 0.5 - SCW / 2) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), x = (b - a) / 2, y = (a + b) / 2, o = i * 4;
-    if (x < 0 || y < 0 || x >= MS || y >= MS) { snB[i] = LK.VOID; continue; }
+    const a = (px + 0.5 - SOX) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), x = (b - a) / 2, y = (a + b) / 2, o = i * 4;
+    if (x < 0 || y < 0 || x >= MS || y >= MSY) { snB[i] = LK.VOID; continue; }
     const n = hh(px, py), c = mikGround(x, y, n); G[o] = c[0]; G[o + 1] = c[1]; G[o + 2] = c[2]; G[o + 3] = 255;
     if (inBld(x, y)) { snB[i] = LK.VOID | LK.BLD; continue; }
     if (x > riverEdge(y)) { snB[i] = LK.VOID; continue; }
     const pch = hh(Math.floor(x * 1.5) + 555, Math.floor(y * 1.5) + 77);
     const jx = (hh((px >> 3) + 71, (py >> 2) + 19) - 0.5) * 0.9 + (hh((px >> 1) + 9, py + 41) - 0.5) * 0.9, jy = (hh((px >> 3) + 23, (py >> 2) + 67) - 0.5) * 0.9 + (hh((px >> 1) + 57, py + 11) - 0.5) * 0.9;      // tien reuna hajoaa hankeen laikkuina ja rakeina, ei viivana
-    const road = x > 2 && x < MS - 2 && y > 2 && y < MS - 2 && mikRoad(mwx(y + jy), mwy(x + jx)) > 0.5;
+    const road = x > 2 && x < MS - 2 && y > 2 && y < MSY && mikRoad(mwx(y + jy), mwy(x + jx)) > 0.5;
     snB[i] = (n < 0.06 ? 3 : n > 0.955 ? 4 : pch < 0.33 ? 0 : pch < 0.66 ? 1 : 2) | (road ? LK.ROAD : 0);
   }
   for (const t of TREES) { const [px, py] = gpr(t.x, t.y); for (let r = Math.floor((py - 3) / BKH); r <= (py + 6) / BKH; r++) for (const d of [-3, 3]) { const k = r * TNX + Math.floor((px + d) / TLW); if (k >= 0 && k < bkF.length) bkF[k] = 2; } }     // puun tyvi: edessä oleva penkka peittää sen
@@ -116,7 +116,7 @@ function snowPress(cx, cy, h, u0, u1, v0, v1, mode) {
   x0 = Math.max(1, Math.floor(x0) - 1); y0 = Math.max(1, Math.floor(y0) - 1); x1 = Math.min(SCW - 2, Math.ceil(x1) + 1); y1 = Math.min(SCH - 2, Math.ceil(y1) + 1);
   for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
     const i = py * SCW + px; if (snB[i] & LK.VOID) continue;
-    const a = (px + 0.5 - SCW / 2) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), dx = (b - a) / 2 - cx, dy = (a + b) / 2 - cy, u = dx * c + dy * s, v = -dx * s + dy * c;
+    const a = (px + 0.5 - SOX) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), dx = (b - a) / 2 - cx, dy = (a + b) / 2 - cy, u = dx * c + dy * s, v = -dx * s + dy * c;
     if (u < u0 || u > U1) continue;
     const nz = mode ? 0 : (hh(px >> 2, py >> 1) - 0.5) * 0.2 + (hh(px, py) - 0.5) * 0.08, H = snH[i], kind = snK[i] & 3;
     if (!mode && u < u0 + 0.35 * hh((px >> 2) + 5, (py >> 1) + 61) && kind !== 1) continue;      // uran alkupääkin on rosoinen

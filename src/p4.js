@@ -175,7 +175,7 @@ function dustStep(dt) {
 }
 let camX = 0, camY = 0, camInit = false, time = 0, holeTimer = 0, sparks = [], smoke = [];
 function followCam(dt) {
-  const tx = GW / 2 + (active.y - active.x) * TW / 2, ty = (active.x + active.y) * TH / 2 - 18 + (isTouch ? IH * 0.1 : 0);
+  const tx = GOX + (active.y - active.x) * TW / 2, ty = (active.x + active.y) * TH / 2 - 18 + (isTouch ? IH * 0.1 : 0);
   if (!camInit) { camX = tx; camY = ty; camInit = true; }
   const k = Math.min(1, dt * (6 + Math.hypot(tx - camX, ty - camY) * 0.02)); camX += (tx - camX) * k; camY += (ty - camY) * k;   // nopeampi seuranta: pieni jälkeenjäänti ajaessa, koneen vaihdossa kamera siirtyy reippaasti
 }

@@ -31,7 +31,7 @@ function foxMove(dx, dy) {                                  // liukuu esteen reu
   return false;
 }
 function foxSpawn() {                                       // kuvan oikea yläkulma (koillinen) kartan koordinaateissa
-  const F = FOX, u = (IW + 14 - OX - GW / 2) / (TW / 2), v = (-14 - OY) / (TH / 2);
+  const F = FOX, u = (IW + 14 - OX - GOX) / (TW / 2), v = (-14 - OY) / (TH / 2);
   const p = foxPath()[0];
   F.x = Math.max(1.5, (v - u) / 2); F.y = (v + u) / 2;
   F.h = Math.atan2(p[1] - F.y, p[0] - F.x); F.face = Math.sin(F.h) - Math.cos(F.h) >= 0 ? 1 : -1;
@@ -45,11 +45,11 @@ function foxLeave() {                                       // pois ruudusta: l�
 }
 
 function foxVisit() {                                       // kettu kävelee ruudun poikki: reuna -> keskelle nuuskimaan -> toiselle reunalle
-  const F = FOX, T = tractor, w = (sx, sy) => { const u = (sx - OX - GW / 2) / (TW / 2), v = (sy - OY) / (TH / 2); return [(v - u) / 2, (v + u) / 2]; };
+  const F = FOX, T = tractor, w = (sx, sy) => { const u = (sx - OX - GOX) / (TW / 2), v = (sy - OY) / (TH / 2); return [(v - u) / 2, (v + u) / 2]; };
   F.idle = 0; F.nextAt = 25 + Math.random() * 25;
   for (let k = 0; k < 300; k++) {
     const l = Math.random() < 0.5, band = () => IH * (Math.random() < 0.5 ? 0.08 + Math.random() * 0.22 : 0.7 + Math.random() * 0.22), a = w(l ? -30 : IW + 30, band()), b = w(l ? IW + 30 : -30, band());
-    let ok = a[0] > 2 && a[0] < 117 && a[1] > 2 && a[1] < 117 && b[0] > 2 && b[0] < 117 && b[1] > 2 && b[1] < 117;
+    let ok = a[0] > 2 && a[0] < 117 && a[1] > 2 && a[1] < MSY - 3 && b[0] > 2 && b[0] < 117 && b[1] > 2 && b[1] < MSY - 3;
     for (let t = 0; ok && t <= 1; t += 0.02) { const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (!foxFree(x, y) || Math.hypot(x - T.x, y - T.y) < FOXC.SHY + 1 || smallMachines().some(m => Math.hypot(x - m.x, y - m.y) < FOXC.SHY + 1) || Math.hypot(x - david.x, y - david.y) < FOXC.SHY + 1) ok = false; }
     if (!ok) continue;
     F.x = a[0]; F.y = a[1]; F.h = Math.atan2(b[1] - a[1], b[0] - a[0]); F.face = Math.sin(F.h) - Math.cos(F.h) >= 0 ? 1 : -1;
@@ -111,7 +111,7 @@ let NAV = null;
 function navGrid() {
   const sig = summer + ':' + footU.length + ':' + SNOW_OBST.length + ':' + (HB[0] ? HB[0].x0 : 0);
   if (NAV && NAV.sig === sig) return NAV;
-  const N = 144, OFF = 12, g = new Uint8Array(N * N);
+  const N = 176, OFF = 12, g = new Uint8Array(N * N);
   for (let iy = 0; iy < N; iy++) for (let ix = 0; ix < N; ix++) g[iy * N + ix] = foxFree(ix - OFF, iy - OFF) ? 1 : 0;
   return NAV = { sig, N, OFF, g };
 }
@@ -213,7 +213,7 @@ function foxStep(dt) {
     let dh = a - F.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
     F.h += dh * Math.min(1, dt * (sp > FOXC.TROT ? 14 : 7));
     foxMove(Math.cos(F.h) * sp * dt, Math.sin(F.h) * sp * dt);
-    if (!lv) { F.x = Math.max(1, Math.min(118, F.x)); F.y = Math.max(1, Math.min(118, F.y)); }
+    if (!lv) { F.x = Math.max(1, Math.min(118, F.x)); F.y = Math.max(1, Math.min(MSY - 2, F.y)); }
     const mv = Math.hypot(F.x - ox, F.y - oy);
     F.mv = mv / dt; F.ph += mv * 1.55; F.stride += mv;
     const su = Math.sin(F.h) - Math.cos(F.h); if (Math.abs(su) > 0.2) F.face = su > 0 ? 1 : -1;

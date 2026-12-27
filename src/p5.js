@@ -3,7 +3,7 @@
 let OX = 0, OY = 0;
 const LX = 0.22, LY = -0.48, LZ = 0.85;   // light from upper left
 const PJ = [0, 0];                         // jitter applied while the shaking crusher is drawn
-const P = p => [Math.round(OX + GW / 2 + (p[1] - p[0]) * TW / 2) + PJ[0], Math.round(OY + (p[0] + p[1]) * TH / 2 - p[2] * ZH) + PJ[1]];
+const P = p => [Math.round(OX + GOX + (p[1] - p[0]) * TW / 2) + PJ[0], Math.round(OY + (p[0] + p[1]) * TH / 2 - p[2] * ZH) + PJ[1]];
 const depth = p => p[0] + p[1] + 0.8 * p[2];
 const vis = n => n[0] + n[1] + 1.2 * n[2] > 1e-6;
 function lit(rgb, n) {

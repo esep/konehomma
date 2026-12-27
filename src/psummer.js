@@ -2,7 +2,7 @@
    scene on 'snow' ja `summer` = true. Lumikerroksen (topC/sideC, snowCut) tilalla on pitkä ruoho, jonka Reino leikkaa lyhyeksi.
    Penkkojen (banksC, addBank) tilalla on irtomulta. Koneet: Fiat (kauha, ei linkoa eikä levyä), Reino ja Murray. David Brown ja halkosäkit vain talvella.
    Vain talven tai kesän osat merkitään `on: 'w' | 's'`, kesäväri `sc` (p6m.js: pw, only). */
-const SUMMER_BG = '#5f8a3c', SOILC = [72, 56, 43];
+const SUMMER_BG = '#869841', SOILC = [72, 56, 43];
 const SOILB = pix(['..wWs..', '.WswWw.', 'wsWwsWs', 'WwsWwsw', '.swsws.'], { w: '#4c3a2c', W: '#66523f', s: '#2a1f17' });
 
 /* ---- multa: kasa Hallin vieressä, kaksi kohdetta ---- */
@@ -49,7 +49,7 @@ function zoneAt(x, y) {                                        // 0 joki, 1 rake
   if (x > riverEdge(y)) return 0;
   if (inBld(x, y)) return 1;
   const wx = mwx(y), wy = mwy(x);
-  if (x > 2 && x < MS - 2 && y > 2 && y < MS - 2 && mikRoad(wx, wy) > 0.5) return 2;
+  if (x > 2 && x < MS - 2 && y > 2 && y < MSY && mikRoad(wx, wy) > 0.5) return 2;
   if (inBed(x, y) || inRow(x, y, 0.12) || pileAt(x, y, 2.35)) return 4;
   if (inPoly(SAND, wx, wy)) return 3;
   return inPoly(YARD_N, wx, wy) || inPoly(YARD_S, wx, wy) ? 5 : 6;
@@ -67,8 +67,8 @@ function summerGround(x, y, n, z = zoneAt(x, y)) {
 function bakeGrass(under) {                                    // pitkä ruoho samaan kerrokseen kuin lumi: snowCut (tila 0) leikkaa, tila 1 painaa renkaanjäljen
   const T = snowTop.data, S = snowSide.data, G = under ? under.data : null; let o = 0;
   for (let py = 0; py < SCH; py++) for (let px = 0; px < SCW; px++, o += 4) {
-    const a = (px + 0.5 - SCW / 2) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), x = (b - a) / 2, y = (a + b) / 2;
-    if (x < 0 || y < 0 || x >= MS || y >= MS) { T[o + 3] = 0; S[o + 3] = 0; if (G) G[o + 3] = 0; continue; }
+    const a = (px + 0.5 - SOX) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), x = (b - a) / 2, y = (a + b) / 2;
+    if (x < 0 || y < 0 || x >= MS || y >= MSY) { T[o + 3] = 0; S[o + 3] = 0; if (G) G[o + 3] = 0; continue; }
     const n = hh(px, py), z = zoneAt(x, y);
     if (z < 5) { T[o + 3] = 0; S[o + 3] = 0; }
     else {
@@ -87,7 +87,7 @@ function tallGrass(T) {                                         // siellä tää
   for (let py = 8; py < SCH; py++) for (let px = 2; px < SCW - 2; px++) {
     const r = hh(px * 7 + 5, py * 3 + 19); if (r > 0.004) continue;
     const o = (py * SCW + px) * 4; if (!T[o + 3] || r > 0.004 * Math.pow(hh((px >> 4) + 61, (py >> 3) + 23), 2)) continue;       // laikuittain: joissain kohdissa enemmän, joissain ei yhtään
-    const field = zoneAt(((py + 0.5) / (TH * SRS / 2) - (px + 0.5 - SCW / 2) / (TW * SRS / 2)) / 2, ((py + 0.5) / (TH * SRS / 2) + (px + 0.5 - SCW / 2) / (TW * SRS / 2)) / 2) === 6;
+    const field = zoneAt(((py + 0.5) / (TH * SRS / 2) - (px + 0.5 - SOX) / (TW * SRS / 2)) / 2, ((py + 0.5) / (TH * SRS / 2) + (px + 0.5 - SOX) / (TW * SRS / 2)) / 2) === 6;
     const v = hh(px + 5, py + 9), n = 5 + Math.floor(v * 4), lean = hh(px + 17, py + 2) < 0.5 ? -1 : 1, seed = hh(px + 2, py + 33) < 0.3;      // n = korren pituus pikseleinä, seed = tähkä
     const put = (x, y, c) => { const i = (y * SCW + x) * 4; if (T[i + 3]) { T[i] = c[0]; T[i + 1] = c[1]; T[i + 2] = c[2]; } };
     const dk = field ? [98, 116, 48] : [56, 101, 36]; put(px - 1, py, dk); for (let k = 0; k < n - 2; k++) put(px + 1, py - k, dk);      // tumma tyvi ja varjopuoli
@@ -114,7 +114,7 @@ function mowPaint(x0, y0, x1, y1) {
   y1 = Math.min(SCH - 1, y1 + 4);           // varjo ulottuu seinämän (2 pikseliä) alle
   for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
     const k = py * SCW + px, m = mowM[k]; if (!m) continue;
-    const a = (px + 0.5 - SCW / 2) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), x = (b - a) / 2, y = (a + b) / 2, i = k * 4;
+    const a = (px + 0.5 - SOX) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), x = (b - a) / 2, y = (a + b) / 2, i = k * 4;
     const n = hh(px + 3, py + 41), f = hh(px * 3 + 1, py * 5 + 2), pt = hh(Math.floor(x * 1.3) + 9, Math.floor(y * 1.3) + 4) * 6 - 3;
     const field = f > 0.99 ? zoneAt(x, y) === 6 : T[i] - T[i + 1] > -30;                                  // pelto on kellertävämpää kuin pihanurmi
     let c = field ? [168, 180, 98] : [135, 179, 80], d = pt + (n < 0.24 ? -6 : n > 0.8 ? 6 : 0) + ((m & 31) / 15.5 - 1) * MOW.DIR;      // sänki: kolme lähisävyä
@@ -132,7 +132,7 @@ function mowTrack(cx, cy, h, hw) {                              // Reinon takare
   const [gx, gy] = gpr(cx, cy), c = Math.cos(h), s = Math.sin(h), r = 5, x0 = Math.max(0, Math.round(gx) - r), y0 = Math.max(0, Math.round(gy) - r), x1 = Math.min(SCW - 1, x0 + 2 * r), y1 = Math.min(SCH - 1, y0 + 2 * r); let hit = false;
   for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
     const k = py * SCW + px; if (!mowM[k] || mowM[k] & 64 || hh(px + 7, py + 3) > 0.7) continue;
-    const a = (px + 0.5 - SCW / 2) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), dx = (b - a) / 2 - cx, dy = (a + b) / 2 - cy;
+    const a = (px + 0.5 - SOX) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), dx = (b - a) / 2 - cx, dy = (a + b) / 2 - cy;
     if (Math.abs(dx * c + dy * s) < 0.1 && Math.abs(-dx * s + dy * c) < hw * 0.8) { mowM[k] |= 64; hit = true; }
   }
   if (hit) mowPaint(x0, y0, x1, y1);
@@ -140,13 +140,13 @@ function mowTrack(cx, cy, h, hw) {                              // Reinon takare
 function grassAt(x, y) { if (!inPlot(x, y)) return false; const [px, py] = gpr(x, y); return snowTop.data[(Math.round(py) * SCW + Math.round(px)) * 4 + 3] > 0; }
 
 /* ---- joki virtaa: vaaleat ja tummat juovat liukuvat alavirtaan ---- */
-const STREAM = (() => { const R = rng(63), a = []; for (let i = 0; i < 460; i++) { const e = R(); a.push({ x: RIVER + 0.75 + e * (MS - RIVER - 0.9), y: R() * MS, l: 0.5 + R() * 1.5, v: 0.9 + R() * 0.7 + Math.min(e, 0.4), c: i % 5 < 2 ? 1 : i % 5 < 4 ? 0 : 2, p: R() * 6.28 }); } return a; })();
+const STREAM = (() => { const R = rng(63), a = []; for (let i = 0; i < 580; i++) { const e = R(); a.push({ x: RIVER + 0.75 + e * (MS - RIVER - 0.9), y: R() * MSY, l: 0.5 + R() * 1.5, v: 0.9 + R() * 0.7 + Math.min(e, 0.4), c: i % 5 < 2 ? 1 : i % 5 < 4 ? 0 : 2, p: R() * 6.28 }); } return a; })();
 const STRC = ['rgba(26,74,104,0.38)', 'rgba(190,230,240,0.5)', 'rgba(255,255,255,0.75)'];
 function drawRiver() {
   for (const s of STREAM) {
-    const y = (s.y + time * s.v) % MS, x = s.x + 0.12 * Math.sin(time * 0.9 + s.p), q = P([x, y, 0]);
+    const y = (s.y + time * s.v) % MSY, x = s.x + 0.12 * Math.sin(time * 0.9 + s.p), q = P([x, y, 0]);
     if (q[0] < -60 || q[0] > IW + 20 || q[1] < -40 || q[1] > IH + 20) continue;
-    const e = P([x, Math.min(MS, y + s.l), 0]), w = s.c === 2 ? 1 : 2;
+    const e = P([x, Math.min(MSY, y + s.l), 0]), w = s.c === 2 ? 1 : 2;
     ctx.fillStyle = STRC[s.c]; ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(e[0], e[1]); ctx.lineTo(e[0], e[1] + w); ctx.lineTo(q[0], q[1] + w); ctx.closePath(); ctx.fill();
   }
 }

@@ -26,7 +26,7 @@ function glMake(cv) {
   let gl;
   try {                                         // koe erillisellä canvasilla: jos tämä ei onnistu, päänäytön canvas jää 2D:lle
     const pc = document.createElement('canvas'), pg = pc.getContext('webgl', { stencil: true });
-    if (!pg || pg.getParameter(pg.MAX_TEXTURE_SIZE) < 2600) return null;
+    if (!pg || pg.getParameter(pg.MAX_TEXTURE_SIZE) < 2800) return null;
     build(pg);
     gl = cv.getContext('webgl', { alpha: false, antialias: !/[?&]glaa=0\b/.test(location.search), stencil: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
     if (!gl) return null;

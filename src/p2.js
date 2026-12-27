@@ -1,11 +1,11 @@
 (() => {
 /* ---------- world constants ---------- */
 const TW = 40, TH = 20, ZH = 22;          // isometric tile size and height scale (pixels per world unit)
-let M = 60; const G0 = 6, G1 = 54, MS = 120;            // world size, gravel field bounds
+let M = 60; const G0 = 6, G1 = 54, MS = 120, MSY = 152;            // world size, gravel field bounds; Mikkola on suorakaide: x 0..MS (lounaaseen), y 0..MSY (itään)
 const HW = 1.45;                          // road half width, in on-screen units of 20 px
 const sd = (dx, dy) => Math.hypot((dy - dx) * 20, (dx + dy) * 10) / 20;   // on-screen distance of a ground offset
 const BR = 0.12, D2 = (2 * BR) * (2 * BR); // dirt ball radius
-let GW = M * TW, GH = M * TH;
+let GW = M * TW, GH = M * TH, GOX = GW / 2;      // GOX = pisteen (0, 0) x-kohta maakuvassa
 const PILE = { x: 30, y: 30 };
 const H0 = Math.atan2(3.7, 1.4);
 const START_L = { x: 17, y: 36.8, h: -2.17 };
@@ -51,7 +51,7 @@ function hh(x, y) {
 }
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const approach = (v, t, d) => v < t ? Math.min(t, v + d) : Math.max(t, v - d);
-const gp = (x, y) => [GW / 2 + (y - x) * TW / 2, (x + y) * TH / 2];   // world -> ground canvas pixel
+const gp = (x, y) => [GOX + (y - x) * TW / 2, (x + y) * TH / 2];   // world -> ground canvas pixel
 
 /* ---------- road: a wiggly closed loop ---------- */
 const NS = 1440, RX = new Float32Array(NS), RY = new Float32Array(NS), RS = new Float32Array(NS);
@@ -92,7 +92,7 @@ const ground = document.createElement('canvas'); ground.width = GW; ground.heigh
   };
   let o = 0;
   for (let py = 0; py < GH; py++) for (let px = 0; px < GW; px++, o += 4) {
-    const a = (px - GW / 2) / (TW / 2), b = py / (TH / 2), x = (b - a) / 2, y = (a + b) / 2;
+    const a = (px - GOX) / (TW / 2), b = py / (TH / 2), x = (b - a) / 2, y = (a + b) / 2;
     const n = hh(px, py); let col;
     const e = gEdge(x, y);
     if (e < 0) {
@@ -148,7 +148,7 @@ function makeHole(x, y, r, d, cap, road) {
   const io = open.getContext('2d').createImageData(w, h), ip = patch.getContext('2d').createImageData(w, h);
   const top = road ? [70, 70, 76] : [150, 122, 90], wall = road ? [132, 100, 68] : [140, 106, 72], deep = [74, 52, 34];
   for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
-    const gx = H.bx + px + 0.5, gy = H.by + py + 0.5, a = (gx - GW / 2) / (TW / 2), b = gy / (TH / 2);
+    const gx = H.bx + px + 0.5, gy = H.by + py + 0.5, a = (gx - GOX) / (TW / 2), b = gy / (TH / 2);
     const wx = (b - a) / 2, wy = (a + b) / 2, dist = Math.hypot(wx - x, wy - y);
     if (dist >= r) continue;
     // follow the view ray into the hole until it meets the bowl surface
