@@ -98,6 +98,13 @@ async def lumi_seinassa_ei_ikkunoissa(pg):
     ok(r['max'] > 5 and r['ikk'] == 0 and r['loppu'] == 0, f'seinälumi väärin: {r}')
 
 @test('snow')
+async def lumi_rengas_uppoaa_pehmeasti(pg):
+    r = await pg.evaluate("""()=>{const G=__game,t=G.tractor,X=G.gX(215),Y=G.gY(560),o={};T.run(.3);t.x=X;t.y=Y;t.h=2.6;T.run(3);t.x=X;t.y=Y;t.h=2.6;G.render();const osat=()=>{const p=[];G.bankParts(p);return p.filter(q=>q.soft).map(q=>q.bank)};o.hanki=osat().length;
+      for(let u=-3;u<5;u+=.12)for(let v=-2;v<=2;v+=.12)G.snowAdd(X+u*Math.cos(2.6)-v*Math.sin(2.6),Y+u*Math.sin(2.6)+v*Math.cos(2.6),170);G.render();const b=osat().sort((p,q)=>p[0]-q[0]);o.penkka=b.length;
+      let tasan=1,m=1,hyppy=0;for(let i=1;i<b.length;i++){if(b[i][0]!==b[i-1][0]+1)continue;const d=Math.abs(b[i][1]-b[i-1][1]);if(b[i][0]>b[0][0]+6)hyppy=Math.max(hyppy,d);tasan=d?1:tasan+1;m=Math.max(m,tasan)}o.tasan=m;o.hyppy=hyppy;o.lev=Math.max(...b.map(q=>q[2]));return o}""")
+    ok(r['hanki'] == 0 and r['penkka'] > 40 and r['lev'] == 1, f'lumi ei peitä renkaan juurta: {r}'); ok(r['tasan'] < 16, f'renkaaseen jää vaakaviiva: {r}')
+
+@test('snow')
 async def lumi_penkka_hidastaa_muttei_pysayta(pg):
     r = await pg.evaluate("""()=>{const G=__game,t=G.tractor,o={};G.render();const X=G.gX(195),Y=G.gY(560),aja=()=>{t.x=X;t.y=Y;t.h=0;t.speed=0;T.keys({up:1});T.run(3);const v=t.speed;T.keys();T.run(2);return v};G.actPress();T.run(.1);G.actRelease();T.run(2);
       o.hanki=aja();G.resetSnow();G.actPress();T.run(.1);G.actRelease();T.run(2);for(let u=2;u<14;u+=.15)for(let v=-1.6;v<=1.6;v+=.15)G.snowAdd(X+u,Y+v,500);o.syvyys=G.snowDepth(X+8,Y);o.penkka=aja();G.render();return o}""")

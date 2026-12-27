@@ -206,20 +206,33 @@ function winterShadows() {                                         // koneiden p
   ctx.fill();
 }
 
-/* penkkojen palat koneiden, seinien ja puiden joukkoon samaan syvyysjärjestykseen: penkan takana oleva kone jää sen taakse */
+/* penkat seinien, puiden ja koneiden kanssa samassa syvyysjärjestyksessä. Seinän ja puun edessä: 32×4-palat (bkF).
+   Koneen edessä: kapeat pystysarakkeet, jotka alkavat pyörien (tai lingon, levyn) alareunaa pitkin rosoisesti, joten rengas uppoaa pehmeästi lumeen eikä leikkaudu vaakasuoraan. */
 function bankParts(parts) {
-  const boxes = [], c0 = Math.max(0, Math.floor(-OX * SRS / TLW)), c1 = Math.min(TNX - 1, Math.floor((IW - OX) * SRS / TLW)), r0 = Math.max(0, Math.floor(-OY * SRS / BKH)), r1 = Math.min(BNY - 1, Math.floor((IH - OY) * SRS / BKH));
-  const R = TL.trailer;
-  for (const m of [...snowMachines, R]) {
-    const c = Math.cos(m.h), s = Math.sin(m.h), q = m === R ? [-1.6, 1.6] : [m.rect[0] - 0.2, m.rect[1] + 0.4]; let a = 1e9, b = 1e9, e = -1e9, f = -1e9;
-    for (const u of q) for (const v of [-1.1, 1.1]) for (const z of [0, 1.2]) { const p = P([m.x + u * c - v * s, m.y + u * s + v * c, z]); a = Math.min(a, p[0]); e = Math.max(e, p[0]); b = Math.min(b, p[1]); f = Math.max(f, p[1]); }
-    if (e > 0 && f > 0 && a < IW && b < IH) boxes.push([a, b, e, f]);
-  }
+  const c0 = Math.max(0, Math.floor(-OX * SRS / TLW)), c1 = Math.min(TNX - 1, Math.floor((IW - OX) * SRS / TLW)), r0 = Math.max(0, Math.floor(-OY * SRS / BKH)), r1 = Math.min(BNY - 1, Math.floor((IH - OY) * SRS / BKH));
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-    const k = r * TNX + c; if (!bkN[k]) continue;
-    const x = c * TLW, y = r * BKH, sx = OX + x / SRS, sy = OY + y / SRS, w = TLW / SRS, h = BKH / SRS;
-    if (!bkF[k] && !boxes.some(b => sx < b[2] && sx + w > b[0] && sy < b[3] && sy + h > b[1])) continue;
-    parts.push({ k: bkS[k] / (TH * SRS / 2) - 0.1 + (bkF[k] ? 0.6 : 0), bank: [x, y, sx, sy, w, h] });
+    const k = r * TNX + c; if (!bkN[k] || !bkF[k]) continue;
+    const x = c * TLW, y = r * BKH; parts.push({ k: bkS[k] / (TH * SRS / 2) + 0.5, bank: [x, y, TLW, BKH] });
+  }
+  const T = tractor, D = david, B = TL.blower;
+  for (const m of [...snowMachines, TL.trailer]) {
+    const w = m.wheels || [[-0.35, 0.9, 0, 0.12], [0.35, -0.9, 0, 0.12]]; let a = 9, b = -9, v = 0; for (const q of w) { a = Math.min(a, q[0]); b = Math.max(b, q[0]); v = Math.max(v, Math.abs(q[1]) + (q[3] || 0.12)); }
+    bankSkirt(parts, m, a - 0.3, b + 0.3, v);
+  }
+  if (T.rr === 'blower') bankSkirt(parts, T, -3.05, -2.3, 1.28); else if (D.rr === 'blower') bankSkirt(parts, D, -3.05 + REARD.david.boff, -2.3 + REARD.david.boff, 1.28); else if (!B.on) bankSkirt(parts, B, -3.05, -2.3, 1.28);
+}
+function bankSkirt(parts, m, u0, u1, hv) {
+  const c = Math.cos(m.h), s = Math.sin(m.h), q = [[u0, -hv], [u1, -hv], [u1, hv], [u0, hv]].map(([u, v]) => gpr(m.x + u * c - v * s, m.y + u * s + v * c));
+  const qa = Math.min(...q.map(p => p[0])), qb = Math.max(...q.map(p => p[0])), x0 = Math.max(6, Math.ceil(-OX * SRS), Math.floor(qa) - 4), x1 = Math.min(SCW - 7, Math.floor((IW - OX) * SRS), Math.ceil(qb) + 4);      // pari pikseliä yli, ettei reunaan jää paljaita viiruja
+  let sm = -1;                                                     // tasoitettu lumen korkeus: naapurisarakkeet eivät hypi
+  for (let px = x0; px <= x1; px++) {
+    const xc = Math.max(qa + 0.01, Math.min(qb - 0.01, px)); let yb = -1; for (let k = 0; k < 4; k++) { const a = q[k], b = q[(k + 1) % 4], lo = Math.min(a[0], b[0]), hi = Math.max(a[0], b[0]); if (xc < lo || xc > hi || hi - lo < 0.01) continue; yb = Math.max(yb, a[1] + (b[1] - a[1]) * (xc - a[0]) / (b[0] - a[0])); }
+    if (yb < 8 || yb > SCH - 24) continue;
+    const y0 = Math.round(yb); let h = 0; for (let d = -4; d <= 4; d += 2) h += Math.max(snH[(y0 + 1) * SCW + px + d], snH[(y0 + 3) * SCW + px + d]) / 5;
+    const up = Math.max(0, Math.min(4, (h - SNW.DEEP) / SNW.STEP)); sm = sm < 0 ? up : sm + (up - sm) * 0.3; if (sm < 0.6) continue;      // koneen edessä ei ole penkkaa
+    const g = px >> 2, f = (px & 3) / 4, e = f * f * (3 - 2 * f), n = hh(g + 7, 3) * (1 - e) + hh(g + 8, 3) * e;      // loivat, muutaman pikselin levyiset paakut
+    const y = Math.round(yb - sm * 0.8 - (n - 0.4) * 1.8);
+    parts.push({ k: yb / (TH * SRS / 2) + 1.1, bank: [px, y, 1, y0 + 3 - y], soft: true });
   }
 }
 
