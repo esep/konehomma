@@ -36,13 +36,14 @@ function snowMark(x0, y0, x1, y1) {                                // muuttunut 
   const a = Math.max(0, (x0 - 2) >> 5), b = Math.min(TNX - 1, (x1 + 8) >> 5), c = Math.max(0, (y0 - 8) >> 4), d = Math.min(TNY - 1, (y1 + 4) >> 4);
   for (let ty = c; ty <= d; ty++) for (let tx = a; tx <= b; tx++) { const k = ty * TNX + tx; if (!snDirty[k]) { snDirty[k] = 1; snDN++; } }
 }
+let bkCh = false;                                                  // muuttuiko penkkakuva: tasaisessa hangessa sitä ei tarvitse lähettää uudelleen
 function snowFlush() {
-  if (!snDN) return;
+  if (!snDN) return; bkCh = false;
   let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
   for (let ty = 0; ty < TNY; ty++) for (let tx = 0; tx < TNX; tx++) if (snDirty[ty * TNX + tx]) { snDirty[ty * TNX + tx] = 0; snowTile(tx, ty); x0 = Math.min(x0, tx); x1 = Math.max(x1, tx); y0 = Math.min(y0, ty); y1 = Math.max(y1, ty); }
   snDN = 0;
   x0 *= TLW; y0 *= TLH; const w = Math.min(SCW, (x1 + 1) * TLW) - x0, h = Math.min(SCH, (y1 + 1) * TLH) - y0;
-  for (const [cv2, g, d] of [[topC, topX, snowTop], [banksC, bctx, snowSide]])
+  for (const [cv2, g, d] of bkCh ? [[topC, topX, snowTop], [banksC, bctx, snowSide]] : [[topC, topX, snowTop]])
     if (!(ctx.glRaw && !/[?&]glraw=0\b/.test(location.search) && ctx.glRaw(cv2, d.data, SCW, x0, y0, w, h))) { g.putImageData(d, 0, 0, x0, y0, w, h); glDirty(cv2, x0, y0, w, h); }
 }
 /* Yhden ruudun kuva: sarake kerrallaan edestä taakse. Syvä lumi on tasossa 0, matalampi pinta painuu alas ja penkka nousee ylös, väliin jää lumen leikkauspinta.
@@ -79,7 +80,7 @@ function snowColor(i, px, py, h) {
 }
 function snowTile(tx, ty) {
   const X0 = tx * TLW, X1 = Math.min(SCW, X0 + TLW), Y0 = ty * TLH, Y1 = Math.min(SCH, Y0 + TLH), T = snowTop.data, S = snowSide.data, k0 = ty * (TLH / BKH) * TNX + tx;
-  for (let r = 0; r < TLH / BKH; r++) { const k = k0 + r * TNX; bkN[k] = 0; bkF[k] &= 2; bkS[k] = 0; }
+  for (let r = 0; r < TLH / BKH; r++) { const k = k0 + r * TNX; if (bkN[k]) bkCh = true; bkN[k] = 0; bkF[k] &= 2; bkS[k] = 0; }
   for (let px = X0; px < X1; px++) {
     let minY = Y1;
     for (let py = Math.min(SCH - 1, Y1 + 7); py >= Y0 - 3 && minY > Y0; py--) {
@@ -94,7 +95,7 @@ function snowTile(tx, ty) {
         else { const f = up ? SN_BFACE : edgeTone(px, y), m = up ? 0.95 + 0.1 * hh(px + 5, y + 9) : 1 - 0.025 * (y - top - 1); T[o] = f[0] * m; T[o + 1] = f[1] * m; T[o + 2] = f[2] * m; }
         T[o + 3] = 255;
         if (up) {
-          const a = shadeAt(y * SCW + px), k = (y >> 2) * TNX + tx; bkN[k]++; if (py > bkS[k]) bkS[k] = py; if (snB[y * SCW + px] & LK.BLD) bkF[k] |= 1;      // penkka seinän edessä
+          const a = shadeAt(y * SCW + px), k = (y >> 2) * TNX + tx; bkN[k]++; bkCh = true; if (py > bkS[k]) bkS[k] = py; if (snB[y * SCW + px] & LK.BLD) bkF[k] |= 1;      // penkka seinän edessä
           for (let q = 0; q < 3; q++) S[o + q] = T[o + q] * (1 - a) + SUNSH[q] * a; S[o + 3] = 255;      // sama varjo kuin maalla
         } else S[o + 3] = 0;
       }
@@ -191,7 +192,6 @@ function drawSparkles() {
   ctx.globalAlpha = 1;
 }
 const inSun = (x, y) => { const [px, py] = gpr(x, y), i = Math.floor(py) * SCW + Math.floor(px); return !(i >= 0 && i < SCW * SCH) || shadeAt(i) < 0.02; };      // auringossa vai rakennuksen varjossa
-const inSun2 = (px, py) => shadeAt(py * SCW + px) < 0.02;
 const boxHull = (m, ...a) => castHull(m, boxPts(...a));
 function winterShadows() {                                         // koneiden pitkät siniset varjot
   ctx.fillStyle = 'rgba(34,82,172,0.33)'; ctx.beginPath();
@@ -207,62 +207,30 @@ function winterShadows() {                                         // koneiden p
   ctx.fill();
 }
 
-/* penkat seinien, puiden ja koneiden kanssa samassa syvyysjärjestyksessä. Seinän ja puun edessä: 32×4-palat (bkF).
-   Koneen edessä: kapeat pystysarakkeet, jotka alkavat pyörien (tai lingon, levyn) alareunaa pitkin rosoisesti, joten rengas uppoaa pehmeästi lumeen eikä leikkaudu vaakasuoraan. */
+/* penkat seinien ja puiden kanssa samassa syvyysjärjestyksessä: 32×4-palat (bkF) piirretään niiden eteen */
 function bankParts(parts) {
   const c0 = Math.max(0, Math.floor(-OX * SRS / TLW)), c1 = Math.min(TNX - 1, Math.floor((IW - OX) * SRS / TLW)), r0 = Math.max(0, Math.floor(-OY * SRS / BKH)), r1 = Math.min(BNY - 1, Math.floor((IH - OY) * SRS / BKH));
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
     const k = r * TNX + c; if (!bkN[k] || !bkF[k]) continue;
-    const x = c * TLW, y = r * BKH; parts.push({ k: bkS[k] / (TH * SRS / 2) + 0.5, bank: [x, y, TLW, BKH] });
-  }
-  const T = tractor, D = david, B = TL.blower;
-  for (const m of [...snowMachines, TL.trailer]) {
-    const w = m.wheels || [[-0.35, 0.9, 0, 0.12], [0.35, -0.9, 0, 0.12]]; let a = 9, b = -9, v = 0; for (const q of w) { a = Math.min(a, q[0]); b = Math.max(b, q[0]); v = Math.max(v, Math.abs(q[1]) + (q[3] || 0.12)); }
-    bankSkirt(parts, m, a - 0.3, b + 0.3, v); wheelSkirts(parts, m, m.wheels || TRW);
-  }
-  if (T.rr === 'blower') bankSkirt(parts, T, -3.05, -2.3, 1.28); else if (D.rr === 'blower') bankSkirt(parts, D, -3.05 + REARD.david.boff, -2.3 + REARD.david.boff, 1.28); else if (!B.on) bankSkirt(parts, B, -3.05, -2.3, 1.28);
-}
-/* koskemattomassa lumessa jokainen rengas on alaosastaan uponnut: lumen pinta renkaan ulkokyljessä peittää sen. Syvyys tulee lumikentästä: hanki eniten, tie ja vanha renkaanjälki vähemmän, polanne ei yhtään */
-const WSINK = 0.27, wheelR = (m, w) => m === TL.trailer ? 0.42 : m === david ? (w[0] > 1 ? 0.44 : w[0] > 0 ? 0.32 : m.R) : m === tractor && w[0] > 0 ? 0.45 : m.R;
-const TRW = [[0, 0.97, 0, 0.1], [0, -0.97, 0, 0.1]];                // peräkärryn renkaat
-function selfShade(m, x, y) {                                      // onko maan piste koneen omassa varjossa (rungon laatikko valoa kohti)
-  const c = Math.cos(m.h), s = Math.sin(m.h), k = sunK(), w = m.wheels || [[0, 0.95]], L = m.wheels ? Math.max(...w.map(q => Math.abs(q[0]))) + 0.4 : 1.2, V = Math.max(...w.map(q => Math.abs(q[1])));
-  for (let z = 0.15; z < 1.25; z += 0.2) { const dx = x + 0.16 * k * z - m.x, dy = y - 0.45 * k * z - m.y; if (Math.abs(dx * c + dy * s) < L && Math.abs(-dx * s + dy * c) < V) return true; }
-  return false;
-}
-function wheelSink(m, w) {                                         // uppoama pelin yksiköissä
-  const c = Math.cos(m.h), s = Math.sin(m.h), at = (u, v) => gpr(m.x + u * c - v * s, m.y + u * s + v * c), [cx, cy] = at(w[0], w[1]), i = Math.floor(cy) * SCW + Math.floor(cx);
-  if (!(i > 8 * SCW && i < SCW * (SCH - 24)) || snB[i] & LK.VOID || (snK[i] & 3) === 1) return 0;
-  let h = 0; const a = Math.sign(w[1]) * ((w[3] || 0.12) + 0.3); for (const d of [-0.4, 0, 0.4]) h += snowDepth(m.x + (w[0] + d) * c - (w[1] + a) * s, m.y + (w[0] + d) * s + (w[1] + a) * c) / 3;      // renkaan vieressä, oman jäljen ulkopuolella
-  return Math.min(WSINK, wheelR(m, w) * 0.5) * Math.max(0, Math.min(1, (h - SNW.LOOSE) / (SNW.DEEP - SNW.LOOSE)));
-}
-function wheelSkirts(parts, m, wheels) {
-  for (const w of wheels) {
-    const R = wheelR(m, w), to = wheelSink(m, w); w.sk = w.sk === undefined || Math.abs(to - w.sk) > 1 ? to : w.sk + (to - w.sk) * 0.15; const sink = w.sk; if (sink < 0.04) continue;      // uppoaa ja nousee pehmeästi
-    const st = w[2] ? m.steer || 0 : 0, c = Math.cos(m.h), s = Math.sin(m.h), C = Math.cos(m.h + st), S = Math.sin(m.h + st), x = m.x + w[0] * c - w[1] * s, y = m.y + w[0] * s + w[1] * c, L = Math.sqrt(2 * R * sink) + 0.05, hw = (w[3] || 0.12) + 0.03;
-    const q = [[-L, -hw], [L, -hw], [L, hw], [-L, hw]].map(([u, v]) => gpr(x + u * C - v * S, y + u * S + v * C)), qa = Math.min(...q.map(p => p[0])), qb = Math.max(...q.map(p => p[0])), dark = selfShade(m, x + 0.35, y + 0.35), wk = x + y + 0.8 * R + 0.2 * Math.sign(w[1]) * (C - S) + 0.3;      // heti oman renkaan jälkeen, rungon ja lähempien renkaiden taakse
-    for (let px = Math.max(6, Math.floor(-OX * SRS), Math.floor(qa) - 1), x1 = Math.min(SCW - 7, Math.floor((IW - OX) * SRS), Math.ceil(qb) + 1); px <= x1; px++) {
-      const xc = Math.max(qa + 0.01, Math.min(qb - 0.01, px)); let yb = -1; for (let k = 0; k < 4; k++) { const a = q[k], b = q[(k + 1) % 4], lo = Math.min(a[0], b[0]), hi = Math.max(a[0], b[0]); if (xc < lo || xc > hi || hi - lo < 0.01) continue; yb = Math.max(yb, a[1] + (b[1] - a[1]) * (xc - a[0]) / (b[0] - a[0])); }
-      if (yb < 8 || yb > SCH - 24) continue;
-      const y0 = Math.round(yb), yt = Math.round(yb - sink * ZH * SRS - (hh((px >> 1) + 3, 9) - 0.5) * 0.9), n = y0 + 1 - yt; if (n < 1) continue;
-      parts.push({ k: wk, sink: [px, yt, n, y0 + 3], dark });      // pinta kopioidaan renkaan edestä
-    }
+    parts.push({ k: Math.round((bkS[k] / (TH * SRS / 2) + 0.5) * 2.5) / 2.5, bank: [c * TLW, r * BKH, TLW, BKH] });      // pyöristetty syvyys: vierekkäiset palat menevät samaan piirtoerään
   }
 }
-function bankSkirt(parts, m, u0, u1, hv) {
-  const c = Math.cos(m.h), s = Math.sin(m.h), q = [[u0, -hv], [u1, -hv], [u1, hv], [u0, hv]].map(([u, v]) => gpr(m.x + u * c - v * s, m.y + u * s + v * c));
-  const qa = Math.min(...q.map(p => p[0])), qb = Math.max(...q.map(p => p[0])), x0 = Math.max(6, Math.ceil(-OX * SRS), Math.floor(qa) - 4), x1 = Math.min(SCW - 7, Math.floor((IW - OX) * SRS), Math.ceil(qb) + 4);      // pari pikseliä yli, ettei reunaan jää paljaita viiruja
-  let sm = -1;                                                     // tasoitettu lumen korkeus: naapurisarakkeet eivät hypi
-  for (let px = x0; px <= x1; px++) {
-    const xc = Math.max(qa + 0.01, Math.min(qb - 0.01, px)); let yb = -1; for (let k = 0; k < 4; k++) { const a = q[k], b = q[(k + 1) % 4], lo = Math.min(a[0], b[0]), hi = Math.max(a[0], b[0]); if (xc < lo || xc > hi || hi - lo < 0.01) continue; yb = Math.max(yb, a[1] + (b[1] - a[1]) * (xc - a[0]) / (b[0] - a[0])); }
-    if (yb < 8 || yb > SCH - 24) continue;
-    const y0 = Math.round(yb); let h = 0; for (let d = -4; d <= 4; d += 2) h += Math.max(snH[(y0 + 1) * SCW + px + d], snH[(y0 + 3) * SCW + px + d]) / 5;
-    const up = Math.max(0, Math.min(4, (h - SNW.DEEP) / SNW.STEP)); sm = sm < 0 ? up : sm + (up - sm) * 0.3; if (sm < 0.6) continue;      // koneen edessä ei ole penkkaa
-    const g = px >> 2, f = (px & 3) / 4, e = f * f * (3 - 2 * f), n = hh(g + 7, 3) * (1 - e) + hh(g + 8, 3) * e;      // loivat, muutaman pikselin levyiset paakut
-    const y = Math.round(yb - sm * 0.8 - (n - 0.4) * 1.8);
-    parts.push({ k: yb / (TH * SRS / 2) + 1.1, bank: [px, y, 1, y0 + 3 - y], soft: true });
-  }
+/* renkaan uppoama: rengas leikataan lumen pinnan kohdalta (kit.wheel, p5.js), mitään ei maalata sen päälle -> maa, jälki ja varjo näkyvät ehjinä eikä piirtokutsuja tule lisää.
+   Syvyys lumikentästä: hanki eniten, tie ja vanha renkaanjälki vähemmän, polanne ei yhtään; penkassa lisäksi penkan korkeus renkaan katsojan puolella. */
+const WSINK = 0.27, SKC = new Map();
+function wheelSink(x, y, a, sd, R, hw) {                           // x, y = renkaan paikka, a = renkaan suunta, sd = kyljen puoli
+  const c = Math.cos(a), s = Math.sin(a), [cx, cy] = gpr(x, y), i = Math.floor(cy) * SCW + Math.floor(cx);
+  if (!(i > 8 * SCW && i < SCW * (SCH - 24)) || snB[i] & LK.VOID) return 0;
+  let flat = 0, bank = 0; const o = sd * (hw + 0.3);
+  if ((snK[i] & 3) !== 1) { let h = 0; for (const d of [-0.4, 0, 0.4]) h += snowDepth(x + d * c - o * s, y + d * s + o * c) / 3; flat = Math.min(WSINK, R * 0.5) * Math.max(0, Math.min(1, (h - SNW.LOOSE) / (SNW.DEEP - SNW.LOOSE))); }      // renkaan vieressä, oman jäljen ulkopuolella
+  for (const e of [0.15, 0.4, 0.65]) { let h = 0; for (const d of [-0.3, 0, 0.3]) h += snowDepth(x + d * c + e, y + d * s + e) / 3; bank = Math.max(bank, (h - SNW.DEEP) / SNW.STEP / (SRS * ZH) - e * TH / ZH * 0.5); }
+  return Math.min(R * 0.95, flat + bank);
 }
+function wheelCut(key, x, y, a, sd, R, hw) {                       // pehmennetty uppoama: rengas nousee ja laskee liukuen
+  if (scene !== 'snow' || summer || !snH) return 0;
+  const to = wheelSink(x, y, a, sd, R, hw), was = SKC.get(key), v = was === undefined ? to : was + (to - was) * 0.15; SKC.set(key, v); return v < 0.03 ? 0 : v;
+}
+const cutEdge = (x, y) => (hh(Math.floor(x * 6) + 5, Math.floor(y * 6) + 9) - 0.5) * 0.08;      // lumen reuna renkaassa ei ole viivasuora
 
 /* ---- seinään tarttuva lumi: pienet paakut, jotka kasvavat, valuvat ja putoavat ---- */
 const WS = [], WSN = 70;                             // WMASK: ikkunat, oviaukot, valot { f: 'x1'|'y1', pl, a0, a1, z0, z1 } (p6m.js); niihin ei tartu
