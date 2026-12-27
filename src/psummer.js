@@ -587,36 +587,49 @@ const BFLY = [['#ffe45c', '#d9b52e'], ['#ffffff', '#c9d2dc'], ['#ff9440', '#5a30
   pix(['aa...aa', 'aabdbaa', '.abdba.', '.ba.ab.'], { a, b, d: '#3a2c26' }), pix(['..aa.', '.aab.', '.dab.', '..d..'], { a, b, d: '#3a2c26' })]);      // siivet auki / ylhäällä
 const BUG = [pix(['d'], { d: '#2a2420' }), pix(['wd'], { d: '#2a2420', w: '#dfe8ee' }), pix(['yd'], { d: '#3a2a18', y: '#f0bc2c' })];
 const INSECTS = Array.from({ length: 24 }, (_, i) => ({ b: i < 9, c: i % (i < 9 ? 4 : 3), x: 0, y: 0, z: 1, h: 0, t: 0, st: 'fly', f: i * 1.7, cx: 0, cy: 0 }));
-function insectPlace(o, first) {                               // uusi hyönteinen ilmestyy ruudun ulkopuolelle ja lentelee kuvaan (kentän alussa minne vain)
-  for (let k = 0; k < 12; k++) {
+/* hyönteiset pysyvät ulkona: rakennusten ympärillä on väli, joka on leveämpi katsojan puolella (x1, y1), koska siellä ilmassa oleva hyönteinen näyttäisi muuten olevan oviaukon sisällä; e = lisäväli */
+const insectFree = (x, y, e) => { for (const f of footU) if (x > f[0] - 0.4 - e && x < f[2] + 1.5 + e && y > f[1] - 0.4 - e && y < f[3] + 1.5 + e) return false; return true; };
+function insectPlace(o, first) {                               // uusi hyönteinen ilmestyy ruudun ulkopuolelle ja lentelee kuvaan (kentän alussa minne vain ulos)
+  let ok = false;
+  for (let k = 0; k < 30 && !ok; k++) {
     const a = Math.random() * 6.283, r = first ? 2 + Math.random() * 14 : 12 + Math.random() * 10; o.x = active.x + Math.cos(a) * r; o.y = active.y + Math.sin(a) * r;
-    const q = P([o.x, o.y, 1]); if (!inBld(o.x, o.y) && (first || q[0] < -5 || q[0] > IW + 5 || q[1] < -5 || q[1] > IH + 5)) break;
+    const q = P([o.x, o.y, 1]); ok = insectFree(o.x, o.y, 0.8) && (first || q[0] < -5 || q[0] > IW + 5 || q[1] < -5 || q[1] > IH + 5);
   }
+  if (!ok) { o.st = 'wait'; o.x = active.x; o.y = active.y; return; }      // ei vapaata paikkaa: ei näy, yritetään uudelleen seuraavassa kehyksessä
   o.h = Math.atan2(active.y - o.y, active.x - o.x) + (Math.random() - 0.5) * 1.6; o.cx = o.x; o.cy = o.y; o.z = 0.5 + Math.random(); o.st = 'fly'; o.t = 2 + Math.random() * 6;
 }
 function insectReset() { for (const o of INSECTS) o.st = 'new'; }
 function insectStep(dt) {
   for (const o of INSECTS) {
     if (o.st === 'new') { insectPlace(o, true); continue; }
+    if (o.st === 'wait') { insectPlace(o, false); continue; }
     const dx = o.x - active.x, dy = o.y - active.y, d = Math.hypot(dx, dy); if (d > 24) { insectPlace(o, false); continue; }
     o.t -= dt; const scare = d < 2.4;
     if (o.b) {
       if (o.st === 'sit') { o.f += 3 * dt; if (scare || o.t <= 0) { o.st = 'fly'; o.t = 4 + Math.random() * 7; } continue; }                 // lepää ruohikossa
       o.f += 17 * dt; o.h += (Math.random() - 0.5) * 9 * dt; if (scare) o.h += wrapA(Math.atan2(dy, dx) - o.h) * Math.min(1, 6 * dt);
       const v = (scare ? 3.2 : 1.15) * dt, nx = o.x + Math.cos(o.h) * v, ny = o.y + Math.sin(o.h) * v;
-      if (inBld(nx, ny)) o.h += Math.PI * 0.6; else { o.x = nx; o.y = ny; }
+      if (!insectFree(nx, ny, 0)) o.h += Math.PI * 0.6; else { o.x = nx; o.y = ny; }
       const land = o.t <= 0, tz = land ? 0.12 : 0.95 + 0.4 * Math.sin(o.f * 0.21) + 0.12 * Math.sin(o.f); o.z += (tz - o.z) * Math.min(1, 3 * dt);
       if (land && o.z < 0.2) { if (o.x < riverEdge(o.y) - 0.3) { o.st = 'sit'; o.t = 1.5 + Math.random() * 4; } else o.t = 3; }
     } else {                                                   // kärpäset ja mehiläiset: nopeaa pyörimistä hitaasti ajelehtivan pisteen ympärillä
       o.f += dt; if (o.t <= 0) { o.h = Math.random() * 6.283; o.t = 1 + Math.random() * 3; }
-      const nx = o.cx + Math.cos(o.h) * 0.8 * dt, ny = o.cy + Math.sin(o.h) * 0.8 * dt; if (inBld(nx, ny)) o.h += 2; else { o.cx = nx; o.cy = ny; }
+      const nx = o.cx + Math.cos(o.h) * 0.8 * dt, ny = o.cy + Math.sin(o.h) * 0.8 * dt; if (!insectFree(nx, ny, 0.7)) o.h += 2; else { o.cx = nx; o.cy = ny; }
       o.x = o.cx + 0.5 * Math.sin(o.f * 3.1 + o.c) + 0.18 * Math.sin(o.f * 11.3); o.y = o.cy + 0.5 * Math.cos(o.f * 2.3) + 0.18 * Math.cos(o.f * 9.1 + o.c); o.z = 0.9 + 0.4 * Math.sin(o.f * 2.7 + o.c) + 0.12 * Math.sin(o.f * 13);
     }
   }
 }
+/* rakennuksen takana oleva hyönteinen jää seinän taakse: kuljetaan pisteestä katsojaa kohti ja katsotaan, osuuko seinään (takaseinät piirretään ennen muita osia, joten syvyysjärjestys ei riitä) */
+function behindHouse(x, y, z) {
+  for (const b of HB) {
+    const tx = b.x0 - x, ty = b.y0 - y, t0 = Math.max(tx, ty, 0), t1 = Math.min(b.x1 - x, b.y1 - y); if (t1 <= t0) continue;
+    const zt = z + t0 * TH / ZH; if (zt < wallTop(b, tx > ty ? 'x' : 'y', tx > ty ? y + t0 : x + t0) + 0.25) return true;
+  }
+  return false;
+}
 function insectParts(parts) {
   for (const o of INSECTS) {
-    if (o.st === 'new') continue; const q = P([o.x, o.y, o.z]); if (q[0] < -8 || q[0] > IW + 8 || q[1] < -8 || q[1] > IH + 8) continue;
+    if (o.st === 'new' || o.st === 'wait' || behindHouse(o.x, o.y, o.z)) continue; const q = P([o.x, o.y, o.z]); if (q[0] < -8 || q[0] > IW + 8 || q[1] < -8 || q[1] > IH + 8) continue;
     const spr = o.b ? BFLY[o.c][Math.sin(o.f) > -0.1 ? 0 : 1] : BUG[o.c]; parts.push({ k: o.x + o.y + 0.8 * o.z + 0.3, deco: { p: [o.x, o.y], z: o.z, spr, ax: spr.width >> 1, ay: spr.height >> 1, sc: 1 } });
   }
 }
