@@ -2,11 +2,11 @@
 /* ================= LUMEN SYVYYSKENTTÄ (Mikkolan talvi) =================
    Yksi totuus: snH = lumen syvyys pikseliä kohti (lumikerroksen tarkkuus). Kuva (topC, banksC), ajovastus, pito (snowAt), lingon ja levyn lumimäärä lasketaan siitä.
    Kesä ei käytä tätä: ruoho, leikkuujälki ja multa ovat entisellään (p6.js, psummer.js). */
-const SNW = { DEEP: 48, ROAD: 32, LOOSE: 20, PACK: 12, BARE: 10, CAP: 160, STEP: 16, SLOPE: 24, LUMP: 146, BIG: 440, KEEP: 1.35, GRAIN: 13 };     // syvyydet; KEEP = heitetty lumi on kuohkeampaa kuin koskematon; STEP = syvyys / yksi kuvapikseli; LUMP/BIG = yhden heitetyn paakun / kauhallisen osan lumimäärä
+const SNW = { DEEP: 48, ROAD: 41, LOOSE: 20, PACK: 12, BARE: 10, CAP: 160, STEP: 16, SLOPE: 24, LUMP: 146, BIG: 440, KEEP: 1.35, GRAIN: 13 };     // syvyydet; KEEP = heitetty lumi on kuohkeampaa kuin koskematon; STEP = syvyys / yksi kuvapikseli; LUMP/BIG = yhden heitetyn paakun / kauhallisen osan lumimäärä
 const LK = { VOID: 128, ROAD: 64, BLD: 32 };                       // snB: alaosa = pinnan sävy (0-5), ylhäällä: ei lunta, tie, rakennus
 let snH = null, snB = null, snK = null, snDirty = null, snDN = 0, bkN = null, bkF = null, bkS = null, snShade = null;     // snK: 0 irtolumi, 1 polanne (aurattu), 2 renkaan painama; + sävy << 2
 const TLW = 32, TLH = 16, TNX = Math.ceil(SCW / TLW), TNY = Math.ceil(SCH / TLH), BKH = 4, BNY = Math.ceil(SCH / BKH);
-const SN_BASE = [SN1, SN2, SN3, SND, SNL], SN_FACE = [178, 192, 214], SN_BFACE = [203, 212, 226], SN_LIT = [255, 251, 240], SN_SH = [214, 220, 229], SN_SH2 = [192, 203, 220], SUNSH = [34, 82, 172];
+const SN_BASE = [SN1, SN2, SN3, SND, SNL], SN_FACE = [178, 192, 214], SN_BFACE = [209, 216, 226], SN_LIT = [255, 251, 240], SN_SH = [219, 223, 228], SN_SH2 = [200, 208, 220], SUNSH = [34, 82, 172];
 const PACKC = [[190, 209, 232], [182, 203, 229], [197, 214, 235], [186, 206, 230], [177, 199, 227], [193, 211, 233], [184, 204, 229], [160, 184, 217]];     // polanteen juovat, viimeinen = renkaan painama
 
 function snowLayerInit(under) {
@@ -19,7 +19,9 @@ function snowLayerInit(under) {
     const n = hh(px, py), c = mikGround(x, y, n); G[o] = c[0]; G[o + 1] = c[1]; G[o + 2] = c[2]; G[o + 3] = 255;
     if (inBld(x, y)) { snB[i] = LK.VOID | LK.BLD; continue; }
     if (x > riverEdge(y)) { snB[i] = LK.VOID; continue; }
-    const pch = hh(Math.floor(x * 1.5) + 555, Math.floor(y * 1.5) + 77), road = x > 2 && x < MS - 2 && y > 2 && y < MS - 2 && mikRoad(mwx(y), mwy(x)) > 0.5;
+    const pch = hh(Math.floor(x * 1.5) + 555, Math.floor(y * 1.5) + 77);
+    const jx = (hh((px >> 3) + 71, (py >> 2) + 19) - 0.5) * 0.9 + (hh((px >> 1) + 9, py + 41) - 0.5) * 0.9, jy = (hh((px >> 3) + 23, (py >> 2) + 67) - 0.5) * 0.9 + (hh((px >> 1) + 57, py + 11) - 0.5) * 0.9;      // tien reuna hajoaa hankeen laikkuina ja rakeina, ei viivana
+    const road = x > 2 && x < MS - 2 && y > 2 && y < MS - 2 && mikRoad(mwx(y + jy), mwy(x + jx)) > 0.5;
     snB[i] = (n < 0.06 ? 3 : n > 0.955 ? 4 : pch < 0.33 ? 0 : pch < 0.66 ? 1 : 2) | (road ? LK.ROAD : 0);
   }
   for (const t of TREES) { const [px, py] = gpr(t.x, t.y); for (let r = Math.floor((py - 3) / BKH); r <= (py + 6) / BKH; r++) for (const d of [-3, 3]) { const k = r * TNX + Math.floor((px + d) / TLW); if (k >= 0 && k < bkF.length) bkF[k] = 2; } }     // puun tyvi: edessä oleva penkka peittää sen
@@ -47,7 +49,7 @@ function snowFlush() {
    T = maan kuva, S = vain koholla olevat pikselit (penkat), jotka piirretään myös koneiden ja seinien eteen. */
 const snTop = [0, 0, 0];
 /* reunan leikkauspinta: epätasaisia paakkuja kermanvaaleasta haaleaan siniharmaaseen, ei yhtenäistä viivaa */
-const SN_EDGE = [[238, 236, 230], [226, 228, 229], [213, 219, 227], [200, 209, 222]];
+const SN_EDGE = [[240, 238, 231], [231, 231, 229], [220, 224, 228], [207, 214, 223]];
 const edgeTone = (px, y) => { const a = hh((px >> 2) + 91, (y >> 1) + 13), n = hh(px + 5, y + 9); return SN_EDGE[Math.min(3, Math.floor(a * 3 + n * 1.2))]; };
 const snowDrop = (h, kind) => { const d = Math.round((SNW.DEEP - h) / SNW.STEP); return kind === 1 && d > 2 ? 2 : d; };      // pinnan korkeus kuvassa (pikseliä alas); polanne on aina samassa tasossa, kuluneenakin
 function snowColor(i, px, py, h) {
@@ -64,12 +66,15 @@ function snowColor(i, px, py, h) {
   }
   const H = (j, w) => j < 0 || j >= snH.length || snB[j] & LK.VOID ? w : snH[j];
   const l = H(i - 1, h) + H(i - 2, h) + H(i - 2 + SCW, h) + H(i - 2 - SCW, h), r = H(i + 1, h) + H(i + 2, h) + H(i + 2 + SCW, h) + H(i + 2 - SCW, h), u = H(i - SCW, h) + H(i - 2 * SCW, h), d = H(i + SCW, h) + H(i + 2 * SCW, h);
+  if (kind === 1 && Math.max(snH[i - 3] || 0, snH[i + 3] || 0, snH[i - 2 * SCW] || 0, snH[i + 2 * SCW] || 0) > SNW.LOOSE && hh((px >> 1) + 83, py + 29) < 0.38) {      // palteesta varissut lumi rikkoo polanteen reunaviivan
+    const e = SN_EDGE[(n * 3) | 0]; for (let q = 0; q < 3; q++) snTop[q] += (e[q] - snTop[q]) * 0.75;
+  }
   const bank = kind === 0 && h > SNW.DEEP + 6;
   if (bank) { const f = Math.min(0.75, (h - SNW.DEEP) / 50); for (let q = 0; q < 3; q++) snTop[q] += (SN_LIT[q] - snTop[q]) * f; }      // tuore lumi on puhtaampaa kuin hanki
   const sl = (r - l) * 0.28 + (d - u) * 0.3 + (n - 0.5) * 7;       // valo ylhäältä vasemmalta (kuten rakennuksilla)
   if (sl > 13) { const f = sl > 30 ? 0.65 : 0.4; for (let q = 0; q < 3; q++) snTop[q] += (SN_LIT[q] - snTop[q]) * f; }
   else if (sl < -15) { const t = sl < -38 ? SN_SH2 : SN_SH, f = kind === 1 ? 0.35 : 0.8; for (let q = 0; q < 3; q++) snTop[q] += (t[q] - snTop[q]) * f; }
-  if (Math.max(H(i - 2, h) - 22, H(i - 4, h) - 44, H(i - 7, h) - 74) > h) for (let q = 0; q < 3; q++) snTop[q] += (SUNSH[q] - snTop[q]) * (kind === 1 ? 0.09 : 0.13);      // penkan ja uran reunan oma varjo osuu oikealle
+  if (Math.max(H(i - 2, h) - 22, H(i - 4, h) - 44, H(i - 7, h) - 74) > h) for (let q = 0; q < 3; q++) snTop[q] += (SUNSH[q] - snTop[q]) * (kind === 1 ? 0.07 : 0.1);      // penkan ja uran reunan oma varjo osuu oikealle
 }
 function snowTile(tx, ty) {
   const X0 = tx * TLW, X1 = Math.min(SCW, X0 + TLW), Y0 = ty * TLH, Y1 = Math.min(SCH, Y0 + TLH), T = snowTop.data, S = snowSide.data, k0 = ty * (TLH / BKH) * TNX + tx;
@@ -113,6 +118,7 @@ function snowPress(cx, cy, h, u0, u1, v0, v1, mode) {
     const a = (px + 0.5 - SCW / 2) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), dx = (b - a) / 2 - cx, dy = (a + b) / 2 - cy, u = dx * c + dy * s, v = -dx * s + dy * c;
     if (u < u0 || u > U1) continue;
     const nz = mode ? 0 : (hh(px >> 2, py >> 1) - 0.5) * 0.2 + (hh(px, py) - 0.5) * 0.08, H = snH[i], kind = snK[i] & 3;
+    if (!mode && u < u0 + 0.35 * hh((px >> 2) + 5, (py >> 1) + 61) && kind !== 1) continue;      // uran alkupääkin on rosoinen
     if (u > u1 && v > v0 + nz && v < v1 + nz) continue;
     if (v < v0 + nz || v > v1 + nz) {
       if (mode || kind === 1) continue;
@@ -129,9 +135,9 @@ function snowPress(cx, cy, h, u0, u1, v0, v1, mode) {
   }
   if (hit) snowMark(x0, y0, x1, y1);
   if (mode === 0 && vol > 60) for (const sg of [-1, 1]) {           // reunaan jää matala, katkonainen valli
-    const e = sg < 0 ? v0 : v1, u = u0 + Math.random() * (u1 - u0), v = e + sg * (0.12 + Math.random() * 0.22), x = cx + u * c - v * s, y = cy + u * s + v * c, n = hh(Math.floor(x * 1.6) + 7, Math.floor(y * 1.6) + 3);
+    const e = sg < 0 ? v0 : v1, u = u0 + Math.random() * (u1 - u0), v = e + sg * (0.06 + Math.random() * Math.random() * 0.6), x = cx + u * c - v * s, y = cy + u * s + v * c, n = hh(Math.floor(x * 2.3) + 7, Math.floor(y * 2.3) + 3);
     if (n < 0.3 || snowDepth(x, y) <= SNW.LOOSE) continue;
-    const m = Math.min(vol * 0.12, EDG.BERM * n); vol -= m; snowAdd(x, y, m);
+    const m = Math.min(vol * 0.2, EDG.BERM * (n > 0.82 ? 2 : n)); vol -= m; snowAdd(x, y, m);
   }
   return vol;
 }
