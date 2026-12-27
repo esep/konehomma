@@ -27,7 +27,7 @@ function mikRoad(wx, wy) {
 const inPoly = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
 const SAND = [[742, -171], [776, -181], [820, -123], [773, -66], [719, -12], [657, 39], [667, 18], [680, -8], [693, -42], [688, -84], [680, -89], [738, -119]];   // the sand between the Halli and the road
 const YARD_N = [[464, 51], [508, -90], [597, -95], [616, -209], [749, -220], [840, -100], [840, 60], [464, 60]];
-const YARD_S = [[466, 77], [720, 16], [833, 19], [818, 326], [561, 359], [552, 453], [441, 423]];
+const YARD_S = [[402, 70], [466, 77], [720, 16], [833, 19], [818, 326], [561, 359], [552, 453], [394, 423]];      // länsireuna kahden koivun takana (Esko 27.12.)
 
 const MC = { RED: [190, 48, 40], YEL: [222, 166, 44], WHT: [240, 236, 226], PLINTH: [112, 104, 96], CONC: [178, 176, 170], METAL: [150, 152, 150], WOOD: [112, 80, 54], BROWN: [104, 66, 44], GLASS: [112, 150, 176], GLASSW: [255, 222, 140],
   RF_HALL: [168, 182, 178], RF_KUIV: [186, 190, 194], RF_LATO: [108, 114, 122], RF_NAV: [138, 144, 152], RF_TILE: [78, 82, 92], RF_BLK: [46, 46, 52], BRICK: [150, 62, 44] };
@@ -37,6 +37,7 @@ const sh = (c, k) => `rgb(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * 
 const pw = (pts, col, sc) => ({ w: pts, col, sc });      // sc = väri kesällä (jos eri)
 const only = (on, p) => { p.on = on; return p; };        // on: 'w' = vain talvella, 's' = vain kesällä (monikulmio, osa, hehku tai varjo)
 const MPARTS = [], MINT = [], footU = [], HB = [], SHAD = [], GLH = [], WGLOW = [], WMASK = [];   // WGLOW: ikkunoiden ja lamppujen pehmeät hehkut (piirretään p7.js:ssä valon tapaan kaiken päälle)
+const GHOUSE = {};        // kasvihuoneen mitat taimille (psummer.js)
 const XXMARK = 0;     // GLH: lasiseinät (kasvihuone): lumi pysähtyy niihin mutta ei tartu
 const TRAILER_START = { x: 0, y: 0, h: 0 }, BUCKET_START = { x: 0, y: 0, h: 0 };   // peräkärry ja kauha (ptool.js)
 
@@ -459,24 +460,26 @@ for (const o of SNOW_OBST) if (o.rot) { o.h = Math.PI / 2; delete o.rot; }
 /* ---- small glass greenhouse south of the Talo ---- */
 {
   const gx0 = gX(268), gx1 = gX(290), gy0 = gY(468), gy1 = gY(503), E = 1.7, Rg = 2.7, ym = (gy0 + gy1) / 2;
-  const GL = 'rgba(176,222,238,0.34)', GL2 = 'rgba(196,232,244,0.42)', FR = 'rgb(236,238,232)', polys = [];
+  const GL = 'rgba(176,222,238,0.34)', GL2 = 'rgba(196,232,244,0.42)', GLS = 'rgba(206,238,246,0.2)', FR = 'rgb(236,238,232)', back = [], beds = [], front = []; let polys = beds;      // kesällä taimet (psummer.js, GH) piirretään takalasien ja etulasien väliin
   footU.push([gx0, gy0, gx1, gy1]);
   // plants and a bench inside
   for (const yy of [gy0 + 1.0, ym + 0.5]) for (let i = 0; i < 4; i++) {
     const xa = gx0 + 0.5 + i * (gx1 - gx0 - 1) / 4, xb = xa + (gx1 - gx0 - 1) / 4 - 0.25, col = i % 2 ? [60, 130, 70] : [72, 150, 78];
     polys.push(pw([[xa, yy, 0.7], [xb, yy, 0.7], [xb, yy + 1.5, 0.7], [xa, yy + 1.5, 0.7]], sh([128, 94, 62], 1)));
-    polys.push(pw([[xa + 0.1, yy + 0.2, 1.15], [xb - 0.1, yy + 0.2, 1.15], [xb - 0.1, yy + 1.3, 1.15], [xa + 0.1, yy + 1.3, 1.15]], sh(col, 1)));
+    polys.push(only('w', pw([[xa + 0.1, yy + 0.2, 1.15], [xb - 0.1, yy + 0.2, 1.15], [xb - 0.1, yy + 1.3, 1.15], [xa + 0.1, yy + 1.3, 1.15]], sh(col, 1))));
     polys.push(pw([[xb, yy, 0], [xb, yy + 1.5, 0], [xb, yy + 1.5, 0.7], [xb, yy, 0.7]], sh([110, 80, 54], FACE.E)));
     polys.push(pw([[xa, yy + 1.5, 0], [xb, yy + 1.5, 0], [xb, yy + 1.5, 0.7], [xa, yy + 1.5, 0.7]], sh([110, 80, 54], FACE.S)));
   }
+  polys = back;
   // back glass first: north-west gable end, back slope
   polys.push(pw([[gx0, gy0, 0], [gx0, gy1, 0], [gx0, gy1, E], [gx0, ym, Rg], [gx0, gy0, E]], GL));
   polys.push(pw([[gx0, gy0, E], [gx1, gy0, E], [gx1, ym, Rg], [gx0, ym, Rg]], GL));
   polys.push(pw([[gx0, gy0, 0], [gx1, gy0, 0], [gx1, gy0, E], [gx0, gy0, E]], GL));
+  polys = front;
   // front glass: south gable end (x1), east wall (y1), front roof slope
-  polys.push(pw([[gx1, gy0, 0], [gx1, gy1, 0], [gx1, gy1, E], [gx1, ym, Rg], [gx1, gy0, E]], GL2));
-  polys.push(pw([[gx0, gy1, 0], [gx1, gy1, 0], [gx1, gy1, E], [gx0, gy1, E]], GL2));
-  polys.push(pw([[gx0, ym, Rg], [gx1, ym, Rg], [gx1, gy1, E], [gx0, gy1, E]], GL2));
+  polys.push(pw([[gx1, gy0, 0], [gx1, gy1, 0], [gx1, gy1, E], [gx1, ym, Rg], [gx1, gy0, E]], GL2, GLS));
+  polys.push(pw([[gx0, gy1, 0], [gx1, gy1, 0], [gx1, gy1, E], [gx0, gy1, E]], GL2, GLS));
+  polys.push(pw([[gx0, ym, Rg], [gx1, ym, Rg], [gx1, gy1, E], [gx0, gy1, E]], GL2, GLS));
   // frame: posts, eaves, ridge, glazing bars
   const bar = (a, b, w = 0.05) => polys.push(pw([[a[0] - w, a[1], a[2]], [a[0] + w, a[1], a[2]], [b[0] + w, b[1], b[2]], [b[0] - w, b[1], b[2]]], FR));
   const bary = (a, b, w = 0.05) => polys.push(pw([[a[0], a[1] - w, a[2]], [a[0], a[1] + w, a[2]], [b[0], b[1] + w, b[2]], [b[0], b[1] - w, b[2]]], FR));
@@ -488,7 +491,9 @@ for (const o of SNOW_OBST) if (o.rot) { o.h = Math.PI / 2; delete o.rot; }
   polys.push(pw([[gx0, ym - 0.06, Rg], [gx1, ym - 0.06, Rg], [gx1, ym + 0.06, Rg], [gx0, ym + 0.06, Rg]], FR));
   polys.push(pw([[gx1, gy0, 0], [gx1, gy1, 0], [gx1, gy1, 0.06], [gx1, gy0, 0.06]], FR));
   polys.push(pw([[gx0, gy1, 0], [gx1, gy1, 0], [gx1, gy1, 0.06], [gx0, gy1, 0.06]], FR));
-  MPARTS.push({ k: (gx0 + gx1) / 2 + gy1 + 0.5, wp: true, c: [(gx0 + gx1) / 2, ym, 1.2], rad: 6, polys });
+  const k = (gx0 + gx1) / 2 + gy1 + 0.5, part = (dk, on, polys) => MPARTS.push({ on, k: k + dk, wp: true, c: [(gx0 + gx1) / 2, ym, 1.2], rad: 6, polys });
+  part(0, 'w', [...beds, ...back]); part(0, 's', [...back, ...beds]); part(0.1, undefined, front);      // talvella pöydät himmeinä huurteisen takalasin läpi, kesällä kirkkaina sen edessä
+  Object.assign(GHOUSE, { x0: gx0, x1: gx1, y0: gy0, ym, k });
   SNOW_OBST.push({ x: (gx0 + gx1) / 2, y: ym, h: 0, rect: [-(gx1 - gx0) / 2, (gx1 - gx0) / 2, (gy1 - gy0) / 2] });
   GLH.push({ x0: gx0, y0: gy0, x1: gx1, y1: gy1, e: E, r: Rg, ax: 'x', glass: true });
 }

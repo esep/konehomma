@@ -189,6 +189,21 @@ const FLOWER = [['#e8364a', '#ffd23f'], ['#ffd23f', '#e07b1c'], ['#ffffff', '#ff
 const STRAWB = [0, 1, 2].map(v => pix([                       // mansikantaimi: kypsiä marjoja, raakileita ja kukka
   '....gg...ggg...', '.gg.gGg.gGgg.g.', 'gGggggGggggGggg', 'ggGgdgggGgdgGgg', '.ggagggWgggbgg.', 'ggaAaggYggbBbgg', 'gdaaagdggdbbbdg', '.ddadggcgddbdd.', '..ddgdcCcdgdd..', '....dd.c.dd....'],
   Object.assign({ g: '#3f8a34', G: '#62ad48', d: '#2b6427', W: '#ffffff', Y: '#ffd23f', a: '#d8232c', A: '#ff6a5e', b: '#d8232c', B: '#ff6a5e', c: '#d8232c', C: '#ff6a5e' }, [{}, { b: '#b9cf6e', B: '#dfe8a6' }, { c: '#f0a08c', C: '#ffd2c0', W: '#d8232c', Y: '#ff6a5e' }][v])));
+// kasvihuoneen taimet: lehtipensas tukikepin ympärillä ja sen päällä isot, selvästi erottuvat vihannekset (tomaatti punainen, kurkku vaaleanvihreä ja pitkä)
+const VEG = { t: ['.rrr.', 'rRRrr', 'rRrrr', 'rrrrD', '.rDD.'], o: ['.oo.', 'oOoo', 'oooo', '.oo.'], c: ['..k..', '.kck.', 'kcCck', 'kCCck', 'kCCck', 'kCcck', 'kCCck', 'kCCck', 'kCcck', 'kcCck', '.kck.', '..k..'], y: ['.Y.', 'YoY', '.Y.'] };
+const VEGP = { r: '#e3201c', R: '#ff8168', D: '#a81218', o: '#f0a030', O: '#ffd07a', c: '#6cc02c', C: '#b4ec62', k: '#1f5a1e', Y: '#ffd23f' };
+function vegPlant(seed, w, h, fruit) {                       // fruit: [laji, x, y]
+  const R = rng(seed), a = Array.from({ length: h }, () => Array(w).fill('.')), m = w >> 1, put = (x, y, c) => { if (x >= 0 && y >= 0 && x < w && y < h) a[y][x] = c; };
+  for (let y = 0; y < h; y++) put(m, y, 's');
+  for (let y = 2; y < h - 3; y++) for (let k = 0; k < 3; k++) {
+    const hw = (m - 1) * Math.min(1, 0.45 + y / 9, 0.5 + (h - 3 - y) / 7), x = Math.round(m + (R() * 2 - 1) * hw);
+    put(x, y, 'G'); put(x + 1, y, 'g'); put(x - 1, y + 1, 'g'); put(x, y + 1, 'g'); put(x + 1, y + 1, 'd');
+  }
+  for (const [f, x, y] of fruit) VEG[f].forEach((r, j) => [...r].forEach((c, i) => c !== '.' && put(x + i, y + j, c)));
+  return pix(a.map(r => r.join('')), Object.assign({ g: '#36802f', G: '#56a043', d: '#24592a', s: '#c9a56a' }, VEGP));
+}
+const TOMATO = [vegPlant(3, 19, 24, [['t', 2, 6], ['t', 11, 4], ['t', 7, 11], ['t', 13, 13], ['o', 2, 15]]), vegPlant(8, 19, 24, [['t', 8, 3], ['t', 1, 10], ['t', 12, 9], ['t', 6, 15], ['o', 13, 16]])];
+const CUCUMB = [vegPlant(5, 19, 34, [['c', 1, 5], ['c', 12, 8], ['y', 8, 3], ['c', 6, 16]]), vegPlant(12, 19, 34, [['c', 7, 3], ['c', 1, 13], ['c', 13, 14], ['y', 14, 7]])];
 const BLOOMS = [], SUM_OBST = [];                             // BLOOMS: kukkaspritet { x, y, z, s, sc, k, bed }
 {
   const ya = gY(527), xa = gX(145), xb = gX(203), sa = gX(160), sb = gX(176), TERRA = [176, 92, 56], WB = [120, 82, 50];
@@ -220,6 +235,10 @@ const BLOOMS = [], SUM_OBST = [];                             // BLOOMS: kukkasp
     SUM_OBST.push({ x: r.x, y: (r.y0 + r.y1) / 2, h: 0, rect: [-r.hw, r.hw, (r.y1 - r.y0) / 2] });
   }
   SUM_OBST.push({ x: BED.x, y: BED.y, h: 0, rect: [-BED.rx, BED.rx, BED.ry] });
+  // kasvihuone: takarivissä kurkut, eturivissä matalammat tomaatit
+  for (const [y, set, sc] of [[GHOUSE.y0 + 1.75, CUCUMB, 1], [GHOUSE.ym + 1.25, TOMATO, 1]]) for (let i = 0; i < 8; i++) {
+    const w = (GHOUSE.x1 - GHOUSE.x0 - 1) / 4, x = GHOUSE.x0 + 0.5 + (i >> 1) * w + (w - 0.25) * (i & 1 ? 0.76 : 0.24); BLOOMS.push({ x, y, z: 0.7, spr: set[i & 1], sc, k: GHOUSE.k + 0.01 + (x + y - GHOUSE.x0 - GHOUSE.y0) * 0.005 });
+  }
 }
 
 /* ---- vuodenajan vaihto: kummallakin kentällä on omat kerroksensa ja koneiden tilansa ---- */

@@ -423,6 +423,12 @@ async def tikan_koputus_kuuluu(pg):
       return{n:out.length,v:Math.max(0,...out.map(x=>x.gain.value))}}""")
     ok(r['n'] >= 2, f'koputus ei soi: {r}')
 
+@test('summer')
+async def nurmikko_koivujen_taakse_ja_kasvihuoneen_vihannekset(pg):
+    r = await pg.evaluate("""()=>{const G=__game,z=(wx,wy)=>G.zoneAt(G.gX(wy),G.gY(wx));G.active.x=G.gX(330);G.active.y=G.gY(500);T.run(1);G.render();const n=s=>G.BLOOMS.filter(b=>s.includes(b.spr)).length;
+      return{piha:[90,153,182,250,320].map(w=>z(408,w)),pelto:[90,153,182,250,320].map(w=>z(388,w)),pohjoinen:z(430,30),t:n(G.TOMATO),k:n(G.CUCUMB)}}""")
+    ok(set(r['piha']) == {5} and set(r['pelto']) == {6} and r['pohjoinen'] == 6, f'nurmikon länsiraja väärin: {r}'); ok(r['t'] == 8 and r['k'] == 8, f'vihannekset puuttuvat: {r}')
+
 def build_matches():
     """v2/index.html on rakennettu nykyisistä lähteistä (päivämäärää ei verrata)"""
     norm = lambda s: re.sub(r' · \d\d\.\d\d\.\d{4}', '', s)
