@@ -551,7 +551,7 @@ function drawStoneShadows() { for (const S of STONES) { if (S.only === 'c' || S.
 const TREES = [];
 {
   const R = rng(11), add = (X, Y, t, obst) => {
-    const sc = 0.8 + R() * 0.45; TREES.push({ x: X, y: Y, t, s: sc }); if (obst) SNOW_OBST.push({ x: X, y: Y, h: 0, rect: [-0.45, 0.45, 0.45] });
+    const sc = 0.8 + R() * 0.45; const T = { x: X, y: Y, t, s: sc }; TREES.push(T); if (obst) SNOW_OBST.push(T.ob = { x: X, y: Y, h: 0, rect: [-0.45, 0.45, 0.45] });
     if (t === 'b') { const H = 9 * sc; SHAD.push({ poly: [[X - 0.3, Y, 0], [X + 0.3, Y, 0], [X + 0.18, Y, H * 0.62], [X - 0.18, Y, H * 0.62]], al: 1 }); SHAD.push({ x: X, y: Y, rings: [[H * 0.5, 0.9 * sc], [H * 0.78, 1.5 * sc], [H, 0.8 * sc]], ao: false, al: 0.6 }); }
     else { const H = 9.4 * 1.05 * sc, k = 1.05 * sc; SHAD.push({ x: X, y: Y, rings: [[0, 1.9 * k], [H * 0.3, 1.35 * k], [H * 0.62, 0.7 * k]], tip: H, ao: false }); }
   };
@@ -587,7 +587,7 @@ let makeSpruce;
 const SPRUCE_V = (() => {                                // kuusi: ensin runko, sitten kaartuvat havuoksat kiehkuroina alhaalta ylös, taakse osoittavat ensin; neljä varianttia
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), mix = (h, k) => 'rgb(' + hex(h).map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join() + ')';
   const make = (seed, snow = true) => {
-    const c = document.createElement('canvas'); c.width = 100; c.height = 210; const g = c.getContext('2d'), R = rng(seed);
+    const { g, cut, done } = rigRec(100, 210, 207, 8), R = rng(seed);
     g.lineCap = 'round'; g.lineJoin = 'round';
     // runko: kapenee ylöspäin, valoisa vasen puoli, lumi tyvellä
     const tw = y => 1.0 + (y - 6) / 200 * 4.4;
@@ -597,6 +597,7 @@ const SPRUCE_V = (() => {                                // kuusi: ensin runko, 
     // tumma ydin, ettei oksien väleistä näy lunta (vain latvasta ensimmäiseen kiehkuraan asti)
     const N = 17 + (seed % 3), yb = 176 + (R() * 6 - 3), yt = 14 + R() * 4, lean = (R() - 0.5) * 3;
     g.fillStyle = '#173626'; g.beginPath(); g.moveTo(50 + lean * 0.3, yt - 4); g.lineTo(50 + 22, yb - 4); g.lineTo(50 - 22, yb - 4); g.closePath(); g.fill();
+    cut({ trunk: true });
     const GREENS = ['#2f6340', '#2c5f3d', '#346a44', '#2a5c3c'];
     for (let j = 0; j < N; j++) {                          // alin kiehkura ensin: ylemmät oksat peittävät alempia
       const f = j / (N - 1), y = yb - f * (yb - yt) + (R() - 0.5) * 3, Lmax = 47 * Math.pow(1 - f, 0.82) * (0.92 + R() * 0.16) + 5;
@@ -622,27 +623,30 @@ const SPRUCE_V = (() => {                                // kuusi: ensin runko, 
           for (let k = s0; k <= s1; k++) { const q = pts[k]; k === s0 ? g.moveTo(q[0], q[1] - q[2] * 0.5 - 0.5) : g.lineTo(q[0], q[1] - q[2] * 0.5 - 0.5); } g.stroke();
           g.fillStyle = '#dfe9f6'; const q = pts[s1]; g.fillRect(Math.round(q[0]) - 1, Math.round(q[1] - q[2] * 0.4), 3, 2);
         }
+        cut({ x: 50 + lean * f, y, side: Math.cos(o.a), flex: 0.75 + 0.5 * o.L / 50 });      // jokainen havuoksa kääntyy rungon liitoskohdasta
       }
     }
     g.strokeStyle = '#2a5a3a'; g.lineWidth = 3; g.beginPath(); g.moveTo(50 + lean, yt + 6); g.lineTo(50 + lean * 1.1, yt - 6); g.stroke();   // latvan kärki
     g.strokeStyle = '#173626'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(50 + lean * 1.1, yt - 6); g.lineTo(50 + lean * 1.1, yt - 11); g.stroke();
-    return c;
+    cut({ x: 50 + lean, y: yt + 6, flex: 1.2 });
+    return done();
   };
   makeSpruce = make; return [5, 17, 29, 41].map(s => make(s));
 })();
 const SPRUCE_L = SPRUCE_V[0];
 const spruceFor = t => SPRUCE_V[(Math.abs(Math.floor(t.x * 13.7 + t.y * 7.3)) % 4)];
 const BARE_L = (() => {                                 // (kesäpuut: psummer.js)
-  const c = document.createElement('canvas'); c.width = 130; c.height = 200; const g = c.getContext('2d'), R = rng(8);
-  const br = (x, y, a, l, w, d) => {
+  const { g, cut, done } = rigRec(130, 200, 198, 20), R = rng(8);
+  const br = (x, y, a, l, w, d, par) => {                 // par: oksa, johon tämä liittyy (undefined = runko itse)
     if (d < 0) return; const x2 = x + Math.cos(a) * l, y2 = y + Math.sin(a) * l;
     g.strokeStyle = '#4a3f38'; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
     g.strokeStyle = 'rgba(244,247,255,0.8)'; g.lineWidth = Math.max(1.5, w * 0.4); g.beginPath(); g.moveTo(x - w * 0.2, y - 1); g.lineTo(x2 - w * 0.2, y2 - 1); g.stroke();
+    const me = par === undefined ? (cut({ trunk: true }), -1) : cut({ par, x, y, side: Math.cos(a), flex: [1.1, 0.9, 0.65, 0.4][d] });
     const n = d > 1 ? 2 : 1 + (R() < 0.6 ? 1 : 0);
-    for (let i = 0; i < n; i++) br(x2, y2, a + (i ? 1 : -1) * (0.35 + R() * 0.35), l * (0.68 + R() * 0.12), Math.max(1.5, w * 0.68), d - 1);
+    for (let i = 0; i < n; i++) br(x2, y2, a + (i ? 1 : -1) * (0.35 + R() * 0.35), l * (0.68 + R() * 0.12), Math.max(1.5, w * 0.68), d - 1, me);
   };
-  br(65, 198, -Math.PI / 2, 52, 9, 4); br(65, 150, -Math.PI / 2 - 0.8, 36, 5, 3); br(65, 138, -Math.PI / 2 + 0.8, 36, 5, 3);
-  return c;
+  br(65, 198, -Math.PI / 2, 52, 9, 4); br(65, 150, -Math.PI / 2 - 0.8, 36, 5, 3, -1); br(65, 138, -Math.PI / 2 + 0.8, 36, 5, 3, -1);
+  return done();
 })();
 
 /* ---- the ground under the snow ---- */

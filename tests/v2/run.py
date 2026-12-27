@@ -323,6 +323,20 @@ async def kuva_palaa_kun_gl_katoaa(pg):
     n = await pg.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.drawImage(document.getElementById('cv'),0,0,64,64);const d=g.getImageData(0,0,64,64).data,s=new Set;for(let i=0;i<d.length;i+=4)s.add((d[i]>>4)+','+(d[i+1]>>4)+','+(d[i+2]>>4));r(s.size)}))")
     ok(n > 12, f'kuva jäi tyhjäksi ({n} sävyä)')
 
+@test('snow')
+async def puu_heilahtaa_osumasta(pg):
+    r = await pg.evaluate("""()=>{const G=__game,Q=G.quad,o={};T.run(.5);G.setActive(Q);const t=G.TREES.filter(t=>t.ob).find(t=>{for(let a=-2;a<9;a++)for(let b=-2;b<3;b++)if(Math.hypot(a,b)>1.5&&!G.foxFree(t.x+b,t.y+a))return 0;return 1});if(!t)return{ei:1};
+      Q.x=t.x;Q.y=t.y+7;Q.h=-Math.PI/2;Q.speed=0;T.keys({up:1});let mx=0,top=9,low=9,t0;for(let i=0;i<240;i++){G.update(1/60);if(G.treeSways(t)){t0=t0??G.time();const a=Math.abs(G.treeBend(t,1)),b=Math.abs(G.treeBend(t,.3)),u=G.time()-t0;mx=Math.max(mx,a);if(a>.05)top=Math.min(top,u);if(b>.05)low=Math.min(low,u);o.juuri=G.treeBend(t,0)}}
+      o.mx=mx;o.top=top;o.low=low;o.osumia=t.hits.length;o.muut=G.TREES.filter(q=>q!==t&&G.treeSways(q)).length;G.render();T.run(7);o.lepo=G.treeSways(t);G.render();return o}""")
+    ok(r.get('mx', 0) > 6 and r['juuri'] == 0 and r['low'] < r['top'], f'heilahdus ei etene juuresta latvaan: {r}')
+    ok(r['osumia'] <= 1 and r['muut'] == 0 and not r['lepo'], f'puuhun nojaava kone heiluttaa sitä koko ajan tai väärä puu heiluu: {r}')
+
+@test('summer')
+async def puun_oksat_ovat_omia_haarojaan(pg):
+    r = await pg.evaluate("""()=>{const G=__game,o={};for(const [n,c] of [['koivu',G.summerTree({t:'b',x:1,y:1})],['kuusi',G.spruceFor({x:1,y:1})],['paljas',G.BARE_L]]){const p=c.rig.pcs;o[n]=[p.filter(q=>q.trunk).length,p.filter(q=>!q.trunk).length,Math.max(...p.map(q=>q.lvl)),p.every((q,i)=>q.par<i)]}
+      const t=G.TREES.find(t=>t.ob);G.treeKick(t,1,0,4);G.active.x=t.x+3;G.active.y=t.y+3;for(let i=0;i<40;i++){G.update(1/60);G.render()}return o}""")
+    ok(all(v[0] == 1 and v[1] > 20 and v[3] for v in r.values()) and r['paljas'][2] >= 3 and r['koivu'][2] >= 1, f'oksat eivät ole omina haaroinaan: {r}')
+
 def build_matches():
     """v2/index.html on rakennettu nykyisistä lähteistä (päivämäärää ei verrata)"""
     norm = lambda s: re.sub(r' · \d\d\.\d\d\.\d{4}', '', s)

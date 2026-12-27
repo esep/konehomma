@@ -160,7 +160,7 @@ body.touch #musbtn.on{background:#5fd068;transform:translateY(4px);box-shadow:in
   </div>
   <div class="routebar" id="routebar" role="img" aria-label="Reittiä jäljellä"><i id="routefill"></i></div>
   <div class="hint" id="hint"></div>
-  <div class="ver">v2.77 · 27.12.2026</div>
+  <div class="ver">v2.78 · 27.12.2026</div>
   <button class="reset fsb" id="fsbtn" aria-label="Koko näyttö" hidden><svg viewBox="0 0 10 10"><path id="fsicon" d="M1 1H4V2.2H2.2V4H1ZM6 1H9V4H7.8V2.2H6ZM1 6H2.2V7.8H4V9H1ZM7.8 6H9V9H6V7.8H7.8Z"/></svg></button>
   <div class="ptime" id="ptime" hidden>Peliaika 00:00</div>
   <button class="reset" id="musbtn" aria-label="Musiikki" aria-pressed="false"><svg viewBox="0 0 10 10"><path d="M3 1L9 0V7A1.6 1.4 0 1 1 7.8 5.7V2.6L4.2 3.2V8.2A1.6 1.4 0 1 1 3 6.9Z"/></svg><i class="mk">M</i></button>
@@ -1206,7 +1206,7 @@ function drive(m, dt, on) {
       if (m === david && armHits(x, y, h, m.swing) && !armHits(prev[0], prev[1], prev[2], m.swing)) return true;   // nosturi osuu seinään
       return false; };
     if (!blocked(...prev) && blocked(m.x, m.y, m.h, m.steer)) {      // jo päällekkäin (esim. työkalun vaihto seinän vieressä): ei lukita, kone pääsee irti
-      const nx = m.x, ny = m.y, nh = m.h, ns = m.steer;
+      const nx = m.x, ny = m.y, nh = m.h, ns = m.steer; treeHit(m, sm);
       const tries = [[nx, prev[1], nh, ns], [prev[0], ny, nh, ns], [nx, ny, prev[2], prev[3]], [nx, prev[1], prev[2], prev[3]], [prev[0], ny, prev[2], prev[3]], [prev[0], prev[1], nh, ns]];
       const soft = summer && soilBlocks({ x: nx, y: ny, h: nh, steer: ns, art: m.art, rect: sm }, m);      // multakasa on pehmeä: ei kolahdusta
       let ok = false;
@@ -2271,6 +2271,81 @@ function drawPointer(m) {
   ctx.fillRect(x - 2, y - 5, 5, 5);
 }
 
+/* ================= PUIDEN HEILAHDUS ================= */
+// Puun kuva piirretään paloina (rigRec): runko sekä jokainen oksa omana palanaan, jolla on liitoskohta (x, y) ja vanhempi (par; -1 = runko).
+// Levossa piirretään yhtenäinen kuva (sama kuin palat päällekkäin). Kun kone osuu puuhun (treeHit), juuri pysyy paikallaan, taipuma etenee runkoa ylös
+// (TSW.UP) ja jokainen oksa kääntyy liitoskohtansa ympäri omalla viiveellään ja taajuudellaan, lapsioksat vanhempansa mukana (drawTreeSway).
+const TSW = { AMP: 25, UP: 0.32, OUT: 0.09, FT: 1.25, DT: 0.85, DB: 1.05, LAG: 0.17, FLAP: 0.14, LIFE: 6, VMIN: 0.45 };
+const rigSheet = document.createElement('canvas'); rigSheet.width = 512; rigSheet.height = 2048;
+const rigCtx = rigSheet.getContext('2d');
+function rigRec(w, h, yr, yt) {                             // yr = juuren y, yt = latvan y
+  const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const c = mk(), cg = c.getContext('2d'), s = mk(), g = s.getContext('2d'), pcs = [];
+  let bx = null, X = 0, Y = 0, rh = 0;
+  const see = (x0, y0, x1, y1) => { if (!bx) bx = [x0, y0, x1, y1]; else { bx[0] = Math.min(bx[0], x0); bx[1] = Math.min(bx[1], y0); bx[2] = Math.max(bx[2], x1); bx[3] = Math.max(bx[3], y1); } };
+  for (const [n, f] of [['moveTo', (x, y) => see(x - 6, y - 6, x + 6, y + 6)], ['lineTo', (x, y) => see(x - 6, y - 6, x + 6, y + 6)], ['fillRect', (x, y, a, b) => see(x - 1, y - 1, x + a + 1, y + b + 1)], ['ellipse', (x, y, a, b) => see(x - a - 1, y - b - 1, x + a + 1, y + b + 1)]]) { const o = g[n]; g[n] = function (...a) { f(...a); return o.apply(g, a); }; }
+  rigCtx.clearRect(0, 0, 512, 2048);
+  // cut: kaikki edellisen cutin jälkeen piirretty on yksi pala; o = { par, x, y (liitoskohta), side (-1…1, oksan suunta), flex }
+  const cut = o => {
+    if (!bx) return -1;
+    const x0 = Math.max(0, Math.floor(bx[0])), y0 = Math.max(0, Math.floor(bx[1])), W = Math.min(w, Math.ceil(bx[2])) - x0, H = Math.min(h, Math.ceil(bx[3])) - y0; bx = null;
+    if (W < 1 || H < 1) return -1;
+    if (X + W + 1 > 512) { X = 0; Y += rh + 1; rh = 0; }
+    rigCtx.drawImage(s, x0, y0, W, H, X, Y, W, H); cg.drawImage(s, x0, y0, W, H, x0, y0, W, H); g.clearRect(0, 0, w, h);
+    const i = pcs.length; pcs.push(Object.assign({ par: -1, side: 0, flex: 1, lvl: 0, ph: ((i * 0.618) % 1) }, o, { u: X, v: Y, x0, y0, w: W, h: H }));
+    if (pcs[i].par >= 0) pcs[i].lvl = pcs[pcs[i].par].lvl + 1;
+    X += W + 1; rh = Math.max(rh, H); return i;
+  };
+  const done = () => { const t = document.createElement('canvas'); t.width = 512; t.height = Math.min(2048, Y + rh + 1); t.getContext('2d').drawImage(rigSheet, 0, 0); c.rig = { sheet: t, pcs, yr, yt, m: new Float32Array(pcs.length * 3) }; return c; };
+  return { g, cut, done };
+}
+
+/* ----- osuma ----- */
+function treeKick(t, dx, dy, sp) {                          // (dx, dy) = työnnön suunta maailmassa
+  const L = t.hits || (t.hits = []), near = time - (t.touch ?? -9) < 0.25; t.touch = time;
+  if (near || sp < TSW.VMIN || L.length > 3) return;        // puuhun nojaava kone ei heiluta sitä uudelleen
+  const d = Math.hypot(dx, dy) || 1, lx = (dy - dx) / d / 1.415, a = 0.3 + 0.7 * Math.min(1, sp / 4);
+  L.push({ t: time, a, lat: Math.sign(lx || 1) * Math.max(0.4, Math.abs(lx)) });      // ruudulla poispäin ajettaessakin pieni sivuheilahdus
+}
+function treeTouch(body, dx, dy, sp) { for (const t of TREES) if (t.ob && Math.hypot(t.x - body.x, t.y - body.y) < 6 && hits(body, t.ob)) treeKick(t, dx, dy, sp); }
+function treeHit(m, sm) {                             // kone (tai sen peräkärry) yritti ajaa puuhun
+  const v = m.speed, dx = Math.cos(m.h) * v, dy = Math.sin(m.h) * v, sp = Math.abs(v);
+  treeTouch({ x: m.x, y: m.y, h: m.h, steer: m.steer, art: m.art, rect: sm }, dx, dy, sp);
+  const R = TL.trailer; if (R.own === m) treeTouch({ x: R.x, y: R.y, h: R.h, rect: [-1.45, 1.4, 1.15] }, dx, dy, sp);
+}
+function treeSways(t) {
+  const L = t.hits; if (!L || !L.length) return false;
+  for (let i = L.length - 1; i >= 0; i--) if (time - L[i].t > TSW.LIFE || L[i].t > time + 0.01) L.splice(i, 1);
+  return L.length > 0;
+}
+
+/* ----- piirto ----- */
+function treeBend(t, s) {                                   // rungon siirtymä korkeudella s (0 juuri, 1 latva): aalto lähtee juuresta
+  let d = 0; for (const k of t.hits) { const u = time - k.t - s * TSW.UP; if (u > 0) d += k.a * k.lat * Math.exp(-u / TSW.DT) * Math.sin(u * 6.283 * TSW.FT); }
+  return d * TSW.AMP * s * s;
+}
+function drawTreeSway(t, spr, x, y, sc) {
+  const { sheet, pcs, yr, yt, m } = spr.rig, H = yr - yt, sOf = Y => Math.max(0, (yr - Y) / H), slope = s => Math.atan((treeBend(t, s + 0.02) - treeBend(t, Math.max(0, s - 0.02))) / ((s < 0.02 ? s + 0.02 : 0.04) * H));
+  ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
+  for (let i = 0; i < pcs.length; i++) {
+    const p = pcs[i];
+    if (p.trunk) {                                          // runko: ohuet vaakaviipaleet, joten taipuma on jatkuva ja juuri paikallaan
+      for (let r = 0; r < p.h; r += 2) { const h = Math.min(2, p.h - r); ctx.drawImage(sheet, p.u, p.v + r, p.w, h, p.x0 + treeBend(t, sOf(p.y0 + r + 1)), p.y0 + r, p.w, h); }
+      continue;
+    }
+    const s = sOf(p.y), sl = slope(s); let a, px, py;
+    if (p.par < 0) { a = sl; px = p.x + treeBend(t, s); py = p.y; }
+    else { const q = p.par * 3, c = Math.cos(m[q]), n = Math.sin(m[q]); a = m[q] + sl - slope(sOf(pcs[p.par].y)); px = c * p.x - n * p.y + m[q + 1]; py = n * p.x + c * p.y + m[q + 2]; }
+    for (const k of t.hits) {                               // oksan oma heilunta alkaa, kun aalto ehtii liitoskohtaan: ensin se jää jälkeen, sitten huojuu omaan tahtiinsa
+      const u = time - k.t - s * TSW.UP - p.lvl * TSW.OUT; if (u > 0) a += k.a * p.flex * Math.exp(-u / TSW.DB) * Math.sin(u * 6.283 * (1.45 + 0.55 * p.ph)) * (p.side * TSW.FLAP - k.lat * TSW.LAG);
+    }
+    const c = Math.cos(a), n = Math.sin(a), tx = px - (c * p.x - n * p.y), ty = py - (n * p.x + c * p.y);
+    m[i * 3] = a; m[i * 3 + 1] = tx; m[i * 3 + 2] = ty;
+    ctx.save(); ctx.translate(tx, ty); ctx.rotate(a); ctx.drawImage(sheet, p.u, p.v, p.w, p.h, p.x0, p.y0, p.w, p.h); ctx.restore();
+  }
+  ctx.restore();
+}
+
 /* ================= MIKKOLA: map, buildings, road ================= */
 // the map picture is turned so the buildings line up with the world axes: x runs east-south-east, y runs south-south-west
 // (wx, wy) are map pixels in the turned frame: wx runs east-south-east, wy south-south-west. In the game x runs south-south-west (down-left on screen)
@@ -2823,7 +2898,7 @@ function drawStoneShadows() { for (const S of STONES) { if (S.only === 'c' || S.
 const TREES = [];
 {
   const R = rng(11), add = (X, Y, t, obst) => {
-    const sc = 0.8 + R() * 0.45; TREES.push({ x: X, y: Y, t, s: sc }); if (obst) SNOW_OBST.push({ x: X, y: Y, h: 0, rect: [-0.45, 0.45, 0.45] });
+    const sc = 0.8 + R() * 0.45; const T = { x: X, y: Y, t, s: sc }; TREES.push(T); if (obst) SNOW_OBST.push(T.ob = { x: X, y: Y, h: 0, rect: [-0.45, 0.45, 0.45] });
     if (t === 'b') { const H = 9 * sc; SHAD.push({ poly: [[X - 0.3, Y, 0], [X + 0.3, Y, 0], [X + 0.18, Y, H * 0.62], [X - 0.18, Y, H * 0.62]], al: 1 }); SHAD.push({ x: X, y: Y, rings: [[H * 0.5, 0.9 * sc], [H * 0.78, 1.5 * sc], [H, 0.8 * sc]], ao: false, al: 0.6 }); }
     else { const H = 9.4 * 1.05 * sc, k = 1.05 * sc; SHAD.push({ x: X, y: Y, rings: [[0, 1.9 * k], [H * 0.3, 1.35 * k], [H * 0.62, 0.7 * k]], tip: H, ao: false }); }
   };
@@ -2859,7 +2934,7 @@ let makeSpruce;
 const SPRUCE_V = (() => {                                // kuusi: ensin runko, sitten kaartuvat havuoksat kiehkuroina alhaalta ylös, taakse osoittavat ensin; neljä varianttia
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), mix = (h, k) => 'rgb(' + hex(h).map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join() + ')';
   const make = (seed, snow = true) => {
-    const c = document.createElement('canvas'); c.width = 100; c.height = 210; const g = c.getContext('2d'), R = rng(seed);
+    const { g, cut, done } = rigRec(100, 210, 207, 8), R = rng(seed);
     g.lineCap = 'round'; g.lineJoin = 'round';
     // runko: kapenee ylöspäin, valoisa vasen puoli, lumi tyvellä
     const tw = y => 1.0 + (y - 6) / 200 * 4.4;
@@ -2869,6 +2944,7 @@ const SPRUCE_V = (() => {                                // kuusi: ensin runko, 
     // tumma ydin, ettei oksien väleistä näy lunta (vain latvasta ensimmäiseen kiehkuraan asti)
     const N = 17 + (seed % 3), yb = 176 + (R() * 6 - 3), yt = 14 + R() * 4, lean = (R() - 0.5) * 3;
     g.fillStyle = '#173626'; g.beginPath(); g.moveTo(50 + lean * 0.3, yt - 4); g.lineTo(50 + 22, yb - 4); g.lineTo(50 - 22, yb - 4); g.closePath(); g.fill();
+    cut({ trunk: true });
     const GREENS = ['#2f6340', '#2c5f3d', '#346a44', '#2a5c3c'];
     for (let j = 0; j < N; j++) {                          // alin kiehkura ensin: ylemmät oksat peittävät alempia
       const f = j / (N - 1), y = yb - f * (yb - yt) + (R() - 0.5) * 3, Lmax = 47 * Math.pow(1 - f, 0.82) * (0.92 + R() * 0.16) + 5;
@@ -2894,27 +2970,30 @@ const SPRUCE_V = (() => {                                // kuusi: ensin runko, 
           for (let k = s0; k <= s1; k++) { const q = pts[k]; k === s0 ? g.moveTo(q[0], q[1] - q[2] * 0.5 - 0.5) : g.lineTo(q[0], q[1] - q[2] * 0.5 - 0.5); } g.stroke();
           g.fillStyle = '#dfe9f6'; const q = pts[s1]; g.fillRect(Math.round(q[0]) - 1, Math.round(q[1] - q[2] * 0.4), 3, 2);
         }
+        cut({ x: 50 + lean * f, y, side: Math.cos(o.a), flex: 0.75 + 0.5 * o.L / 50 });      // jokainen havuoksa kääntyy rungon liitoskohdasta
       }
     }
     g.strokeStyle = '#2a5a3a'; g.lineWidth = 3; g.beginPath(); g.moveTo(50 + lean, yt + 6); g.lineTo(50 + lean * 1.1, yt - 6); g.stroke();   // latvan kärki
     g.strokeStyle = '#173626'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(50 + lean * 1.1, yt - 6); g.lineTo(50 + lean * 1.1, yt - 11); g.stroke();
-    return c;
+    cut({ x: 50 + lean, y: yt + 6, flex: 1.2 });
+    return done();
   };
   makeSpruce = make; return [5, 17, 29, 41].map(s => make(s));
 })();
 const SPRUCE_L = SPRUCE_V[0];
 const spruceFor = t => SPRUCE_V[(Math.abs(Math.floor(t.x * 13.7 + t.y * 7.3)) % 4)];
 const BARE_L = (() => {                                 // (kesäpuut: psummer.js)
-  const c = document.createElement('canvas'); c.width = 130; c.height = 200; const g = c.getContext('2d'), R = rng(8);
-  const br = (x, y, a, l, w, d) => {
+  const { g, cut, done } = rigRec(130, 200, 198, 20), R = rng(8);
+  const br = (x, y, a, l, w, d, par) => {                 // par: oksa, johon tämä liittyy (undefined = runko itse)
     if (d < 0) return; const x2 = x + Math.cos(a) * l, y2 = y + Math.sin(a) * l;
     g.strokeStyle = '#4a3f38'; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
     g.strokeStyle = 'rgba(244,247,255,0.8)'; g.lineWidth = Math.max(1.5, w * 0.4); g.beginPath(); g.moveTo(x - w * 0.2, y - 1); g.lineTo(x2 - w * 0.2, y2 - 1); g.stroke();
+    const me = par === undefined ? (cut({ trunk: true }), -1) : cut({ par, x, y, side: Math.cos(a), flex: [1.1, 0.9, 0.65, 0.4][d] });
     const n = d > 1 ? 2 : 1 + (R() < 0.6 ? 1 : 0);
-    for (let i = 0; i < n; i++) br(x2, y2, a + (i ? 1 : -1) * (0.35 + R() * 0.35), l * (0.68 + R() * 0.12), Math.max(1.5, w * 0.68), d - 1);
+    for (let i = 0; i < n; i++) br(x2, y2, a + (i ? 1 : -1) * (0.35 + R() * 0.35), l * (0.68 + R() * 0.12), Math.max(1.5, w * 0.68), d - 1, me);
   };
-  br(65, 198, -Math.PI / 2, 52, 9, 4); br(65, 150, -Math.PI / 2 - 0.8, 36, 5, 3); br(65, 138, -Math.PI / 2 + 0.8, 36, 5, 3);
-  return c;
+  br(65, 198, -Math.PI / 2, 52, 9, 4); br(65, 150, -Math.PI / 2 - 0.8, 36, 5, 3, -1); br(65, 138, -Math.PI / 2 + 0.8, 36, 5, 3, -1);
+  return done();
 })();
 
 /* ---- the ground under the snow ---- */
@@ -3804,6 +3883,7 @@ function pushLoose(T, prev, dt) {
     }
     if (!ok) {                                                  // kärry/linko ei liiku (seinä takana): kone pysähtyy, ellei se vain ole jo sisällä ja peräänny
       const m0 = mtvRects(old, ob), l0 = m0 ? Math.hypot(m0[0], m0[1]) : 0;
+      treeTouch({ x: ob.x, y: ob.y, h: ob.h, rect: ob.rect.map((v, i) => v + (i === 0 ? -0.5 : 0.5)) }, mx, my, Math.abs(T.speed));      // työnnetty kärry tai linko osui puuhun
       T.wedge += 1.5 * dt; if (T.wedge > 1.2 && T === active) { T.wedge = 0; o.pass = T; }
       if (len > l0 + 0.001) { T.x = prev[0]; T.y = prev[1]; T.h = prev[2]; T.steer = prev[3]; T.speed = 0; return; }
     }
@@ -4477,21 +4557,32 @@ function drawRiver() {
 /* ---- kesäpuut ---- */
 const SPRUCE_S = [5, 17, 29, 41].map(s => makeSpruce(s, false));
 const BIRCH = [3, 14].map(seed => {
-  const c = document.createElement('canvas'); c.width = 130; c.height = 200; const g = c.getContext('2d'), R = rng(seed);
+  const { g, cut, done } = rigRec(130, 200, 198, 16), R = rng(seed);
   g.lineCap = 'round';
   const br = (x0, y0, x1, y1, w) => { g.strokeStyle = '#d9d6cc'; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
   g.fillStyle = '#e6e3da'; g.beginPath(); g.moveTo(59, 198); g.lineTo(71, 198); g.lineTo(67, 60); g.lineTo(63, 60); g.closePath(); g.fill();
   g.fillStyle = '#b9b5a8'; g.beginPath(); g.moveTo(66, 198); g.lineTo(71, 198); g.lineTo(67, 60); g.lineTo(65, 60); g.closePath(); g.fill();
-  br(65, 130, 38, 96, 4); br(65, 122, 94, 88, 4); br(65, 100, 46, 60, 3); br(65, 96, 86, 58, 3);
-  g.fillStyle = '#3a3630'; for (let i = 0; i < 15; i++) { const y = 80 + R() * 114, w = 3 + R() * 5; g.fillRect(Math.round(60 + R() * 6), Math.round(y), Math.round(w), 2); }
-  const blobs = []; for (let i = 0; i < 95; i++) { const a = R() * 6.283, r = Math.pow(R(), 0.6); blobs.push([65 + Math.cos(a) * r * 44, 72 + Math.sin(a) * r * 56, 11 + R() * 9]); }
-  g.fillStyle = '#4a8036'; g.beginPath(); g.ellipse(65, 74, 40, 52, 0, 0, 6.283); g.fill();        // yhtenäinen latvus lehtien alla
+  const MARKS = []; for (let i = 0; i < 15; i++) { const y = 80 + R() * 114, w = 3 + R() * 5; MARKS.push([60 + R() * 6, y, w]); }
+  g.fillStyle = '#3a3630'; for (const [x, y, w] of MARKS) g.fillRect(Math.round(x), Math.round(y), Math.round(w), 2);
+  cut({ trunk: true });
+  // neljä oksaa rungosta; lehvästö on lehtitupsuina, jotka liittyvät oman oksansa kärkeen (tai runkoon latvassa) ja heiluvat sen mukana
+  const LIMB = [[65, 130, 38, 96, 4], [65, 122, 94, 88, 4], [65, 100, 46, 60, 3], [65, 96, 86, 58, 3]].map(([x0, y0, x1, y1, w]) => { br(x0, y0, x1, y1, w); return { i: cut({ x: x0, y: y0, side: Math.sign(x1 - x0), flex: 0.7 }), x: x1, y: y1 }; });
+  LIMB.push({ i: -1, x: 65, y: 40 });
+  g.fillStyle = '#4a8036'; g.beginPath(); g.ellipse(65, 74, 40, 52, 0, 0, 6.283); g.fill(); cut({ x: 65, y: 110, flex: 0.3 });        // yhtenäinen latvus lehtien alla
+  const blobs = [], TUFT = new Map();
+  for (let i = 0; i < 95; i++) { const a = R() * 6.283, r = Math.pow(R(), 0.6); blobs.push([65 + Math.cos(a) * r * 44, 72 + Math.sin(a) * r * 56, 11 + R() * 9]); }
   blobs.sort((p, q) => p[1] - q[1]);
-  for (const [k, col] of [[0, '#3f7030'], [1, '#5b9440'], [2, '#7cb552']]) for (const [x, y, r] of blobs) {         // tumma alaosa, keskisävy, valoisa vasen yläreuna
-    g.fillStyle = col; g.beginPath(); g.ellipse(x - k * 2.5, y - k * 3 + (k ? 0 : 3), Math.max(2, r - k * 3.4), Math.max(2, r * 0.8 - k * 2.6), 0, 0, 6.283); g.fill();
+  for (const b of blobs) {
+    let L = LIMB[0]; for (const q of LIMB) if (Math.hypot(q.x - b[0], q.y - b[1]) < Math.hypot(L.x - b[0], L.y - b[1])) L = q;
+    const key = LIMB.indexOf(L) * 4 + (b[0] < L.x ? 0 : 1) + (b[1] < L.y ? 0 : 2); b[3] = key; if (!TUFT.has(key)) TUFT.set(key, { L, side: b[0] < L.x ? -1 : 1 });
   }
-  for (let i = 0; i < 420; i++) { const b = blobs[(R() * blobs.length) | 0], a = R() * 6.283, r = R() * b[2]; g.fillStyle = ['#8fc862', '#4a8036', '#6aa548'][i % 3]; g.fillRect(Math.round(b[0] + Math.cos(a) * r), Math.round(b[1] + Math.sin(a) * r * 0.8), 2, 2); }
-  return c;
+  const layer = f => { for (const [key, { L, side }] of TUFT) { f(key); cut({ par: L.i, x: L.x, y: L.y, side, flex: 0.8, ph: (key * 0.618) % 1 }); } };      // sama tupsu liikkuu joka kerroksessa samaan tahtiin
+  for (const [k, col] of [[0, '#3f7030'], [1, '#5b9440'], [2, '#7cb552']]) layer(key => { for (const [x, y, r, q] of blobs) if (q === key) {         // tumma alaosa, keskisävy, valoisa vasen yläreuna
+    g.fillStyle = col; g.beginPath(); g.ellipse(x - k * 2.5, y - k * 3 + (k ? 0 : 3), Math.max(2, r - k * 3.4), Math.max(2, r * 0.8 - k * 2.6), 0, 0, 6.283); g.fill();
+  } });
+  const leaves = []; for (let i = 0; i < 420; i++) { const b = blobs[(R() * blobs.length) | 0], a = R() * 6.283, r = R() * b[2]; leaves.push([Math.round(b[0] + Math.cos(a) * r), Math.round(b[1] + Math.sin(a) * r * 0.8), i % 3, b[3]]); }
+  layer(key => { for (const [x, y, c, q] of leaves) if (q === key) { g.fillStyle = ['#8fc862', '#4a8036', '#6aa548'][c]; g.fillRect(x, y, 2, 2); } });
+  return done();
 });
 const summerTree = t => t.t === 'b' ? BIRCH[Math.abs(Math.floor(t.x * 3.1)) % 2] : SPRUCE_S[Math.abs(Math.floor(t.x * 13.7 + t.y * 7.3)) % 4];
 
@@ -5914,7 +6005,7 @@ function render() {
     for (const t of TREES) {
       const q = P([t.x, t.y, 0]); if (q[0] < -50 || q[0] > IW + 50 || q[1] < -10 || q[1] > IH + 300) continue;
       const b = t.t === 'b';
-      { const spr = summer ? summerTree(t) : b ? BARE_L : spruceFor(t), sc = t.s * (b ? 1.0 : 1.05); parts.push({ k: depth([t.x, t.y, 0.2]), deco: { p: [t.x, t.y], spr, ax: spr.width * sc / 2, ay: (spr.height - 4) * sc, sc } }); }
+      { const spr = summer ? summerTree(t) : b ? BARE_L : spruceFor(t), sc = t.s * (b ? 1.0 : 1.05); parts.push({ k: depth([t.x, t.y, 0.2]), deco: { p: [t.x, t.y], spr, ax: spr.width * sc / 2, ay: (spr.height - 4) * sc, sc, sway: treeSways(t) ? t : null } }); }
     }
     for (const st of STONES) { if (st.only === 'g' || st.on === off) continue; const q = P([st.x, st.y, 0]); if (q[0] < -180 || q[0] > IW + 180 || q[1] < -120 || q[1] > IH + 120) continue; const s = stoneSprite(st, winter); parts.push({ k: st.x + st.y + 0.3, deco: { p: [st.x, st.y], spr: s.c, ax: s.ox, ay: s.oy, sc: 1 } }); }
     for (const list of [MINT, MPARTS]) for (const mp of list) {
@@ -6008,7 +6099,7 @@ function render() {
     }
     if (p.rock) { const q = P([p.rock.x, p.rock.y, p.rock.z]); ctx.drawImage(ROCKSPR[p.rock.s], q[0] - 12, q[1] - 13); continue; }
     if (p.sb) { const q = P(p.sb); ctx.drawImage(summer ? SOILB : SNOWB, q[0] - 4, q[1] - 6, 9, 7); continue; }
-    if (p.deco) { const q = P([p.deco.p[0], p.deco.p[1], p.deco.z || 0]); const sc = p.deco.sc || 1; ctx.drawImage(p.deco.spr, q[0] - p.deco.ax, q[1] - p.deco.ay, p.deco.spr.width * sc, p.deco.spr.height * sc); continue; }
+    if (p.deco) { const q = P([p.deco.p[0], p.deco.p[1], p.deco.z || 0]); const sc = p.deco.sc || 1; if (p.deco.sway) { drawTreeSway(p.deco.sway, p.deco.spr, q[0] - p.deco.ax, q[1] - p.deco.ay, sc); continue; } ctx.drawImage(p.deco.spr, q[0] - p.deco.ax, q[1] - p.deco.ay, p.deco.spr.width * sc, p.deco.spr.height * sc); continue; }
     if (p.ball) {
       const b = p.ball, q = P([b.x, b.y, b.z]);
       if (q[0] > -10 && q[1] > -10 && q[0] < IW + 10 && q[1] < IH + 10) {
@@ -6297,7 +6388,7 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { SPK, snowPacked, spk: () => spkN, snowDepth, snowAdd, WS, WMASK, WALLS: () => HB, snowSum: () => { let s = 0; for (let i = 0; i < snH.length; i++) s += snH[i]; return s; }, mow: (x, y) => { const [a, b] = gpr(x, y), k = Math.round(b) * SCW + Math.round(a); return [mowM[k], ...groundD.data.slice(k * 4, k * 4 + 3)]; }, MUS, musicToggle, engMuffle: () => engLP && [engLP.frequency.value, engDuck.gain.value], engine: () => curEng && { id: curEng.id, rate: curEng.rate, playing: curEng.now ? curEng.now.s.playbackRate.value : 0 }, SWIFTS, SWSND, murray, BANG, HORN, INSECTS, bumpReq: () => bumpReq, reino, CHIM, SOIL, BERRY, MULTA, PILES, get summer() { return summer; }, update, render, hits, reset, resetSnow, SF, BALL_MAX, audioState: () => AC && AC.state, get active() { return active; }, get started() { return started; }, get scene() { return scene; }, machines, dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, quad, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, get rocks() { return rocks; }, get balls() { return balls; }, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
+window.__game = { TSW, treeKick, treeBend, treeSways, summerTree, spruceFor, BARE_L, time: v => v === undefined ? time : (time = v), SPK, snowPacked, spk: () => spkN, snowDepth, snowAdd, WS, WMASK, WALLS: () => HB, snowSum: () => { let s = 0; for (let i = 0; i < snH.length; i++) s += snH[i]; return s; }, mow: (x, y) => { const [a, b] = gpr(x, y), k = Math.round(b) * SCW + Math.round(a); return [mowM[k], ...groundD.data.slice(k * 4, k * 4 + 3)]; }, MUS, musicToggle, engMuffle: () => engLP && [engLP.frequency.value, engDuck.gain.value], engine: () => curEng && { id: curEng.id, rate: curEng.rate, playing: curEng.now ? curEng.now.s.playbackRate.value : 0 }, SWIFTS, SWSND, murray, BANG, HORN, INSECTS, bumpReq: () => bumpReq, reino, CHIM, SOIL, BERRY, MULTA, PILES, get summer() { return summer; }, update, render, hits, reset, resetSnow, SF, BALL_MAX, audioState: () => AC && AC.state, get active() { return active; }, get started() { return started; }, get scene() { return scene; }, machines, dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, quad, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, get rocks() { return rocks; }, get balls() { return balls; }, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
 })();
 
 </script></body></html>

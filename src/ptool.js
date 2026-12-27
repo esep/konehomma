@@ -240,6 +240,7 @@ function pushLoose(T, prev, dt) {
     }
     if (!ok) {                                                  // kärry/linko ei liiku (seinä takana): kone pysähtyy, ellei se vain ole jo sisällä ja peräänny
       const m0 = mtvRects(old, ob), l0 = m0 ? Math.hypot(m0[0], m0[1]) : 0;
+      treeTouch({ x: ob.x, y: ob.y, h: ob.h, rect: ob.rect.map((v, i) => v + (i === 0 ? -0.5 : 0.5)) }, mx, my, Math.abs(T.speed));      // työnnetty kärry tai linko osui puuhun
       T.wedge += 1.5 * dt; if (T.wedge > 1.2 && T === active) { T.wedge = 0; o.pass = T; }
       if (len > l0 + 0.001) { T.x = prev[0]; T.y = prev[1]; T.h = prev[2]; T.steer = prev[3]; T.speed = 0; return; }
     }

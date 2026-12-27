@@ -154,21 +154,32 @@ function drawRiver() {
 /* ---- kesäpuut ---- */
 const SPRUCE_S = [5, 17, 29, 41].map(s => makeSpruce(s, false));
 const BIRCH = [3, 14].map(seed => {
-  const c = document.createElement('canvas'); c.width = 130; c.height = 200; const g = c.getContext('2d'), R = rng(seed);
+  const { g, cut, done } = rigRec(130, 200, 198, 16), R = rng(seed);
   g.lineCap = 'round';
   const br = (x0, y0, x1, y1, w) => { g.strokeStyle = '#d9d6cc'; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
   g.fillStyle = '#e6e3da'; g.beginPath(); g.moveTo(59, 198); g.lineTo(71, 198); g.lineTo(67, 60); g.lineTo(63, 60); g.closePath(); g.fill();
   g.fillStyle = '#b9b5a8'; g.beginPath(); g.moveTo(66, 198); g.lineTo(71, 198); g.lineTo(67, 60); g.lineTo(65, 60); g.closePath(); g.fill();
-  br(65, 130, 38, 96, 4); br(65, 122, 94, 88, 4); br(65, 100, 46, 60, 3); br(65, 96, 86, 58, 3);
-  g.fillStyle = '#3a3630'; for (let i = 0; i < 15; i++) { const y = 80 + R() * 114, w = 3 + R() * 5; g.fillRect(Math.round(60 + R() * 6), Math.round(y), Math.round(w), 2); }
-  const blobs = []; for (let i = 0; i < 95; i++) { const a = R() * 6.283, r = Math.pow(R(), 0.6); blobs.push([65 + Math.cos(a) * r * 44, 72 + Math.sin(a) * r * 56, 11 + R() * 9]); }
-  g.fillStyle = '#4a8036'; g.beginPath(); g.ellipse(65, 74, 40, 52, 0, 0, 6.283); g.fill();        // yhtenäinen latvus lehtien alla
+  const MARKS = []; for (let i = 0; i < 15; i++) { const y = 80 + R() * 114, w = 3 + R() * 5; MARKS.push([60 + R() * 6, y, w]); }
+  g.fillStyle = '#3a3630'; for (const [x, y, w] of MARKS) g.fillRect(Math.round(x), Math.round(y), Math.round(w), 2);
+  cut({ trunk: true });
+  // neljä oksaa rungosta; lehvästö on lehtitupsuina, jotka liittyvät oman oksansa kärkeen (tai runkoon latvassa) ja heiluvat sen mukana
+  const LIMB = [[65, 130, 38, 96, 4], [65, 122, 94, 88, 4], [65, 100, 46, 60, 3], [65, 96, 86, 58, 3]].map(([x0, y0, x1, y1, w]) => { br(x0, y0, x1, y1, w); return { i: cut({ x: x0, y: y0, side: Math.sign(x1 - x0), flex: 0.7 }), x: x1, y: y1 }; });
+  LIMB.push({ i: -1, x: 65, y: 40 });
+  g.fillStyle = '#4a8036'; g.beginPath(); g.ellipse(65, 74, 40, 52, 0, 0, 6.283); g.fill(); cut({ x: 65, y: 110, flex: 0.3 });        // yhtenäinen latvus lehtien alla
+  const blobs = [], TUFT = new Map();
+  for (let i = 0; i < 95; i++) { const a = R() * 6.283, r = Math.pow(R(), 0.6); blobs.push([65 + Math.cos(a) * r * 44, 72 + Math.sin(a) * r * 56, 11 + R() * 9]); }
   blobs.sort((p, q) => p[1] - q[1]);
-  for (const [k, col] of [[0, '#3f7030'], [1, '#5b9440'], [2, '#7cb552']]) for (const [x, y, r] of blobs) {         // tumma alaosa, keskisävy, valoisa vasen yläreuna
-    g.fillStyle = col; g.beginPath(); g.ellipse(x - k * 2.5, y - k * 3 + (k ? 0 : 3), Math.max(2, r - k * 3.4), Math.max(2, r * 0.8 - k * 2.6), 0, 0, 6.283); g.fill();
+  for (const b of blobs) {
+    let L = LIMB[0]; for (const q of LIMB) if (Math.hypot(q.x - b[0], q.y - b[1]) < Math.hypot(L.x - b[0], L.y - b[1])) L = q;
+    const key = LIMB.indexOf(L) * 4 + (b[0] < L.x ? 0 : 1) + (b[1] < L.y ? 0 : 2); b[3] = key; if (!TUFT.has(key)) TUFT.set(key, { L, side: b[0] < L.x ? -1 : 1 });
   }
-  for (let i = 0; i < 420; i++) { const b = blobs[(R() * blobs.length) | 0], a = R() * 6.283, r = R() * b[2]; g.fillStyle = ['#8fc862', '#4a8036', '#6aa548'][i % 3]; g.fillRect(Math.round(b[0] + Math.cos(a) * r), Math.round(b[1] + Math.sin(a) * r * 0.8), 2, 2); }
-  return c;
+  const layer = f => { for (const [key, { L, side }] of TUFT) { f(key); cut({ par: L.i, x: L.x, y: L.y, side, flex: 0.8, ph: (key * 0.618) % 1 }); } };      // sama tupsu liikkuu joka kerroksessa samaan tahtiin
+  for (const [k, col] of [[0, '#3f7030'], [1, '#5b9440'], [2, '#7cb552']]) layer(key => { for (const [x, y, r, q] of blobs) if (q === key) {         // tumma alaosa, keskisävy, valoisa vasen yläreuna
+    g.fillStyle = col; g.beginPath(); g.ellipse(x - k * 2.5, y - k * 3 + (k ? 0 : 3), Math.max(2, r - k * 3.4), Math.max(2, r * 0.8 - k * 2.6), 0, 0, 6.283); g.fill();
+  } });
+  const leaves = []; for (let i = 0; i < 420; i++) { const b = blobs[(R() * blobs.length) | 0], a = R() * 6.283, r = R() * b[2]; leaves.push([Math.round(b[0] + Math.cos(a) * r), Math.round(b[1] + Math.sin(a) * r * 0.8), i % 3, b[3]]); }
+  layer(key => { for (const [x, y, c, q] of leaves) if (q === key) { g.fillStyle = ['#8fc862', '#4a8036', '#6aa548'][c]; g.fillRect(x, y, 2, 2); } });
+  return done();
 });
 const summerTree = t => t.t === 'b' ? BIRCH[Math.abs(Math.floor(t.x * 3.1)) % 2] : SPRUCE_S[Math.abs(Math.floor(t.x * 13.7 + t.y * 7.3)) % 4];
 

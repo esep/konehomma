@@ -270,7 +270,7 @@ function drive(m, dt, on) {
       if (m === david && armHits(x, y, h, m.swing) && !armHits(prev[0], prev[1], prev[2], m.swing)) return true;   // nosturi osuu seinään
       return false; };
     if (!blocked(...prev) && blocked(m.x, m.y, m.h, m.steer)) {      // jo päällekkäin (esim. työkalun vaihto seinän vieressä): ei lukita, kone pääsee irti
-      const nx = m.x, ny = m.y, nh = m.h, ns = m.steer;
+      const nx = m.x, ny = m.y, nh = m.h, ns = m.steer; treeHit(m, sm);
       const tries = [[nx, prev[1], nh, ns], [prev[0], ny, nh, ns], [nx, ny, prev[2], prev[3]], [nx, prev[1], prev[2], prev[3]], [prev[0], ny, prev[2], prev[3]], [prev[0], prev[1], nh, ns]];
       const soft = summer && soilBlocks({ x: nx, y: ny, h: nh, steer: ns, art: m.art, rect: sm }, m);      // multakasa on pehmeä: ei kolahdusta
       let ok = false;
