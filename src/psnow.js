@@ -191,6 +191,7 @@ function drawSparkles() {
   ctx.globalAlpha = 1;
 }
 const inSun = (x, y) => { const [px, py] = gpr(x, y), i = Math.floor(py) * SCW + Math.floor(px); return !(i >= 0 && i < SCW * SCH) || shadeAt(i) < 0.02; };      // auringossa vai rakennuksen varjossa
+const inSun2 = (px, py) => shadeAt(py * SCW + px) < 0.02;
 const boxHull = (m, ...a) => castHull(m, boxPts(...a));
 function winterShadows() {                                         // koneiden pitkät siniset varjot
   ctx.fillStyle = 'rgba(34,82,172,0.33)'; ctx.beginPath();
@@ -217,9 +218,36 @@ function bankParts(parts) {
   const T = tractor, D = david, B = TL.blower;
   for (const m of [...snowMachines, TL.trailer]) {
     const w = m.wheels || [[-0.35, 0.9, 0, 0.12], [0.35, -0.9, 0, 0.12]]; let a = 9, b = -9, v = 0; for (const q of w) { a = Math.min(a, q[0]); b = Math.max(b, q[0]); v = Math.max(v, Math.abs(q[1]) + (q[3] || 0.12)); }
-    bankSkirt(parts, m, a - 0.3, b + 0.3, v);
+    bankSkirt(parts, m, a - 0.3, b + 0.3, v); wheelSkirts(parts, m, m.wheels || TRW);
   }
   if (T.rr === 'blower') bankSkirt(parts, T, -3.05, -2.3, 1.28); else if (D.rr === 'blower') bankSkirt(parts, D, -3.05 + REARD.david.boff, -2.3 + REARD.david.boff, 1.28); else if (!B.on) bankSkirt(parts, B, -3.05, -2.3, 1.28);
+}
+/* koskemattomassa lumessa jokainen rengas on alaosastaan uponnut: lumen pinta renkaan ulkokyljessä peittää sen. Syvyys tulee lumikentästä: hanki eniten, tie ja vanha renkaanjälki vähemmän, polanne ei yhtään */
+const WSINK = 0.27, wheelR = (m, w) => m === TL.trailer ? 0.42 : m === david ? (w[0] > 1 ? 0.44 : w[0] > 0 ? 0.32 : m.R) : m === tractor && w[0] > 0 ? 0.45 : m.R;
+const TRW = [[0, 0.97, 0, 0.1], [0, -0.97, 0, 0.1]];                // peräkärryn renkaat
+function selfShade(m, x, y) {                                      // onko maan piste koneen omassa varjossa (rungon laatikko valoa kohti)
+  const c = Math.cos(m.h), s = Math.sin(m.h), k = sunK(), w = m.wheels || [[0, 0.95]], L = m.wheels ? Math.max(...w.map(q => Math.abs(q[0]))) + 0.4 : 1.2, V = Math.max(...w.map(q => Math.abs(q[1])));
+  for (let z = 0.15; z < 1.25; z += 0.2) { const dx = x + 0.16 * k * z - m.x, dy = y - 0.45 * k * z - m.y; if (Math.abs(dx * c + dy * s) < L && Math.abs(-dx * s + dy * c) < V) return true; }
+  return false;
+}
+function wheelSink(m, w) {                                         // uppoama pelin yksiköissä
+  const c = Math.cos(m.h), s = Math.sin(m.h), at = (u, v) => gpr(m.x + u * c - v * s, m.y + u * s + v * c), [cx, cy] = at(w[0], w[1]), i = Math.floor(cy) * SCW + Math.floor(cx);
+  if (!(i > 8 * SCW && i < SCW * (SCH - 24)) || snB[i] & LK.VOID || (snK[i] & 3) === 1) return 0;
+  let h = 0; const a = Math.sign(w[1]) * ((w[3] || 0.12) + 0.3); for (const d of [-0.4, 0, 0.4]) h += snowDepth(m.x + (w[0] + d) * c - (w[1] + a) * s, m.y + (w[0] + d) * s + (w[1] + a) * c) / 3;      // renkaan vieressä, oman jäljen ulkopuolella
+  return Math.min(WSINK, wheelR(m, w) * 0.5) * Math.max(0, Math.min(1, (h - SNW.LOOSE) / (SNW.DEEP - SNW.LOOSE)));
+}
+function wheelSkirts(parts, m, wheels) {
+  for (const w of wheels) {
+    const R = wheelR(m, w), to = wheelSink(m, w); w.sk = w.sk === undefined || Math.abs(to - w.sk) > 1 ? to : w.sk + (to - w.sk) * 0.15; const sink = w.sk; if (sink < 0.04) continue;      // uppoaa ja nousee pehmeästi
+    const st = w[2] ? m.steer || 0 : 0, c = Math.cos(m.h), s = Math.sin(m.h), C = Math.cos(m.h + st), S = Math.sin(m.h + st), x = m.x + w[0] * c - w[1] * s, y = m.y + w[0] * s + w[1] * c, L = Math.sqrt(2 * R * sink) + 0.05, hw = (w[3] || 0.12) + 0.03;
+    const q = [[-L, -hw], [L, -hw], [L, hw], [-L, hw]].map(([u, v]) => gpr(x + u * C - v * S, y + u * S + v * C)), qa = Math.min(...q.map(p => p[0])), qb = Math.max(...q.map(p => p[0])), dark = selfShade(m, x + 0.35, y + 0.35), wk = x + y + 0.8 * R + 0.2 * Math.sign(w[1]) * (C - S) + 0.3;      // heti oman renkaan jälkeen, rungon ja lähempien renkaiden taakse
+    for (let px = Math.max(6, Math.floor(-OX * SRS), Math.floor(qa) - 1), x1 = Math.min(SCW - 7, Math.floor((IW - OX) * SRS), Math.ceil(qb) + 1); px <= x1; px++) {
+      const xc = Math.max(qa + 0.01, Math.min(qb - 0.01, px)); let yb = -1; for (let k = 0; k < 4; k++) { const a = q[k], b = q[(k + 1) % 4], lo = Math.min(a[0], b[0]), hi = Math.max(a[0], b[0]); if (xc < lo || xc > hi || hi - lo < 0.01) continue; yb = Math.max(yb, a[1] + (b[1] - a[1]) * (xc - a[0]) / (b[0] - a[0])); }
+      if (yb < 8 || yb > SCH - 24) continue;
+      const y0 = Math.round(yb), yt = Math.round(yb - sink * ZH * SRS - (hh((px >> 1) + 3, 9) - 0.5) * 0.9), n = y0 + 1 - yt; if (n < 1) continue;
+      parts.push({ k: wk, sink: [px, yt, n, y0 + 3], dark });      // pinta kopioidaan renkaan edestä
+    }
+  }
 }
 function bankSkirt(parts, m, u0, u1, hv) {
   const c = Math.cos(m.h), s = Math.sin(m.h), q = [[u0, -hv], [u1, -hv], [u1, hv], [u0, hv]].map(([u, v]) => gpr(m.x + u * c - v * s, m.y + u * s + v * c));

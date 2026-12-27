@@ -105,6 +105,13 @@ async def lumi_rengas_uppoaa_pehmeasti(pg):
     ok(r['hanki'] == 0 and r['penkka'] > 40 and r['lev'] == 1, f'lumi ei peitä renkaan juurta: {r}'); ok(r['tasan'] < 16, f'renkaaseen jää vaakaviiva: {r}')
 
 @test('snow')
+async def lumi_renkaat_uppoavat_auraamattomaan(pg):
+    r = await pg.evaluate("""()=>{const G=__game,X=G.gX(215),Y=G.gY(560),o={};T.run(.3);const up=m=>m.wheels.map(w=>+G.wheelSink(m,w).toFixed(3)),osat=()=>{const p=[];G.bankParts(p);return p.filter(q=>q.sink).length};
+      for(const [n,m] of [['fiat',G.tractor],['david',G.david],['quad',G.quad]]){G.setActive(m);m.x=X;m.y=Y;m.h=.5;m.speed=0;T.run(2);o[n]=up(m);for(let i=0;i<30;i++)G.render();o[n+'P']=osat();m.x=X+40}
+      const t=G.tractor;G.setActive(t);G.resetSnow();t.x=X;t.y=Y;t.h=0;t.speed=0;for(let i=0;i<30;i++)for(let k=-3;k<=3;k++)G.snowCut(X-3+i*.2,Y+k*.8,0,-.3,.3,-.6,.6,0);T.run(1);o.ura=up(t);return o}""")
+    ok(all(min(r[n]) > 0.12 and r[n + 'P'] > 20 for n in ('fiat', 'david', 'quad')), f'renkaat eivät uppoa hankeen: {r}'); ok(max(r['ura']) < 0.03, f'renkaat uppoavat auratulla: {r}')
+
+@test('snow')
 async def lumi_penkka_hidastaa_muttei_pysayta(pg):
     r = await pg.evaluate("""()=>{const G=__game,t=G.tractor,o={};G.render();const X=G.gX(195),Y=G.gY(560),aja=()=>{t.x=X;t.y=Y;t.h=0;t.speed=0;T.keys({up:1});T.run(3);const v=t.speed;T.keys();T.run(2);return v};G.actPress();T.run(.1);G.actRelease();T.run(2);
       o.hanki=aja();G.resetSnow();G.actPress();T.run(.1);G.actRelease();T.run(2);for(let u=2;u<14;u+=.15)for(let v=-1.6;v<=1.6;v+=.15)G.snowAdd(X+u,Y+v,500);o.syvyys=G.snowDepth(X+8,Y);o.penkka=aja();G.render();return o}""")
