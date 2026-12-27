@@ -48,3 +48,15 @@ Syy aiempaan hitauteen (GL 30 fps / lumi 10 fps): stencil-täytöt flushasivat (
 | snow smoke300 (+snow 2000) | 35.4 | 19.0 | 16.8 | 24 / 738 |
 
 GL pitää 60 fps kaikissa stressitapauksissa. Debug-kytkimet: `?glaa=0` (ei MSAA), `?gldirty=0`; lokirivillä fl/vt/up/st/tx = flushit, verteksit, uploadit, stencil-flushit, tekstuurivaihdot per kehys.
+
+## Uusi lumi (exp/rengaslumi), S21, 2026-12-27 (540x1004, dpr 3, 27 s ajot, `?go=snow&rec=1&auto=4&stop=27`)
+`auto=4` ajaa koskemattomassa hangessa samaa reittiä 9 s kerrallaan: linko, levy + linko, mönkijä. Keskiarvo sekunneista 5–27 ilman kohdan vaihtoa (s=10, s=19). flushit = draw-kutsujen erät/kehys.
+
+| versio | fps ka | hitain sekunti | flushit/kehys | hitaat >20 ms |
+|---|---|---|---|---|
+| v2.72 (vanha lumi) | 58.3 | 44.8 | 21 | 11 / 1447 |
+| v2.79 (main) | 58.4 | 50.9 | 38 | 40 / 1398 |
+| v2.81 (lumi maalattu renkaiden päälle) | 28.0 | 16.9 | 123 | 547 / 672 |
+| v2.82 (renkaat leikataan, 2 ajoa) | 59.7 | 59.7 | 22 | 11 / 1414 ja 10 / 1434 |
+
+v2.82:n hitaat kehykset osuvat vain käynnistykseen ja kohdan vaihtoon (lumen nollaus). Flushit pitää pysyä noin 20–25:ssä.
