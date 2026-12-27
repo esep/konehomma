@@ -160,7 +160,7 @@ body.touch #musbtn.on{background:#5fd068;transform:translateY(4px);box-shadow:in
   </div>
   <div class="routebar" id="routebar" role="img" aria-label="Reittiä jäljellä"><i id="routefill"></i></div>
   <div class="hint" id="hint"></div>
-  <div class="ver">v2.76 · 27.12.2026</div>
+  <div class="ver">v2.77 · 27.12.2026</div>
   <button class="reset fsb" id="fsbtn" aria-label="Koko näyttö" hidden><svg viewBox="0 0 10 10"><path id="fsicon" d="M1 1H4V2.2H2.2V4H1ZM6 1H9V4H7.8V2.2H6ZM1 6H2.2V7.8H4V9H1ZM7.8 6H9V9H6V7.8H7.8Z"/></svg></button>
   <div class="ptime" id="ptime" hidden>Peliaika 00:00</div>
   <button class="reset" id="musbtn" aria-label="Musiikki" aria-pressed="false"><svg viewBox="0 0 10 10"><path d="M3 1L9 0V7A1.6 1.4 0 1 1 7.8 5.7V2.6L4.2 3.2V8.2A1.6 1.4 0 1 1 3 6.9Z"/></svg><i class="mk">M</i></button>
@@ -3353,7 +3353,7 @@ function snowFlush() {
 }
 /* Yhden ruudun kuva: sarake kerrallaan edestä taakse. Syvä lumi on tasossa 0, matalampi pinta painuu alas ja penkka nousee ylös, väliin jää lumen leikkauspinta.
    T = maan kuva, S = vain koholla olevat pikselit (penkat), jotka piirretään myös koneiden ja seinien eteen. */
-const snTop = [0, 0, 0], ROADC = [158, 126, 90], ROADS = [232, 226, 214];      // tien hiekka ja sen päälle jäävä lumi
+const snTop = [0, 0, 0], ROADC = [158, 126, 90], ROADS = [232, 226, 214], ROADV = 0.17;      // tien hiekka ja sen päälle jäävä lumi; ROADV = kuinka paljon hiekka kuultaa auraamattoman lumen läpi (0,30 oli liikaa, 0 ei erotu)
 /* reunan leikkauspinta: epätasaisia paakkuja kermanvaaleasta haaleaan siniharmaaseen, ei yhtenäistä viivaa */
 const SN_EDGE = [[240, 238, 231], [231, 231, 229], [220, 224, 228], [207, 214, 223]];
 const edgeTone = (px, y) => { const a = hh((px >> 2) + 91, (y >> 1) + 13), n = hh(px + 5, y + 9); return SN_EDGE[Math.min(3, Math.floor(a * 3 + n * 1.2))]; };
@@ -3368,7 +3368,7 @@ function snowColor(i, px, py, h) {
     c = PACKC[k >> 2]; for (let q = 0; q < 3; q++) snTop[q] = bare ? G[o + q] * 0.5 + c[q] * 0.5 : c[q] * m;
   } else {
     c = SN_BASE[b & 7]; snTop[0] = c[0]; snTop[1] = c[1]; snTop[2] = c[2];
-    if (road && h <= SNW.ROAD) { const a = hh((px >> 2) + 13, (py >> 1) + 5) * 0.5 + n * 0.5, s = kind === 2 ? 0.62 : a < 0.22 ? 0.58 : a < 0.45 ? 0.4 : 0.27; for (let q = 0; q < 3; q++) snTop[q] += (ROADC[q] - snTop[q]) * s; }      // ohut lumi tiellä: hiekka kuultaa läpi
+    if (road && h <= SNW.ROAD) { const a = hh((px >> 2) + 13, (py >> 1) + 5) * 0.5 + n * 0.5, s = kind === 2 ? 0.5 : ROADV * (a < 0.22 ? 1.9 : a < 0.45 ? 1.35 : 0.9); for (let q = 0; q < 3; q++) snTop[q] += (ROADC[q] - snTop[q]) * s; }      // ohut lumi tiellä: hiekka kuultaa läpi
     else if (kind === 2) { snTop[0] = snTop[0] * 0.5 + 72; snTop[1] = snTop[1] * 0.5 + 84; snTop[2] = snTop[2] * 0.5 + 106; }
   }
   const H = (j, w) => j < 0 || j >= snH.length || snB[j] & LK.VOID ? w : snH[j];

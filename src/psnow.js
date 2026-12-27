@@ -47,7 +47,7 @@ function snowFlush() {
 }
 /* Yhden ruudun kuva: sarake kerrallaan edestä taakse. Syvä lumi on tasossa 0, matalampi pinta painuu alas ja penkka nousee ylös, väliin jää lumen leikkauspinta.
    T = maan kuva, S = vain koholla olevat pikselit (penkat), jotka piirretään myös koneiden ja seinien eteen. */
-const snTop = [0, 0, 0], ROADC = [158, 126, 90], ROADS = [232, 226, 214];      // tien hiekka ja sen päälle jäävä lumi
+const snTop = [0, 0, 0], ROADC = [158, 126, 90], ROADS = [232, 226, 214], ROADV = 0.17;      // tien hiekka ja sen päälle jäävä lumi; ROADV = kuinka paljon hiekka kuultaa auraamattoman lumen läpi (0,30 oli liikaa, 0 ei erotu)
 /* reunan leikkauspinta: epätasaisia paakkuja kermanvaaleasta haaleaan siniharmaaseen, ei yhtenäistä viivaa */
 const SN_EDGE = [[240, 238, 231], [231, 231, 229], [220, 224, 228], [207, 214, 223]];
 const edgeTone = (px, y) => { const a = hh((px >> 2) + 91, (y >> 1) + 13), n = hh(px + 5, y + 9); return SN_EDGE[Math.min(3, Math.floor(a * 3 + n * 1.2))]; };
@@ -62,7 +62,7 @@ function snowColor(i, px, py, h) {
     c = PACKC[k >> 2]; for (let q = 0; q < 3; q++) snTop[q] = bare ? G[o + q] * 0.5 + c[q] * 0.5 : c[q] * m;
   } else {
     c = SN_BASE[b & 7]; snTop[0] = c[0]; snTop[1] = c[1]; snTop[2] = c[2];
-    if (road && h <= SNW.ROAD) { const a = hh((px >> 2) + 13, (py >> 1) + 5) * 0.5 + n * 0.5, s = kind === 2 ? 0.62 : a < 0.22 ? 0.58 : a < 0.45 ? 0.4 : 0.27; for (let q = 0; q < 3; q++) snTop[q] += (ROADC[q] - snTop[q]) * s; }      // ohut lumi tiellä: hiekka kuultaa läpi
+    if (road && h <= SNW.ROAD) { const a = hh((px >> 2) + 13, (py >> 1) + 5) * 0.5 + n * 0.5, s = kind === 2 ? 0.5 : ROADV * (a < 0.22 ? 1.9 : a < 0.45 ? 1.35 : 0.9); for (let q = 0; q < 3; q++) snTop[q] += (ROADC[q] - snTop[q]) * s; }      // ohut lumi tiellä: hiekka kuultaa läpi
     else if (kind === 2) { snTop[0] = snTop[0] * 0.5 + 72; snTop[1] = snTop[1] * 0.5 + 84; snTop[2] = snTop[2] * 0.5 + 106; }
   }
   const H = (j, w) => j < 0 || j >= snH.length || snB[j] & LK.VOID ? w : snH[j];
