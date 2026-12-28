@@ -1,7 +1,7 @@
 /* ================= ASFALTTI (Tietyö): asfaltinlevitin, jyrä ja asfalttiasema ================= */
 // Levitin (kone 4) levittää hiekalle kuumaa asfalttia ajaessaan, kun perälevy on alhaalla ja suppilossa on massaa. Jyrä (kone 5) tiivistää sen tummaksi ja sileäksi.
 // Kuorma-auto ajaa aseman läpi: vanha kuorma häviää ja lava täyttyy asfaltilla. Kippaus levittimen keulan kohdalla täyttää suppilon, muualla asfaltti läjähtää maahan.
-const ASPH = { CAP: 60, AREA: 46, RAD: 0.2, W: 1.15, STEAM: 13, HEAT: 0.75 };      // CAP = kokkareita kuormassa, AREA = maailman neliöitä yhdellä kuormalla (n. 20 yksikköä tietä), W = perälevyn puolileveys
+const ASPH = { CAP: 130, AREA: 46, RAD: 0.13, W: 1.15, STEAM: 13, HEAT: 0.75 };      // CAP = kokkareita kuormassa, AREA = maailman neliöitä yhdellä kuormalla (n. 20 yksikköä tietä), W = perälevyn puolileveys
 const START_P = { x: 15, y: 9.4, h: 0 }, START_R5 = { x: 10.4, y: 9.4, h: 0 };
 const PAVC = { PK: [222, 58, 92], PK2: [242, 134, 156], PKD: [160, 36, 64], TEAL: [66, 132, 130], DRUM: [58, 58, 64], DRUM2: [72, 72, 79], OR: [244, 150, 36], YEL: [246, 190, 34], VEST: [240, 120, 34], HI: [236, 236, 170], PANT: [52, 74, 116], SKIN: [232, 184, 152], SILO: [206, 208, 206], SILO2: [182, 185, 185], GREEN: [30, 96, 70] };
 
@@ -38,7 +38,7 @@ function asphPaint(x, y, h, u0, u1, vm, to, test) {
   return fresh;
 }
 function asphBlob(x, y) {                                    // kokkare putosi maahan: pieni kuuma läikkä
-  const r = 0.34 + Math.random() * 0.14; if (asphPaint(x, y, 0, -r, r, r, 1, (u, v, n) => Math.hypot(u, v) < r * (0.8 + 0.2 * n))) puff(x, y, 0.15, 0, 0, 0.6, 3, 1.2, 0.3, 6, 0, 10);
+  const r = 0.24 + Math.random() * 0.12; if (asphPaint(x, y, 0, -r, r, r, 1, (u, v, n) => Math.hypot(u, v) < r * (0.8 + 0.2 * n))) puff(x, y, 0.15, 0, 0, 0.6, 3, 1.2, 0.3, 6, 0, 10);      // höyryä vain uudesta läikästä
 }
 
 /* ----- vaiheet ----- */
@@ -65,11 +65,11 @@ function plantStep(dt) {
     const drop = new Set(T.bed.filter(b => !b.asph)); if (drop.size) { T.bed = T.bed.filter(b => b.asph); balls = balls.filter(b => !drop.has(b)); rocks = rocks.filter(b => !drop.has(b)); }
     PLANT.n = ASPH.CAP - bedAsph();
   }
-  PLANT.under = under; PLANT.t = under && PLANT.n > 0 ? PLANT.t + 85 * dt : 0;
+  PLANT.under = under; PLANT.t = under && PLANT.n > 0 ? PLANT.t + 185 * dt : 0;
   while (PLANT.t >= 1 && PLANT.n > 0) {
     PLANT.t--; PLANT.n--; ballRoom();
     balls.push({ st: 'fall', asph: true, rad: ASPH.RAD, v: 4, x: PLANT.x + (Math.random() - 0.5) * 0.5, y: PLANT.y + (Math.random() - 0.5) * 0.5, z: 2.45, vx: c * T.speed, vy: s * T.speed, vz: -3 });
-    if (Math.random() < 0.25) puff(PLANT.x, PLANT.y, 1.7, (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.9, 0.5, 4, 1.4, 0.35, 6, 0, 13);
+    if (Math.random() < 0.12) puff(PLANT.x, PLANT.y, 1.7, (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.9, 0.5, 4, 1.4, 0.35, 6, 0, 13);
   }
 }
 function asphStep(dt) {
@@ -78,7 +78,7 @@ function asphStep(dt) {
   for (const b of balls) if (b.asph) {
     if (b.st === 'fall') {
       const dx = b.x - paver.x, dy = b.y - paver.y, lu = dx * pc + dy * ps, lv = -dx * ps + dy * pc, inH = lu > 0.4 && lu < 1.85 && Math.abs(lv) < 1.05;
-      if (b.vz < 0 && b.z < 1.05 && (b.to || inH && paver.load < 1)) { paver.load = Math.min(1, paver.load + 1 / ASPH.CAP); b.st = 'gone'; gone = true; rockSnd('small', 0.4); if (Math.random() < 0.3) puff(b.x, b.y, 1.1, 0, 0, 0.6, 3, 1.3, 0.32, 6, 0, 11); }
+      if (b.vz < 0 && b.z < 1.05 && (b.to || inH && paver.load < 1)) { paver.load = Math.min(1, paver.load + 1 / ASPH.CAP); b.st = 'gone'; gone = true; rockSnd('small', 0.4); if (Math.random() < 0.14) puff(b.x, b.y, 1.1, 0, 0, 0.6, 3, 1.3, 0.32, 6, 0, 11); }
     } else if (b.st === 'rest') { asphBlob(b.x, b.y); b.st = 'gone'; gone = true; }
   }
   if (gone) balls = balls.filter(b => b.st !== 'gone');
@@ -124,9 +124,9 @@ function drawHeat() {
 }
 
 /* ----- mallit ----- */
-const ASPHSPR = (() => { const c = document.createElement('canvas'); c.width = c.height = 11; const g = c.getContext('2d'), pal = ['#1e1d20', '#2c2b2f', '#3b3a3f', '#4d4b50', '#67646a'];
-  for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) { const dx = x - 5, dy = y - 5, r2 = dx * dx + dy * dy; if (r2 > 27) continue; const l = (-dx * 0.55 - dy * 0.85) / 5 + (hh(x + 31, y + 7) - 0.5) * 0.7; g.fillStyle = pal[r2 > 19 ? 0 : l > 0.75 ? 4 : l > 0.35 ? 3 : l > -0.2 ? 2 : 1]; g.fillRect(x, y, 1, 1); } return c; })();
-const HOPS = (() => { const o = [], R = rng(5); for (let k = 0; k < 3; k++) for (const u of [0.72, 0.98, 1.24, 1.5]) for (const v of k === 2 ? [-0.4, 0, 0.4] : [-0.66, -0.33, 0, 0.33, 0.66]) o.push([u + (R() - 0.5) * 0.1, v + (R() - 0.5) * 0.1, 0.62 + k * 0.15]); return o; })();
+const ASPHSPR = (() => { const c = document.createElement('canvas'); c.width = c.height = 7; const g = c.getContext('2d'), pal = ['#1e1d20', '#2c2b2f', '#3b3a3f', '#4d4b50', '#67646a'];
+  for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) { const dx = x - 3, dy = y - 3, r2 = dx * dx + dy * dy; if (r2 > 10) continue; const l = (-dx * 0.55 - dy * 0.85) / 3 + (hh(x + 31, y + 7) - 0.5) * 0.7; g.fillStyle = pal[r2 > 8 ? 0 : l > 0.75 ? 4 : l > 0.35 ? 3 : l > -0.2 ? 2 : 1]; g.fillRect(x, y, 1, 1); } return c; })();
+const HOPS = (() => { const o = [], R = rng(5); for (let k = 0; k < 4; k++) { const nu = 6 - (k > 2), nv = 9 - 2 * (k > 2); for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) o.push([1.08 + (i - (nu - 1) / 2) * 0.18 + (R() - 0.5) * 0.08, (j - (nv - 1) / 2) * 0.185 + (R() - 0.5) * 0.08, 0.58 + k * 0.14]); } return o; })();
 /* kuljettaja: huomioliivi ja kypärä; vain ajettavassa koneessa. (u, w) = istuin, gu/gw = ratti */
 function crewFig(K, parts, m, u, w, gu, gw, helm, bias) {
   if (active !== m) return; const { box, beam } = K, C = PAVC, sv = (a, b, sg) => sg > 0 ? [a, b] : [-b, -a], t = m.tracked ? m.turn / 0.85 : m.steer / m.maxSteer;
@@ -158,8 +158,9 @@ function buildPaver(parts) {
   for (const sg of [1, -1]) { box(-0.95, 0.42, ...sv(0.56, 0.96, sg), 0.52, 0.9, C.PK, 0.05); for (let i = 0; i < 4; i++) box(-0.3 + i * 0.15, -0.23 + i * 0.15, ...sv(0.96, 0.975, sg), 0.6, 0.82, C.PKD, 0.08); }
   // suppilo keulassa: lattia, kauempien seinien sisäpinnat, massa, lähemmät seinät
   const hp = [[0.5, -0.72, 0.5], [1.62, -0.72, 0.5], [1.62, 0.72, 0.5], [0.5, 0.72, 0.5]], ht = [[0.42, -1.05, 1.18], [1.78, -1.05, 1.0], [1.78, 1.05, 1.0], [0.42, 1.05, 1.18]], hk = depth(W(1.1, 0, 0.75)), h0 = parts.length;
-  box(0.5, 1.6, -0.62, 0.62, 0.3, 0.5, COL.DK2, -0.2);
-  plate(hp.map(p => W(...p)), [46, 40, 44]); parts[parts.length - 1].k = hk - 0.6;
+  box(0.5, 1.6, -0.62, 0.62, 0.3, 0.48, COL.DK2, -0.7);
+  plate(hp.map(p => W(...p)), [236, 66, 100]);      // punainen pohja: tyhjä suppilo erottuu heti (Esko 28.12.)
+  parts[parts.length - 1].k = hk - 0.6;
   for (let i = 0; i < 4; i++) {
     const j = (i + 1) % 4, a = hp[i], b = hp[j], out = Dv((a[0] + b[0]) / 2 - 1.06, (a[1] + b[1]) / 2, 0), far = !vis([out[0], out[1], 0]);
     plate([W(...a), W(...b), W(...ht[j]), W(...ht[i])], far ? C.PKD : i === 1 ? [255, 120, 150] : [250, 104, 136]); parts[parts.length - 1].k = far ? hk - 0.5 : hk + 0.55;

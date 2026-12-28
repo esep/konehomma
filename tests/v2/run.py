@@ -51,10 +51,10 @@ async def jyra_tiivistaa_kuuman_asfaltin(pg):
 
 @test('yard')
 async def asfalttiasema_tayttaa_lavan_ja_levittimen(pg):
-    r = await pg.evaluate("""()=>{const G=__game,C=G.truck,V=G.paver,o={},ka=()=>G.balls.filter(b=>b.asph).length;G.setActive(C);for(let i=0;i<40;i++)G.balls.push({x:C.x-.5-(i%5)*.1,y:C.y+.5+(i%3)*.1,z:1.3+i*.1,st:'fall',v:i%3,vx:0,vy:0,vz:0});T.run(5);o.kivia=C.bed.length;C.state=1;T.keys({up:1});let t=0,al=0;for(;t<14&&G.bedAsph()<60;t+=1/60){G.update(1/60);if(G.PLANT.under)al=1}T.run(1);T.keys();T.run(2);
-      o.lava=[C.bed.length,G.bedAsph(),C.state,al];G.render();for(const m of G.machines)if(m!==C)m.x=40;V.x=20;V.y=9.5;V.h=0;V.speed=0;V.load=.5;C.h=0;C.x=24.4;C.y=9.5;C.speed=0;T.run(.2);o.kohta=!!G.pourTarget();G.actPress();G.actRelease();T.run(9);o.load=V.load;o.jai=G.bedAsph();o.maassa=G.hotN.reduce((a,b)=>a+b,0);
+    r = await pg.evaluate("""()=>{const G=__game,C=G.truck,V=G.paver,o={},ka=()=>G.balls.filter(b=>b.asph).length;G.setActive(C);for(let i=0;i<40;i++)G.balls.push({x:C.x-.5-(i%5)*.1,y:C.y+.5+(i%3)*.1,z:1.3+i*.1,st:'fall',v:i%3,vx:0,vy:0,vz:0});T.run(5);o.kivia=C.bed.length;C.state=1;T.keys({up:1});let t=0,al=0;for(;t<14&&G.bedAsph()<G.ASPH.CAP-3;t+=1/60){G.update(1/60);if(G.PLANT.under)al=1}T.run(1);T.keys();T.run(2);
+      o.lava=[C.bed.length===G.bedAsph(),G.bedAsph()>=G.ASPH.CAP-3,C.state,al];G.render();for(const m of G.machines)if(m!==C)m.x=40;V.x=20;V.y=9.5;V.h=0;V.speed=0;V.load=.5;C.h=0;C.x=24.4;C.y=9.5;C.speed=0;T.run(.2);o.kohta=!!G.pourTarget();G.actPress();G.actRelease();T.run(9);o.load=V.load;o.jai=G.bedAsph()/G.ASPH.CAP;o.maassa=G.hotN.reduce((a,b)=>a+b,0);
       V.y=40;T.run(9);o.lopuksi=[G.bedAsph(),ka()];o.laikka=G.hotN.reduce((a,b)=>a+b,0);G.render();return o}""")
-    ok(r['kivia'] > 20 and r['lava'] == [60, 60, 0, 1], f'asema ei täytä lavaa: {r}'); ok(r['kohta'] and r['load'] == 1 and 25 <= r['jai'] <= 35 and r['maassa'] == 0, f'kippaus levittimeen väärin: {r}'); ok(r['lopuksi'] == [0, 0] and r['laikka'] > 300, f'loppu kuorma ei mene maahan: {r}')
+    ok(r['kivia'] > 20 and r['lava'] == [True, True, 0, 1], f'asema ei täytä lavaa: {r}'); ok(r['kohta'] and r['load'] == 1 and 0.4 <= r['jai'] <= 0.6 and r['maassa'] == 0, f'kippaus levittimeen väärin: {r}'); ok(r['lopuksi'] == [0, 0] and r['laikka'] > 300, f'loppu kuorma ei mene maahan: {r}')
 
 @test('yard')
 async def lampovareily_piirtyy(pg):

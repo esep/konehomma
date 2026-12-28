@@ -234,7 +234,7 @@ function render() {
     if (p.deco) { const q = P([p.deco.p[0], p.deco.p[1], p.deco.z || 0]); const sc = p.deco.sc || 1; if (p.deco.sway) { drawTreeSway(p.deco.sway, p.deco.spr, q[0] - p.deco.ax, q[1] - p.deco.ay, sc); continue; } if (p.deco.fa) ctx.globalAlpha = 1 - TSW.FADE * p.deco.fa; ctx.drawImage(p.deco.spr, q[0] - p.deco.ax, q[1] - p.deco.ay, p.deco.spr.width * sc, p.deco.spr.height * sc); ctx.globalAlpha = 1; continue; }
     if (p.ball) {
       const b = p.ball, q = P([b.x, b.y, b.z]);
-      if (b.asph) { ctx.drawImage(ASPHSPR, q[0] - 5, q[1] - 5); continue; }
+      if (b.asph) { ctx.drawImage(ASPHSPR, q[0] - 3, q[1] - 3); continue; }
       if (q[0] > -10 && q[1] > -10 && q[0] < IW + 10 && q[1] < IH + 10) {
         const H = b.z < BR - 0.01 ? holeAt(b.x, b.y) : null;
         if (H) {                                    // the near rim hides gravel deep in a hole
