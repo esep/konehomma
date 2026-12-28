@@ -439,6 +439,13 @@ async def puu_pihlaja_talvella(pg): pihlaja_ok(await pg.evaluate(PIHLAJA), False
 @test('summer')
 async def puu_pihlaja_kesalla(pg): pihlaja_ok(await pg.evaluate(PIHLAJA), True)
 
+@test('summer')
+async def puu_pihlajan_marjat_putoavat_suoraan(pg):
+    r = await pg.evaluate("""()=>{const G=__game,t=G.TREES.find(t=>t.t==='p');G.treeKick(t,1,0,4);const a=G.TBIT.map(b=>({b,x:b.x,y:b.y,z:b.z,m:b.c===1,t:0}));
+      for(let i=0;i<60*8;i++){G.update(1/60);for(const q of a)if(q.b.w<=0&&q.b.z>0)q.t+=1/60}
+      const M=a.filter(q=>q.m),L=a.filter(q=>!q.m),ka=l=>l.reduce((s,q)=>s+q.t,0)/l.length;return{n:M.length,sivuun:Math.max(...M.map(q=>Math.hypot(q.b.x-q.x,q.b.y-q.y))),lehti:Math.max(...L.map(q=>Math.hypot(q.b.x-q.x,q.b.y-q.y))),marja_s:ka(M),lehti_s:ka(L),maassa:M.every(q=>q.b.z===0)}}""")
+    ok(r['n'] > 5 and r['sivuun'] == 0 and r['lehti'] > 0.05 and r['marja_s'] < 0.6 * r['lehti_s'] and r['maassa'], f'marjat leijailevat: {r}'); print('     ', r)
+
 def build_matches():
     """v2/index.html on rakennettu nykyisistä lähteistä (päivämäärää ei verrata)"""
     norm = lambda s: re.sub(r' · \d\d\.\d\d\.\d{4}', '', s)

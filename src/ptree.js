@@ -72,14 +72,15 @@ function treeFadeStep(dt) {                                 // ajettavan koneen 
     t.fa = approach(t.fa || 0, cov ? 1 : 0, 4 * dt);
   }
 }
+const isBerry = b => b.kind === 'p' && b.c === 1;          // pihlajanmarja: putoaa suoraan, ei leijaile eikä pyöri (Esko 28.12.)
 function treeBitsStep(dt) {
   treeFadeStep(dt);
   for (let i = TBIT.length - 1; i >= 0; i--) {
     const b = TBIT[i]; if (b.w > 0) { b.w -= dt; continue; }
     if (b.rest > 0) { b.rest -= dt; if (b.rest <= 0) { TBIT[i] = TBIT[TBIT.length - 1]; TBIT.pop(); } continue; }
-    const snow = b.kind === 's', vt = snow ? 3 + b.sz : b.kind === 'n' ? 3 : 1.9;                      // lumi putoaa raskaasti, lehdet leijuvat
+    const snow = b.kind === 's', berry = isBerry(b), vt = berry ? 20 : snow ? 3 + b.sz : b.kind === 'n' ? 3 : 1.9;                      // lumi putoaa raskaasti, lehdet leijuvat
     b.vz = Math.max(-vt, b.vz - 9 * dt); b.z += b.vz * dt; b.ph += dt * 5;
-    if (!snow) { const k = Math.sin(b.ph) * (b.kind === 'n' ? 0.35 : 0.9) * dt; b.x -= k; b.y += k; }
+    if (!snow && !berry) { const k = Math.sin(b.ph) * (b.kind === 'n' ? 0.35 : 0.9) * dt; b.x -= k; b.y += k; }
     if (snow && b.sz > 1 && Math.random() < 1.6 * dt) puff(b.x, b.y, b.z, 0, 0, -0.8, 2.5, 0.8, 0.5, 1);         // hieno lumipöly jää leijumaan
     if (b.z > 0) continue;
     if (snow) { snowAdd(b.x, b.y, 14 * b.sz); TBIT[i] = TBIT[TBIT.length - 1]; TBIT.pop(); }              // pudonnut lumi jää maahan
@@ -92,6 +93,7 @@ function drawTreeBit(b) {
   const c = TBCOL[b.kind], z = b.sz;
   if (b.kind === 's') { ctx.fillStyle = '#a9bedd'; ctx.fillRect(q[0], q[1] + 1, z, z); ctx.fillStyle = c[b.c % 3]; ctx.fillRect(q[0], q[1], z, z > 2 ? z - 1 : z); return; }      // paakku: varjopuoli alla, erottuu hangestakin
   if (b.rest > 0 && b.rest < 1.5) ctx.globalAlpha = b.rest / 1.5;
+  if (isBerry(b)) { ctx.fillStyle = TBCOL.p[1]; ctx.fillRect(q[0], q[1], 2, 2); ctx.globalAlpha = 1; return; }
   const turn = b.z > 0 && Math.sin(b.ph * 1.7) > 0; ctx.fillStyle = c[b.c]; ctx.fillRect(q[0], q[1], turn ? z : z + 1, turn ? z + 1 : z);      // lehti pyörii pudotessaan
   ctx.globalAlpha = 1;
 }
