@@ -347,7 +347,7 @@ function setScene(s0) {                             // 'yard', 'snow' (Mikkolan 
   if (s === scene && (s !== 'snow' || su === summer)) return;
   for (const k in keys) keys[k] = 0;
   if (MUS.on) { MUS.on = false; musicBtn(); }
-  { const my = s === 'snow' ? MSY : 60; M = s === 'snow' ? MS : 60; GW = (M + my) * TW / 2; GH = (M + my) * TH / 2; GOX = M * TW / 2; }           // the Mikkola world is twice as wide as the pit
+  { const my = s === 'snow' ? MSY : YM; M = s === 'snow' ? MS : YM; GW = (M + my) * TW / 2; GH = (M + my) * TH / 2; GOX = M * TW / 2; }           // the Mikkola world is twice as wide as the pit
   if (s === 'snow') { if (scene === 'yard') lastYard = active; scene = 'snow'; setSeason(su); setActive(su ? reino : tractor); }      // kesällä aloitetaan Reinolla
   else { scene = 'yard'; setActive(machines.includes(lastYard) ? lastYard : loader); }
   const sn = scene === 'snow';

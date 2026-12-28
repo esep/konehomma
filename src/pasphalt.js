@@ -2,11 +2,11 @@
 // Levitin (kone 4) levittää hiekalle kuumaa asfalttia ajaessaan, kun perälevy on alhaalla ja suppilossa on massaa. Jyrä (kone 5) tiivistää sen tummaksi ja sileäksi.
 // Kuorma-auto ajaa aseman läpi: vanha kuorma häviää ja lava täyttyy asfaltilla. Kippaus levittimen keulan kohdalla täyttää suppilon, muualla asfaltti läjähtää maahan.
 const ASPH = { CAP: 130, AREA: 46, RAD: 0.13, W: 1.15, STEAM: 13, HEAT: 0.75 };      // CAP = kokkareita kuormassa, AREA = maailman neliöitä yhdellä kuormalla (n. 20 yksikköä tietä), W = perälevyn puolileveys
-const START_P = { x: 15, y: 9.4, h: 0 }, START_R5 = { x: 10.4, y: 9.4, h: 0 };
+const START_P = { x: 15 + YS, y: 9.4 + YS, h: 0 }, START_R5 = { x: 10.4 + YS, y: 9.4 + YS, h: 0 };
 const PAVC = { PK: [222, 58, 92], PK2: [242, 134, 156], PKD: [160, 36, 64], TEAL: [66, 132, 130], DRUM: [58, 58, 64], DRUM2: [72, 72, 79], OR: [244, 150, 36], YEL: [246, 190, 34], VEST: [240, 120, 34], HI: [236, 236, 170], PANT: [52, 74, 116], SKIN: [232, 184, 152], SILO: [206, 208, 206], SILO2: [182, 185, 185], GREEN: [30, 96, 70] };
 
 /* ----- maa: asfaltti piirretään jälkikerrokseen (tracks), tila AS: 0 hiekka, 1 kuuma, 2 jyrätty ----- */
-const ASW = 60 * TW, ASH = 60 * TH, AS = new Uint8Array(ASW * ASH), hotN = new Int16Array(3600);
+const ASW = YM * TW, ASH = YM * TH, AS = new Uint8Array(ASW * ASH), hotN = new Int16Array(YM * YM);
 const asC = document.createElement('canvas'), asG = asC.getContext('2d', { willReadFrequently: true }); asC.width = asC.height = 128;
 const plLocal = (x, y) => { const c = Math.cos(PLANT.h), s = Math.sin(PLANT.h), dx = x - PLANT.x, dy = y - PLANT.y; return [dx * c + dy * s, -dx * s + dy * c]; };
 const inPad = (x, y) => { const [u, v] = plLocal(x, y); return Math.abs(v) < 1.75 && u > -6.4 && u < 5; };
@@ -26,7 +26,7 @@ function asphPaint(x, y, h, u0, u1, vm, to, test) {
     if (u < u0 || u > u1 || v < -vm || v > vm) continue;
     const k = j * ASW + i, was = AS[k], n = hh(i, j);
     if (to === 2 ? !was : test && !test(u, v, n) || was !== 1 && !asphFree(wx, wy)) continue;
-    if (was !== to) { fresh++; const cl = Math.floor(wy) * 60 + Math.floor(wx); if (to === 1) hotN[cl]++; else if (was === 1) hotN[cl]--; AS[k] = to; }
+    if (was !== to) { fresh++; const cl = Math.floor(wy) * YM + Math.floor(wx); if (to === 1) hotN[cl]++; else if (was === 1) hotN[cl]--; AS[k] = to; }
     if (!img) { if (asC.width < w || asC.height < hh2) { asC.width = Math.max(asC.width, w); asC.height = Math.max(asC.height, hh2); } img = asG.createImageData(w, hh2); D = img.data; }
     let r, g, bl;
     if (to === 1) {                                          // tuore: rouhea, hieman lämmin harmaa, pieniä kokkareita
@@ -43,7 +43,7 @@ function asphBlob(x, y) {                                    // kokkare putosi m
 
 /* ----- vaiheet ----- */
 function asphReset() {
-  AS.fill(0); hotN.fill(0); PLANT.n = 0; PLANT.under = false; PLANT.fa = 0; PLANT.t = 0;
+  AS.fill(0); hotN.fill(0); PLANT.n = 0; PLANT.under = false; PLANT.fa = 0; PLANT.t = 0; PLANT.pt = 0;
   resetMachine(paver, START_P); Object.assign(paver, { load: 1, deck: 0, lift: 0, turn: 0, lay: 0, laying: false });
   resetMachine(roller, START_R5); roller.pack = 0;
 }
@@ -72,8 +72,16 @@ function plantStep(dt) {
     if (Math.random() < 0.12) puff(PLANT.x, PLANT.y, 1.7, (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.9, 0.5, 4, 1.4, 0.35, 6, 0, 13);
   }
 }
+function plantPaver(dt) {                                    // levitin ajaa itse aseman läpi: massaa suoraan suppiloon, kun se on täyttösuun alla (Esko 28.12.)
+  const V = paver, [x, y] = hopperPt(); if (Math.hypot(PLANT.x - x, PLANT.y - y) > 0.95 || pourHold()) { PLANT.pt = 0; return; }
+  const c = Math.cos(V.h), s = Math.sin(V.h);
+  for (PLANT.pt += 210 * dt; PLANT.pt >= 1 && !pourHold(); PLANT.pt--) {
+    ballRoom(); balls.push({ st: 'fall', asph: true, to: true, rad: ASPH.RAD, v: 4, x: x + (Math.random() - 0.5) * 0.7, y: y + (Math.random() - 0.5) * 0.7, z: 2.45, vx: c * V.speed, vy: s * V.speed, vz: -3 });
+    if (Math.random() < 0.1) puff(x, y, 1.6, (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.9, 0.5, 4, 1.4, 0.35, 6, 0, 13);
+  }
+}
 function asphStep(dt) {
-  plantStep(dt);
+  plantStep(dt); plantPaver(dt);
   let gone = false; const pc = Math.cos(paver.h), ps = Math.sin(paver.h);
   for (const b of balls) if (b.asph) {
     if (b.st === 'fall') {
@@ -101,7 +109,7 @@ function asphStep(dt) {
 let hotL = [], hotT = 0, stmA = 0;
 function hotScan() {
   hotL = []; const q = [];
-  for (let k = 0; k < 3600; k++) if (hotN[k] > 25) { const x = k % 60 + 0.5, y = (k / 60 | 0) + 0.5, p = P([x, y, 0]); if (p[0] > -30 && p[1] > -10 && p[0] < IW + 30 && p[1] < IH + 45) q.push([x, y, Math.min(1, hotN[k] / 330)]); }
+  for (let k = 0; k < YM * YM; k++) if (hotN[k] > 25) { const x = k % YM + 0.5, y = (k / YM | 0) + 0.5, p = P([x, y, 0]); if (p[0] > -30 && p[1] > -10 && p[0] < IW + 30 && p[1] < IH + 45) q.push([x, y, Math.min(1, hotN[k] / 330)]); }
   hotL = q;
 }
 function steamStep(dt) {
@@ -116,10 +124,11 @@ function steamStep(dt) {
 }
 /* lämpöväreily: ilma kuuman asfaltin päällä taittaa kuvaa (WebGL-varjostin pgl.js:ssä; Canvas 2D -varapolussa vain höyry) */
 function drawHeat() {
-  if (!ctx.heat) return; const L = [];
+  if (!ctx.heat) return; let L = [];
   for (const [x, y, n] of hotL) { if (L.length > 220) break; const q = P([x, y, 0.55]); L.push([q[0], q[1], 34, 27, ASPH.HEAT * n]); }
   if (paver.load > 0.05) { const [x, y] = hopperPt(), q = P([x, y, 1.6]); L.push([q[0], q[1], 30, 24, ASPH.HEAT]); }
   if (truck.bed.some(b => b.asph)) { const p = bedToWorld(BED_LEN / 2, 0, 1), q = P(p); L.push([q[0], q[1], 40, 26, ASPH.HEAT]); }
+  L = L.filter(q => q[0] > -q[2] && q[1] > -q[3] && q[0] < IW + q[2] && q[1] < IH + q[3]);      // ruudun ulkopuolella ei kopioida kuvaa turhaan
   if (L.length) ctx.heat(L, time);
 }
 
@@ -129,10 +138,13 @@ const ASPHSPR = (() => { const c = document.createElement('canvas'); c.width = c
 const HOPS = (() => { const o = [], R = rng(5); for (let k = 0; k < 4; k++) { const nu = 6 - (k > 2), nv = 9 - 2 * (k > 2); for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) o.push([1.08 + (i - (nu - 1) / 2) * 0.18 + (R() - 0.5) * 0.08, (j - (nv - 1) / 2) * 0.185 + (R() - 0.5) * 0.08, 0.58 + k * 0.14]); } return o; })();
 /* kuljettaja: huomioliivi ja kypärä; vain ajettavassa koneessa. (u, w) = istuin, gu/gw = ratti */
 function crewFig(K, parts, m, u, w, gu, gw, helm, bias) {
-  if (active !== m) return; const { box, beam } = K, C = PAVC, sv = (a, b, sg) => sg > 0 ? [a, b] : [-b, -a], t = m.tracked ? m.turn / 0.85 : m.steer / m.maxSteer;
+  if (active !== m) return; const { box, beam } = K, C = PAVC, sv = (a, b, sg) => sg > 0 ? [a, b] : [-b, -a], wh = m.tracked ? { steer: m.turn, maxSteer: 0.85 } : m;      // kädet liikkuvat ratilla kuten Reinolla ja Murraylla (wheelHand)
   for (const sg of [1, -1]) {
     box(u - 0.02, u + 0.36, ...sv(0.04, 0.2, sg), w, w + 0.16, C.PANT, bias); box(u + 0.24, u + 0.38, ...sv(0.05, 0.19, sg), w - 0.34, w + 0.02, C.PANT, bias);
-    const f = -sg * t * 0.09, i0 = parts.length; beam([u, sg * 0.27, w + 0.5], [gu + f, sg * 0.2, gw], 0.06, 0.07, C.VEST); for (let i = i0; i < parts.length; i++) parts[i].k += bias + 0.12;
+    const i0 = parts.length, [du, dz] = wheelHand(wh, sg), hu = gu + du, hz = gw + dz, eu = (u + gu) / 2 - 0.02 + du * 0.5, ez = Math.min(gw, w + 0.5) - 0.08 + dz * 0.5;
+    beam([u - 0.02, sg * 0.28, w + 0.52], [eu + 0.02, sg * 0.31, ez], 0.065, 0.075, C.VEST); beam([eu - 0.02, sg * 0.28, ez], [hu - 0.04, sg * 0.25, hz - 0.01], 0.055, 0.065, C.VEST);
+    for (let i = i0; i < parts.length; i++) parts[i].k += bias + 0.12;
+    box(hu - 0.05, hu + 0.05, ...sv(0.12, 0.23, sg), hz - 0.05, hz + 0.05, C.SKIN, bias + 0.16 + Math.max(0, -du) * 1.6);
   }
   box(u - 0.16, u + 0.12, -0.22, 0.22, w + 0.08, w + 0.28, C.VEST, bias + 0.03); box(u - 0.16, u + 0.12, -0.22, 0.22, w + 0.28, w + 0.35, C.HI, bias + 0.05); box(u - 0.16, u + 0.12, -0.22, 0.22, w + 0.35, w + 0.6, C.VEST, bias + 0.07);
   box(u - 0.13, u + 0.13, -0.13, 0.13, w + 0.6, w + 0.84, C.SKIN, bias + 0.1);
@@ -143,7 +155,9 @@ function revLight(K, m, u, v, w) {                            // punainen takako
   plate([W(u, v - 0.15, w), W(u, v + 0.15, w), W(u, v, w + 0.22)], rev ? [255, 70, 60] : [232, 36, 40], 0.5, Dv(-1, 0, 0));
   if (rev) lamps.push({ col: 'rgba(255,40,30,0.16)', dot: 'rgba(255,90,70,0.7)', r: 5, p: W(u - 0.02, v, w + 0.09), g0: W(u - 0.1, v, 0), g1: W(u - 2.1, v + 0.6, 0), g2: W(u - 2.1, v - 0.6, 0) });
 }
+const onScreen = (m, rx, up) => { const q = P([m.x, m.y, 0]); return q[0] > -rx && q[0] < IW + rx && q[1] > -rx * 0.6 && q[1] < IH + up; };
 function buildPaver(parts) {
+  if (!onScreen(paver, 90, 100)) return;
   const V = paver, K = kit(V, parts), { W, Dv, box, plate, beam, beacon, lamp } = K, C = PAVC, sv = (a, b, sg) => sg > 0 ? [a, b] : [-b, -a];
   // telaketjut: hammaslaput liikkuvat, sivussa turkoosit rullat
   for (const sg of [1, -1]) {
@@ -172,7 +186,7 @@ function buildPaver(parts) {
   box(0.16, 0.3, -0.56, -0.42, 1.06, 1.75, C.TEAL, 0.1); box(0.06, 0.3, -0.56, -0.42, 1.75, 1.84, C.TEAL, 0.12);
   box(-0.92, -0.5, -0.22, 0.22, 1.06, 1.3, COL.DK2, 0.3); box(-1.0, -0.9, -0.22, 0.22, 1.3, 1.78, COL.DK2, 0.28);
   box(-0.12, 0.06, -0.26, 0.26, 1.06, 1.5, C.PK, 0.32); box(-0.2, 0.02, -0.22, 0.22, 1.5, 1.6, COL.DK, 0.36);
-  crewFig(K, parts, V, -0.68, 1.3, -0.18, 1.66, [240, 240, 236], 0.45);
+  crewFig(K, parts, V, -0.68, 1.3, -0.09, 1.64, [240, 240, 236], 0.45);
   box(-1.16, -1.1, 0.52, 0.58, 1.06, 2.2, COL.DK2, 0.2); beacon(-1.13, 0.55, 2.2);
   for (const sg of [1, -1]) { box(-1.18, -1.12, ...sv(0.52, 0.58, sg), 1.06, 1.5, C.PK2, 0.2); beam([-1.15, sg * 0.55, 1.5], [-0.4, sg * 0.55, 1.5], 0.03, 0.03, C.PK2); }
   // perälevy: nousee ja laskee
@@ -183,6 +197,7 @@ function buildPaver(parts) {
   revLight(K, V, -1.9, 0, z + 0.08);
 }
 function buildRoller(parts) {
+  if (!onScreen(roller, 90, 110)) return;
   const L = roller, F = Object.create(L); F.h = L.h + L.steer; const R = kit(L, parts), K = kit(F, parts), C = PAVC, sv = (a, b, sg) => sg > 0 ? [a, b] : [-b, -a];
   const drum = (Q, u) => {                                     // valssi: musta teräspinta, oranssit päädyt
     const { W, Dv } = Q, r = 0.52, n = 18, polys = [], ring = (v, rr) => { const o = []; for (let i = 0; i < n; i++) { const a = i / n * 6.2832 - L.roll; o.push(W(u + Math.cos(a) * rr, v, r + Math.sin(a) * rr)); } return o; }, A = ring(0.84, r), B = ring(-0.84, r);
@@ -200,7 +215,7 @@ function buildRoller(parts) {
   R.box(-0.6, 0.05, -0.6, 0.6, 0.5, 0.86, COL.DK2);                // astinlava
   R.box(-0.5, -0.12, -0.24, 0.24, 0.86, 1.1, COL.DK2, 0.1); R.box(-0.6, -0.5, -0.24, 0.24, 1.1, 1.55, COL.DK2, 0.12);
   R.box(0.18, 0.32, -0.3, 0.3, 0.8, 1.32, C.YEL, 0.2); R.box(0.12, 0.2, -0.17, 0.17, 1.32, 1.4, COL.DK, 0.3);
-  crewFig(R, parts, L, -0.3, 1.1, 0.12, 1.46, [214, 38, 34], 0.25);
+  crewFig(R, parts, L, -0.3, 1.1, 0.17, 1.44, [214, 38, 34], 0.25);
   for (const [u, v] of [[-0.62, 0.62], [-0.62, -0.62], [0.36, 0.62], [0.36, -0.62]]) R.box(u - 0.03, u + 0.03, v - 0.03, v + 0.03, 0.86, 2.3, C.YEL, vis(R.Dv(0, v, 0)) ? 0.35 : -0.2);
   R.box(-0.76, 0.52, -0.74, 0.74, 2.3, 2.42, C.YEL, 0.6); R.beacon(-0.12, 0, 2.42); parts[parts.length - 1].k += 0.7;
   R.lamp(0.54, 0.45, 2.18); R.lamp(0.54, -0.45, 2.18);
@@ -211,6 +226,7 @@ function buildRoller(parts) {
 }
 /* asfalttiasema: keltainen kehikko, aaltopeltinen siilo, hihna ja portaat; kaista kulkee keskeltä läpi (paikallinen u) */
 function buildPlant(parts) {
+  if (!onScreen(PLANT, 220, 260)) return;
   const K = kit(PLANT, parts), { W, Dv, box, plate, beam } = K, C = PAVC, al = 1 - 0.72 * PLANT.fa, i0 = parts.length;
   const rail = (a, b, col = C.YEL, h = 0.05) => {                  // palkki kahden vapaan pisteen välille (lyhyinä pätkinä, jotta syvyysjärjestys pysyy)
     const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(1, Math.round(l / 1.2)), d = b.map((q, i) => (q - a[i]) / l), sd2 = Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [-d[1], d[0], 0], sl = Math.hypot(...sd2) || 1, S = sd2.map(q => q / sl), U = cross(d, S);
@@ -250,13 +266,15 @@ function buildPlant(parts) {
 }
 function asphShadows() {
   const V = paver, L = roller, F = { x: L.x, y: L.y, h: L.h + L.steer };
-  ctx.beginPath(); castHull(V, boxPts(-1.9, 0.6, -1.0, 1.0, 0, 1.05)); castHull(V, boxPts(0.45, 1.75, -1.0, 1.0, 0.3, 1.1)); if (active === V) castHull(V, boxPts(-0.95, -0.4, -0.25, 0.25, 1.0, 2.2)); ctx.fill();
-  ctx.beginPath(); castHull(L, boxPts(-1.64, 0.1, -0.9, 0.9, 0, 1.2)); castHull(F, boxPts(0, 1.62, -0.9, 0.9, 0, 1.1)); castHull(L, boxPts(-0.76, 0.52, -0.74, 0.74, 2.2, 2.42)); ctx.fill();
+  if (onScreen(V, 110, 110)) { ctx.beginPath(); castHull(V, boxPts(-1.9, 0.6, -1.0, 1.0, 0, 1.05)); castHull(V, boxPts(0.45, 1.75, -1.0, 1.0, 0.3, 1.1)); if (active === V) castHull(V, boxPts(-0.95, -0.4, -0.25, 0.25, 1.0, 2.2)); ctx.fill(); }
+  if (onScreen(L, 110, 110)) { ctx.beginPath(); castHull(L, boxPts(-1.64, 0.1, -0.9, 0.9, 0, 1.2)); castHull(F, boxPts(0, 1.62, -0.9, 0.9, 0, 1.1)); castHull(L, boxPts(-0.76, 0.52, -0.74, 0.74, 2.2, 2.42)); ctx.fill(); }
+  if (!onScreen(PLANT, 260, 260)) return;
   ctx.beginPath(); castHull(PLANT, boxPts(-2, 2, -2.3, 2.3, 2.7, 3.0)); castHull(PLANT, boxPts(-1.4, 1.4, -1.5, 1.5, 3.0, 4.4)); castHull(PLANT, [...boxPts(5.2, 5.5, -2.95, -2.55, 0.5, 0.8), ...boxPts(0.5, 0.8, -2.95, -2.55, 4.9, 5.2)]); ctx.fill();
   ctx.beginPath(); for (const v of [-2.2, 2.2]) for (const u of [-1.8, 1.8]) castHull(PLANT, boxPts(u - 0.1, u + 0.1, v - 0.1, v + 0.1, 0, 2.7)); ctx.fill();
 }
 /* pieni opastus: suppilo tyhjä ja kuorma-auto valittuna -> nuoli asemalle, kuorman kanssa levittimen suppiloon */
 function asphGuide() {
+  if (active === paver && paver.load < 0.1) { drawPointer({ x: PLANT.x, y: PLANT.y, top: 5.0 }); return; }      // tyhjä levitin voi hakea täydennyksen itse
   if (active !== truck || paver.load > 0.25) return; const n = bedAsph(), [x, y] = hopperPt();
   if (n > 5) drawPointer({ x, y, top: 1.6 }); else drawPointer({ x: PLANT.x, y: PLANT.y, top: 5.0 });
 }

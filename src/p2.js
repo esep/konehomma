@@ -1,16 +1,17 @@
 (() => {
 /* ---------- world constants ---------- */
 const TW = 40, TH = 20, ZH = 22;          // isometric tile size and height scale (pixels per world unit)
-let M = 60; const G0 = 6, G1 = 54, MS = 120, MSY = 152;            // world size, gravel field bounds; Mikkola on suorakaide: x 0..MS (lounaaseen), y 0..MSY (itään)
+const YM = 84, YS = (YM - 60) / 2;            // Tietyön kartan koko; YS = kohteiden siirto alkuperäisestä 60 x 60 -kartasta, jotta tie ja työmaa pysyvät keskellä
+let M = YM; const G0 = 6, G1 = YM - 6, MS = 120, MSY = 152;            // world size, gravel field bounds; Mikkola on suorakaide: x 0..MS (lounaaseen), y 0..MSY (itään)
 const HW = 1.45;                          // road half width, in on-screen units of 20 px
 const sd = (dx, dy) => Math.hypot((dy - dx) * 20, (dx + dy) * 10) / 20;   // on-screen distance of a ground offset
 const BR = 0.12, D2 = (2 * BR) * (2 * BR); // dirt ball radius
 let GW = M * TW, GH = M * TH, GOX = GW / 2;      // GOX = pisteen (0, 0) x-kohta maakuvassa
-const PILE = { x: 30, y: 30 };
+const PILE = { x: 30 + YS, y: 30 + YS };
 const H0 = Math.atan2(3.7, 1.4);
-const START_L = { x: 17, y: 36.8, h: -2.17 };
-const START_T = { x: 37.5, y: 27.5, h: -Math.PI / 4 };
-const START_E = { x: 26, y: 31.3, h: -0.31 };
+const START_L = { x: 17 + YS, y: 36.8 + YS, h: -2.17 };
+const START_T = { x: 37.5 + YS, y: 27.5 + YS, h: -Math.PI / 4 };
+const START_E = { x: 26 + YS, y: 31.3 + YS, h: -0.31 };
 let scene = 'yard';
 
 const stage = document.getElementById('stage');
@@ -58,7 +59,7 @@ const NS = 1440, RX = new Float32Array(NS), RY = new Float32Array(NS), RS = new 
 { let acc = 0;
   for (let i = 0; i < NS; i++) {
     const t = i / NS * Math.PI * 2, r = 16 + 2.4 * Math.sin(3 * t) + 1.4 * Math.cos(2 * t + 0.7);
-    RX[i] = 30 + r * Math.cos(t); RY[i] = 30 + r * Math.sin(t);
+    RX[i] = PILE.x + r * Math.cos(t); RY[i] = PILE.y + r * Math.sin(t);
     if (i) acc += sd(RX[i] - RX[i - 1], RY[i] - RY[i - 1]);
     RS[i] = acc;
   } }
@@ -116,7 +117,7 @@ const ground = document.createElement('canvas'); ground.width = GW; ground.heigh
   }
   g.putImageData(img, 0, 0);
   const R = rng(7);
-  for (let i = 0; i < 180; i++) {               // stones on the gravel
+  for (let i = 0; i < 400; i++) {               // stones on the gravel
     const x = G0 + 1 + R() * (G1 - G0 - 2), y = G0 + 1 + R() * (G1 - G0 - 2);
     roadAt(x, y);
     if (RD < HW + 0.5 || Math.hypot(x - PILE.x, y - PILE.y) < 3) continue;
@@ -124,7 +125,7 @@ const ground = document.createElement('canvas'); ground.width = GW; ground.heigh
     g.fillStyle = '#76706a'; g.fillRect(sx, sy, big ? 4 : 3, big ? 3 : 2);
     g.fillStyle = '#a49e94'; g.fillRect(sx, sy, big ? 3 : 2, 1);
   }
-  for (let i = 0; i < 650; i++) {               // grass tufts
+  for (let i = 0; i < 1000; i++) {              // grass tufts
     const x = R() * M, y = R() * M;
     if (gEdge(x, y) > -0.5) continue;
     const [sx, sy] = gp(x, y).map(Math.round);
@@ -184,9 +185,9 @@ function roadPt(t) {
   const k = 1 / sd(nx, ny);                                 // world length of one on-screen road unit across the road
   return (o) => [RX[i] + nx * o * k, RY[i] + ny * o * k];
 }
-const PIT = makeHole(33, 36.5, 1.6, 0.75, 85, false);
-makeHole(36.5, 33, 1.2, 0.6, 40, false);
-makeHole(24.5, 36, 1.2, 0.6, 40, false);
+const PIT = makeHole(33 + YS, 36.5 + YS, 1.6, 0.75, 85, false);
+makeHole(36.5 + YS, 33 + YS, 1.2, 0.6, 40, false);
+makeHole(24.5 + YS, 36 + YS, 1.2, 0.6, 40, false);
 const ROADHOLES = [1.28, 1.44, 1.6, 1.76].map((t, i) => { const [x, y] = roadPt(t)(i % 2 ? 0.45 : -0.45); return makeHole(x, y, 0.62, 0.42, 17, true); });
 
 /* roadwork cones and signs */

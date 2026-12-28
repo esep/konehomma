@@ -72,7 +72,7 @@ const snowMachines = [tractor, david, quad];    // Mikkolan koneet; kesällä tr
 const smallMachines = () => snowMachines.filter(m => m !== tractor && m !== david);   // mönkijä tai Reino ja Murray
 loader.phase = 0; truck.phase = 2; exc.phase = 4; tractor.phase = 1; david.phase = 3; quad.phase = 5; reino.phase = 2; murray.phase = 4;
 // Rock crusher on tracks with a conveyor that keeps a gravel pile topped up
-const CR = { x: 21, y: 28.5, h: -Math.PI / 4, rect: [-2.75, 2.7, 0.95], roll: 0, phase: 0, timer: 0, belt: 0 };
+const CR = { x: 21 + YS, y: 28.5 + YS, h: -Math.PI / 4, rect: [-2.75, 2.7, 0.95], roll: 0, phase: 0, timer: 0, belt: 0 };
 const CR_B0 = [1.1, 0, 0.62], CR_B1 = [4.4, 0, 2.3];      // conveyor tail and head (u, v, w)
 const CR_LEN = Math.hypot(CR_B1[0] - CR_B0[0], CR_B1[2] - CR_B0[2]);
 const CR_DU = (CR_B1[0] - CR_B0[0]) / CR_LEN, CR_DW = (CR_B1[2] - CR_B0[2]) / CR_LEN;
@@ -90,7 +90,7 @@ const roller = {
   wheels: [[-1.02, 0, 0, 0], [1.02, 0, 0, 1]]
 };
 paver.phase = 1; roller.phase = 3;
-const PLANT = { x: 47.5, y: 17.5, h: -Math.PI / 4, rect: [-2, 2, 2.3], n: 0, t: 0, fa: 0, under: false };      // asfalttiasema suoraan kuorma-auton lähtösuunnassa; kaista kulkee paikallisen u-akselin suuntaan
+const PLANT = { x: 47.5 + YS, y: 17.5 + YS, h: -Math.PI / 4, rect: [-2, 2, 2.3], n: 0, t: 0, fa: 0, under: false };      // asfalttiasema suoraan kuorma-auton lähtösuunnassa; kaista kulkee paikallisen u-akselin suuntaan
 const PLANT_OBS = [[0, -2.2, 2.0, 0.25], [-0.45, 2.6, 2.5, 0.55], [5.55, -2.75, 0.7, 0.6]].map(([u, v, hu, hv]) => { const c = Math.cos(PLANT.h), s = Math.sin(PLANT.h); return { x: PLANT.x + u * c - v * s, y: PLANT.y + u * s + v * c, h: PLANT.h, rect: [-hu, hu, hv], fixed: true }; });
 const machines = [loader, truck, exc, paver, roller];
 let active = loader;
@@ -126,8 +126,8 @@ function reset() {
   rocks = [];                                  // boulders on the gravel next to the grass in the north-west
   { const Rk = rng(21); let tries = 0;
     while (rocks.length < 12 && tries++ < 600) {
-      const x = 8.4 + (Rk() + Rk() + Rk() - 1.5) / 1.5 * 1.1, y = 23.5 + (Rk() + Rk() + Rk() - 1.5) / 1.5 * 5.2;
-      if (x < 7.2 || x > 9.8 || y < 17.5 || y > 29.5) continue;
+      const x = YS + 8.4 + (Rk() + Rk() + Rk() - 1.5) / 1.5 * 1.1, y = YS + 23.5 + (Rk() + Rk() + Rk() - 1.5) / 1.5 * 5.2;
+      if (x < YS + 7.2 || x > YS + 9.8 || y < YS + 17.5 || y > YS + 29.5) continue;
       if (rocks.some(r => Math.hypot(r.x - x, r.y - y) < 1.0)) continue;
       rocks.push({ x, y, rad: RR, z: RR, vx: 0, vy: 0, vz: 0, st: 'rest', s: rocks.length % 3, lt: 1 });
     }
