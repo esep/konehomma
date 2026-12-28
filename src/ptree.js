@@ -50,7 +50,7 @@ function treeSways(t) {
 
 /* ----- osumasta varisee: talvella lunta oksilta, kesällä vihreää silppua (lehtiä tai neulasia) ----- */
 const TBIT = [], TBC = { MAX: 600, SNOW: 170, BARE: 80, LEAF: 150, NEEDLE: 140, REST: 5 };
-const TBCOL = { p: ['#8cc05a', '#e2351c', '#3a7430', '#6aa04a'], s: ['#ffffff', '#f3f1ea', '#dfe7f2'], b: ['#a6e06a', '#c4ee8a', '#3f7a2c', '#7cc04a'], n: ['#5fae62', '#1d4a2e', '#8ccc74', '#2f6e40'] };
+const TBCOL = { p: ['#8cc05a', '#e84a1e', '#3a7430', '#6aa04a'], s: ['#ffffff', '#f3f1ea', '#dfe7f2'], b: ['#a6e06a', '#c4ee8a', '#3f7a2c', '#7cc04a'], n: ['#5fae62', '#1d4a2e', '#8ccc74', '#2f6e40'] };
 const treeSpr = t => summer ? summerTree(t) : t.t === 'b' ? BARE_L : t.t === 'p' ? ROWAN_W : spruceFor(t);
 function treeShed(t, a) {                                   // palat lähtevät oksilta sitä mukaa kun heilahdus ehtii niihin; osa lumesta jää oksille, ja heti uudelleen osuttaessa varisee vähemmän
   const spr = treeSpr(t), r = spr.rig, ps = r.pcs.filter(p => !p.trunk), sc = t.s * (leafy(t) ? 1 : 1.05), birch = leafy(t);

@@ -181,7 +181,12 @@ const BIRCH = [3, 14].map(seed => {
   layer(key => { for (const [x, y, c, q] of leaves) if (q === key) { g.fillStyle = ['#8fc862', '#4a8036', '#6aa548'][c]; g.fillRect(x, y, 2, 2); } });
   return done();
 });
-// pihlaja: harmaa haarova runko, pyöreä latvus parilehdykkäisistä lehdistä ja punaisia marjaterttuja
+// pihlaja: harmaa haarova runko, pyöreä latvus parilehdykkäisistä lehdistä ja oransseja marjaterttuja
+function rowanBerries(g, R, x, y) {                          // pieni oranssinpunainen marjaterttu
+  const row = [[-2, 2], [-3, 3], [-1, 1]];
+  g.fillStyle = '#a82c10'; row.forEach(([a, b], i) => g.fillRect(x + a, y + i * 2 + 1, b - a + 1, 1));
+  row.forEach(([a, b], i) => { for (let u = a; u < b; u += 2) { g.fillStyle = ['#e84a1e', '#f0622a', '#da3e18'][(R() * 3) | 0]; g.fillRect(x + u, y + i * 2, 2, 2); if (R() < 0.3) { g.fillStyle = '#ff9a62'; g.fillRect(x + u, y + i * 2, 1, 1); } } });
+}
 const ROWAN = (() => {
   const { g, cut, done } = rigRec(130, 200, 198, 24), R = rng(6); g.lineCap = 'round';
   const br = (x0, y0, x1, y1, w) => { for (const [c, k, o] of [['#6d655e', 1, 0], ['#9a9189', 0.5, -0.22]]) { g.strokeStyle = c; g.lineWidth = Math.max(1.5, w * k); g.beginPath(); g.moveTo(x0 + w * o, y0); g.lineTo(x1 + w * o, y1); g.stroke(); } };

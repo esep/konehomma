@@ -655,21 +655,13 @@ const SPRUCE_V = (() => {                                // kuusi: ensin runko, 
 })();
 const SPRUCE_L = SPRUCE_V[0];
 const spruceFor = t => SPRUCE_V[(Math.abs(Math.floor(t.x * 13.7 + t.y * 7.3)) % 4)];
-// pihlajanmarjaterttu: (x, y) = varren kiinnityskohta, marjat roikkuvat sen alla; talvella lumihattu
-function rowanBerries(g, R, x, y, snow) {
-  const row = [[-3, 3], [-5, 5], [-4, 4], [-2, 2]];
-  g.fillStyle = '#9c1a12'; row.forEach(([a, b], i) => g.fillRect(x + a, y + i * 2 + 1, b - a + 1, 2));
-  row.forEach(([a, b], i) => { for (let u = a + (i & 1); u < b; u += 2) { g.fillStyle = ['#e2351c', '#f0562a', '#cf2417'][(R() * 3) | 0]; g.fillRect(x + u, y + i * 2, 2, 2); if (R() < 0.3) { g.fillStyle = '#ffa070'; g.fillRect(x + u, y + i * 2, 1, 1); } } });
-  if (snow) { g.fillStyle = '#ffffff'; g.fillRect(x - 3, y - 2, 7, 2); g.fillRect(x - 5, y, 11, 1); g.fillStyle = '#c9d6ea'; g.fillRect(x - 4, y + 1, 9, 1); }
-}
 const leafy = t => t.t !== 's';                             // koivu 'b' tai pihlaja 'p'
-const bareTree = (seed, rowan) => {                       // paljas lehtipuu (kesäpuut: psummer.js); rowan = pihlaja: sileä harmaa runko ja lumihattuiset marjatertut oksien päissä
+const bareTree = (seed, rowan) => {                       // paljas lehtipuu (kesäpuut: psummer.js); rowan = pihlaja: sileä harmaa runko, talvella ei marjoja (Esko 28.12.)
   const { g, cut, done } = rigRec(130, 200, 198, 20), R = rng(seed);
   const br = (x, y, a, l, w, d, par) => {                 // par: oksa, johon tämä liittyy (undefined = runko itse)
     if (d < 0) return; const x2 = x + Math.cos(a) * l, y2 = y + Math.sin(a) * l;
     g.strokeStyle = rowan ? '#5d544e' : '#4a3f38'; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
     g.strokeStyle = 'rgba(244,247,255,0.8)'; g.lineWidth = Math.max(1.5, w * 0.4); g.beginPath(); g.moveTo(x - w * 0.2, y - 1); g.lineTo(x2 - w * 0.2, y2 - 1); g.stroke();
-    if (rowan && d < 1 && R() < 0.8 && x2 > 1 && x2 < 129) rowanBerries(g, R, Math.max(6, Math.min(123, Math.round(x2))), Math.round(y2) + 1, true);
     const me = par === undefined ? (cut({ trunk: true }), -1) : cut({ par, x, y, side: Math.cos(a), flex: [1.1, 0.9, 0.65, 0.4][d] });
     const n = d > 1 ? 2 : 1 + (R() < 0.6 ? 1 : 0);
     for (let i = 0; i < n; i++) br(x2, y2, a + (i ? 1 : -1) * (0.35 + R() * 0.35), l * (0.68 + R() * 0.12), Math.max(1.5, w * 0.68), d - 1, me);

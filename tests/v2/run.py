@@ -429,15 +429,15 @@ async def nurmikko_koivujen_taakse_ja_kasvihuoneen_vihannekset(pg):
       return{piha:[90,153,182,250,320].map(w=>z(408,w)),pelto:[90,153,182,250,320].map(w=>z(388,w)),pohjoinen:z(430,30),t:n(G.TOMATO),k:n(G.CUCUMB)}}""")
     ok(set(r['piha']) == {5} and set(r['pelto']) == {6} and r['pohjoinen'] == 6, f'nurmikon länsiraja väärin: {r}'); ok(r['t'] == 8 and r['k'] == 8, f'vihannekset puuttuvat: {r}')
 
-PIHLAJA = """()=>{const G=__game,p=G.TREES.filter(t=>t.t==='p'),t=p[0],d=G.treeSpr(t).getContext('2d').getImageData(0,0,130,200).data;let m=0;for(let i=0;i<d.length;i+=4)if(d[i]>180&&d[i+1]<100&&d[i+2]<70&&d[i+3]>200)m++;
+PIHLAJA = """()=>{const G=__game,p=G.TREES.filter(t=>t.t==='p'),t=p[0],d=G.treeSpr(t).getContext('2d').getImageData(0,0,130,200).data;let m=0;for(let i=0;i<d.length;i+=4)if(d[i]>210&&d[i+1]<140&&d[i+2]<60&&d[i+3]>200)m++;
   G.treeKick(t,1,0,4);T.run(.6);G.render();return{n:p.length,wx:Math.abs(t.y-G.gY(485)),ob:!!t.ob,marjat:m,koivu:G.TREES.filter(t=>t.t==='b').length,silppu:G.TBIT.length,tikka:G.tikat.birds.every(q=>q.tree.src.t==='b')}}"""
-def pihlaja_ok(r): ok(r['n'] == 1 and r['wx'] < 0.01 and r['ob'] and r['marjat'] > 150 and r['koivu'] == 4 and r['silppu'] > 10 and r['tikka'], f'pihlaja väärin: {r}')
+def pihlaja_ok(r, kesa): ok(r['n'] == 1 and r['wx'] < 0.01 and r['ob'] and (r['marjat'] > 100 if kesa else r['marjat'] == 0) and r['koivu'] == 4 and r['silppu'] > 10 and r['tikka'], f'pihlaja väärin: {r}')
 
 @test('snow')
-async def puu_pihlaja_talvella(pg): pihlaja_ok(await pg.evaluate(PIHLAJA))
+async def puu_pihlaja_talvella(pg): pihlaja_ok(await pg.evaluate(PIHLAJA), False)
 
 @test('summer')
-async def puu_pihlaja_kesalla(pg): pihlaja_ok(await pg.evaluate(PIHLAJA))
+async def puu_pihlaja_kesalla(pg): pihlaja_ok(await pg.evaluate(PIHLAJA), True)
 
 def build_matches():
     """v2/index.html on rakennettu nykyisistä lähteistä (päivämäärää ei verrata)"""
