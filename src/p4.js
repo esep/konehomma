@@ -88,11 +88,13 @@ function pickEngine() {
   if (scene === 'snow') return active === tractor ? engOf('tractor', SB, 1.0) : active === david ? engOf('david', SB, 0.9) : engOf('quad', SB, 2.1);   // mönkijä: sama ääni paljon korkeampana; David: hieman matalampi
   if (active === truck) return engOf('truck', SB, 0.72);          // heavy diesel: lower
   if (active === loader) return engOf('loader', SB, 1.22);        // wheel loader: higher
+  if (active === paver) return engOf('paver', SB, 0.86);
+  if (active === roller) return engOf('roller', SB, 1.02);
   if (active === exc && ok(EXB) && EXB.dig) return engOf('exc', EXB, 1.0);
   return null;
 }
 function recEngine(E, m, dt, blow, dig) {
-  const sp = Math.abs(m.speed), want = keys.up || keys.down, B = E.bank, dur = n => B[n].duration / E.pitch;
+  const sp = Math.abs(m.speed), want = keys.up || keys.down || m.tracked && (keys.left !== keys.right || keys.steerAxis), B = E.bank, dur = n => B[n].duration / E.pitch;
   if (!E.now) { tPlay(E, 'idle', true, 0.3); E.st = 'idle'; E.T = 0; }
   E.T += dt; E.still = want ? 0 : E.still + dt; E.noDig = dig ? 0 : E.noDig + dt;
   const still = E.still > 0.12, go = (n, loop, f) => { tPlay(E, n, loop, f); E.ramp = n === 'run' && E.st !== 'start' && E.id === 'exc' ? 1.6 : 0; E.st = n; E.T = 0; }, canDig = dig && !!B.dig;
@@ -154,7 +156,7 @@ function wheelDust(m, snow) {                // pyöristä nousee pölyä: hieka
     const wx = m.x + w[0] * c - w[1] * s, wy = m.y + w[0] * s + w[1] * c;
     if (summer && snow) { if (Math.random() < 0.5 || !dryAt(wx, wy)) continue; }     // kesä: hiekkatie pölisee, nurmi ei
     else if (snow) { if (!snowAt(wx, wy)) continue; }
-    else { roadAt(wx, wy); if (RD < HW + 0.05 || gEdge(wx, wy) < 0.2) continue; }
+    else { roadAt(wx, wy); if (RD < HW + 0.05 || asphAt(wx, wy) || inPad(wx, wy) || gEdge(wx, wy) < 0.2) continue; }
     puff(wx, wy, 0.12, dr * c * sp * 0.12 + (Math.random() - 0.5) * 0.3, dr * s * sp * 0.12 + (Math.random() - 0.5) * 0.3, 0.25 + Math.random() * 0.3,
       2 + Math.random() * 1.5, 0.8 + Math.random() * 0.6, snow ? summer ? 0.4 : 0.7 : 0.75, snow && !summer ? 1 : 0);
   }
@@ -205,12 +207,13 @@ function armsStep(dt) {
   L.alpha = approach(L.alpha, ARM[L.state], 0.8 * dt);
   L.beta = approach(L.beta, BKT[L.state], 1.4 * dt);
   truck.tilt = approach(truck.tilt, TILT[truck.state], 0.55 * dt);
+  const pv = paver.lift !== paver.deck; toolSnd('Pv', 'kauha', pv, 0.4);
   const E = exc, tgt = EXP[E.state];
   let tm = 0;
   for (let i = 0; i < 3; i++) tm = Math.max(tm, Math.abs(tgt[i] - E.j[i]) / EX_RATE[i]);
   if (tm > 1e-4) for (let i = 0; i < 3; i++) E.j[i] = approach(E.j[i], tgt[i], Math.abs(tgt[i] - E.j[i]) / tm * dt);
   E.tm = tm;
-  const moving = Math.abs(L.alpha - a0) + Math.abs(L.beta - b0) + Math.abs(truck.tilt - t0) > 1e-4 || tm > 1e-3 || E.swung;
+  const moving = Math.abs(L.alpha - a0) + Math.abs(L.beta - b0) + Math.abs(truck.tilt - t0) > 1e-4 || tm > 1e-3 || E.swung || pv;
   toolSnd('L', 'kauha', Math.abs(L.alpha - a0) + Math.abs(L.beta - b0) > 1e-4, 0.5);
   toolSnd('T', 'kauha', Math.abs(truck.tilt - t0) > 1e-4, 0.5);
   toolSnd('E', 'kauha', tm > 1e-3, 0.5);
@@ -345,7 +348,7 @@ function crusherStep(dt) {
 function bedStep(dt) {
   // dirt on the truck bed: slides back and pours out when the bed is tipped
   {
-    const T = truck, slide = T.tilt > 0.3 ? 1.8 * (Math.sin(T.tilt) - 0.27) * dt : 0;
+    const T = truck, aim = T.tilt > 0.3 && T.bed.some(b => b.asph) ? pourTarget() : null, slide = T.tilt > 0.3 && !(aim && pourHold()) ? 1.8 * (Math.sin(T.tilt) - 0.27) * dt : 0;      // aim: levittimen suppilo on lavan takana
     const tc = Math.cos(T.h), ts = Math.sin(T.h);
     for (let i = T.bed.length - 1; i >= 0; i--) {
       const b = T.bed[i];
@@ -354,7 +357,7 @@ function bedStep(dt) {
       b.x = p[0]; b.y = p[1]; b.z = p[2];
       if (b.pu < 0.02) {
         T.bed.splice(i, 1);
-        b.st = 'fall'; b.vx = -tc * 0.8 + (Math.random() - 0.5) * 0.4; b.vy = -ts * 0.8 + (Math.random() - 0.5) * 0.4; b.vz = -0.2;
+        b.st = 'fall'; b.vx = -tc * 0.8 + (Math.random() - 0.5) * 0.4; b.vy = -ts * 0.8 + (Math.random() - 0.5) * 0.4; b.vz = -0.2; if (b.asph && aim) pourAim(b, aim);
       }
     }
   }
@@ -371,9 +374,9 @@ function pushStep(F) {
     b.x = m.x + lu * mc - lv * ms; b.y = m.y + lu * ms + lv * mc; b.st = 'fall'; b.vx = b.vy = b.vz = 0;
   };
   const tc = Math.cos(truck.h), ts = Math.sin(truck.h);
-  const bodies = [truck, exc, CR, { x: L.x, y: L.y, h: L.h, rect: [-1.7, 0.0, 0.88] }], turn = bodies.map(m => [m, Math.cos(m.h), Math.sin(m.h), reach(m) + 0.1]);
+  const bodies = [truck, exc, CR, paver, ...bodiesOf(roller), ...PLANT_OBS, { x: L.x, y: L.y, h: L.h, rect: [-1.7, 0.0, 0.88] }], turn = bodies.map(m => [m, Math.cos(m.h), Math.sin(m.h), reach(m) + 0.1]);
   for (const b of balls) {
-    if (b.st !== 'rest' && b.st !== 'fall') continue;
+    if (b.st !== 'rest' && b.st !== 'fall' || b.asph) continue;
     if (b.z < 1.25) {
       const dx = b.x - L.x, dy = b.y - L.y, lu = dx * c + dy * s, lv = -dx * s + dy * c;
       if (bucketLow && lu > Tu - 0.05 && lu < Tu + 0.85 && Math.abs(lv) < 0.84 && b.z < Tw + 0.45) {
@@ -516,6 +519,8 @@ function yardExhaust(dt) {
       Math.abs(truck.tilt - TILT[truck.state]) > 0.02],
     [exc, (u, v) => { const a = exc.h + exc.swing, c = Math.cos(a), s = Math.sin(a); return [exc.x + u * c - v * s, exc.y + u * s + v * c]; }, -0.94, -0.54, 2.04,
       exc.tm > 1e-3 || exc.swung],
+    [paver, (u, v) => { const c = Math.cos(paver.h), s = Math.sin(paver.h); return [paver.x + u * c - v * s, paver.y + u * s + v * c]; }, 0.1, -0.49, 1.86, paver.laying],
+    [roller, (u, v) => { const c = Math.cos(roller.h), s = Math.sin(roller.h); return [roller.x + u * c - v * s, roller.y + u * s + v * c]; }, -1.15, 0.53, 1.82, false],
   ];
   for (const [m, tf, u, v, w, working] of exhaust) {
     const act = m === active, drv = Math.abs(m.speed) > 0.1;
@@ -552,7 +557,7 @@ function update(dt) {
   armsStep(dt);
   const F = loaderFrame();
   loaderLoadStep(dt, F); excLoadStep(dt); crusherStep(dt); bedStep(dt);
-  pushStep(F); rocksStep(dt); ballsStep(dt); holesStep(dt);
+  pushStep(F); rocksStep(dt); ballsStep(dt); asphStep(dt); holesStep(dt);
   yardExhaust(dt); smokeStep(dt); sparksStep(dt);
   followCam(dt);
 }

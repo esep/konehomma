@@ -35,6 +35,32 @@ async def kaivuri_ei_kaiva_maata(pg):
     r = await pg.evaluate("()=>{const G=__game,E=G.exc;G.setActive(E);G.rocks.length=0;E.x=12;E.y=12;E.h=0;E.swing=0;const n=G.HOLES.length;G.action();T.run(5);return[G.HOLES.length-n,E.slots.filter(Boolean).length]}")
     ok(r == [0, 0], f'kaivuri kaivoi paljasta maata: {r}')
 
+# ---- asfaltti (Tietyö) ----
+@test('yard')
+async def asfaltinlevitin_levittaa_ja_kaantyy_paikallaan(pg):
+    r = await pg.evaluate("""()=>{const G=__game,V=G.paver,o={},sum=()=>G.hotN.reduce((a,b)=>a+b,0);G.setActive(V);const x=V.x,y=V.y;T.keys({left:1});T.run(1.5);T.keys();T.run(.5);o.k=[V.h,Math.hypot(V.x-x,V.y-y)];T.keys({right:1});T.run(3);T.keys();T.run(.5);o.oik=V.h;o.paikallaan=sum();
+      V.h=0;T.keys({up:1});T.run(6);T.keys();T.run(.5);o.ala=sum();o.load=V.load;o.jalki=G.asphAt(V.x-3,V.y);const n=sum();G.actPress();G.actRelease();T.run(.5);T.keys({up:1});T.run(2);T.keys();T.run(.5);o.ylos=sum()-n;G.actPress();G.actRelease();
+      V.load=.03;V.x=15;V.y=12.5;V.h=0;T.run(.5);T.keys({up:1});T.run(5);T.keys();o.tyhja=V.load;let bad=0;for(let a=0;a<60;a+=.25)for(let b=0;b<60;b+=.25)if(G.asphAt(a,b)&&!G.asphFree(a+.01,b+.01)&&!G.asphFree(a-.05,b)&&!G.asphFree(a+.05,b)&&!G.asphFree(a,b-.05)&&!G.asphFree(a,b+.05))bad++;o.bad=bad;G.render();G.reset();o.nolla=[sum(),V.load,G.asphAt(20,9.4)];return o}""")
+    ok(r['k'][0] > 0.9 and r['k'][1] < 0.01 and r['oik'] < -0.9 and r['paikallaan'] == 0, f'levitin ei pyöri paikallaan: {r}')
+    ok(r['ala'] > 5000 and r['load'] < 0.75 and r['jalki'] == 1 and r['ylos'] == 0, f'levitys väärin: {r}'); ok(r['tyhja'] == 0 and r['bad'] == 0 and r['nolla'] == [0, 1, 0], f'tyhjä, rajat tai nollaus väärin: {r}')
+
+@test('yard')
+async def jyra_tiivistaa_kuuman_asfaltin(pg):
+    r = await pg.evaluate("""()=>{const G=__game,V=G.paver,R=G.roller,sum=()=>G.hotN.reduce((a,b)=>a+b,0);G.setActive(V);T.keys({up:1});T.run(8);T.keys();T.run(.5);G.render();T.run(1);const o={a:sum(),h0:G.hotList().length};G.setActive(R);G.render();o.nappi=getComputedStyle(document.getElementById('act')).visibility;T.keys({up:1});T.run(5);T.keys();T.run(.5);o.b=sum();o.t=G.asphAt(R.x-2.5,R.y);G.render();return o}""")
+    ok(r['a'] > 8000 and r['b'] < r['a'] * 0.55 and r['t'] == 2 and r['h0'] > 5 and r['nappi'] == 'hidden', f'jyrä ei tiivistä: {r}')
+
+@test('yard')
+async def asfalttiasema_tayttaa_lavan_ja_levittimen(pg):
+    r = await pg.evaluate("""()=>{const G=__game,C=G.truck,V=G.paver,o={},ka=()=>G.balls.filter(b=>b.asph).length;G.setActive(C);for(let i=0;i<40;i++)G.balls.push({x:C.x-.5-(i%5)*.1,y:C.y+.5+(i%3)*.1,z:1.3+i*.1,st:'fall',v:i%3,vx:0,vy:0,vz:0});T.run(5);o.kivia=C.bed.length;C.state=1;T.keys({up:1});let t=0,al=0;for(;t<14&&G.bedAsph()<60;t+=1/60){G.update(1/60);if(G.PLANT.under)al=1}T.run(1);T.keys();T.run(2);
+      o.lava=[C.bed.length,G.bedAsph(),C.state,al];G.render();for(const m of G.machines)if(m!==C)m.x=40;V.x=20;V.y=9.5;V.h=0;V.speed=0;V.load=.5;C.h=0;C.x=24.4;C.y=9.5;C.speed=0;T.run(.2);o.kohta=!!G.pourTarget();G.actPress();G.actRelease();T.run(9);o.load=V.load;o.jai=G.bedAsph();o.maassa=G.hotN.reduce((a,b)=>a+b,0);
+      V.y=40;T.run(9);o.lopuksi=[G.bedAsph(),ka()];o.laikka=G.hotN.reduce((a,b)=>a+b,0);G.render();return o}""")
+    ok(r['kivia'] > 20 and r['lava'] == [60, 60, 0, 1], f'asema ei täytä lavaa: {r}'); ok(r['kohta'] and r['load'] == 1 and 25 <= r['jai'] <= 35 and r['maassa'] == 0, f'kippaus levittimeen väärin: {r}'); ok(r['lopuksi'] == [0, 0] and r['laikka'] > 300, f'loppu kuorma ei mene maahan: {r}')
+
+@test('yard')
+async def lampovareily_piirtyy(pg):
+    r = await pg.evaluate("""()=>{const G=__game,V=G.paver;G.setActive(V);T.keys({up:1});T.run(5);T.keys();G.render();T.run(.5);const gl=document.getElementById('cv').getContext('webgl'),px=()=>{G.render();G.ctx.glFlush();const b=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,b);return b},h=G.ctx.heat;const a=px();G.ctx.heat=()=>{};const b=px();G.ctx.heat=h;let n=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i])n++;return[n,gl.getError()]}""")
+    ok(r[0] > 1500 and r[1] == 0, f'lämpöväreily puuttuu: {r}')
+
 @test('snow')
 async def lumisade_seuraa_davidia(pg):
     r = await pg.evaluate("""()=>{const G=__game,c=()=>{T.run(3);G.render();return G.SF.filter(f=>{const q=G.P([f.x,f.y,f.z]);return q[0]>0&&q[1]>0&&q[0]<G.IW&&q[1]<G.IH}).length};const a=c();G.setActive(G.david);G.david.x=80;G.david.y=100;T.run(5);return[a,c()]}""")

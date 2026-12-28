@@ -78,7 +78,21 @@ const CR_LEN = Math.hypot(CR_B1[0] - CR_B0[0], CR_B1[2] - CR_B0[2]);
 const CR_DU = (CR_B1[0] - CR_B0[0]) / CR_LEN, CR_DW = (CR_B1[2] - CR_B0[2]) / CR_LEN;
 const crLocal = (u, v, w) => { const c = Math.cos(CR.h), s = Math.sin(CR.h); return [CR.x + u * c - v * s, CR.y + u * s + v * c, w]; };
 const CR_DROP = crLocal(4.85, 0, 0);
-const machines = [loader, truck, exc];
+CR.fixed = true;                              // kiinteät esteet: näiden läpi ei pääse jumistakaan
+// Asfaltinlevitin (telaketjut: kääntyy myös paikallaan) ja tandemjyrä (taittuu keskeltä kuin kuormaaja), pasphalt.js
+const paver = {
+  kind: 'paver', tracked: true, icon: 'M7 1H9V6H12V7H11V8H10V9H9V10H7V9H6V8H5V7H4V6H7Z M1 12H15V15H1Z',
+  rect: [-1.9, 1.78, 1.12], wb: 2, R: 0.25, tyre: 0.2, vmax: 1.7, vrev: 1.5, maxSteer: 0.5, top: 2.4, turn: 0, spin: 0,
+  wheels: [[-0.95, 0.77, 0], [-0.95, -0.77, 0], [0.7, 0.77, 0], [0.7, -0.77, 0]]
+};
+const roller = {
+  kind: 'roller', art: true, icon: '', rect: [-1.62, 1.62, 0.93], wb: 2.04, R: 0.52, tyre: 0.84, vmax: 2.1, vrev: 1.7, maxSteer: 0.55, top: 2.5,
+  wheels: [[-1.02, 0, 0, 0], [1.02, 0, 0, 1]]
+};
+paver.phase = 1; roller.phase = 3;
+const PLANT = { x: 47.5, y: 17.5, h: -Math.PI / 4, rect: [-2, 2, 2.3], n: 0, t: 0, fa: 0, under: false };      // asfalttiasema suoraan kuorma-auton lähtösuunnassa; kaista kulkee paikallisen u-akselin suuntaan
+const PLANT_OBS = [[0, -2.2, 2.0, 0.25], [-0.45, 2.6, 2.5, 0.55], [5.55, -2.75, 0.7, 0.6]].map(([u, v, hu, hv]) => { const c = Math.cos(PLANT.h), s = Math.sin(PLANT.h); return { x: PLANT.x + u * c - v * s, y: PLANT.y + u * s + v * c, h: PLANT.h, rect: [-hu, hu, hv], fixed: true }; });
+const machines = [loader, truck, exc, paver, roller];
 let active = loader;
 let balls = [], rocks = [];
 const keys = { left: 0, right: 0, up: 0, down: 0, swl: 0, swr: 0, steerAxis: 0, swAxis: 0 };   // steerAxis/swAxis: analog -1..1 from a gamepad stick (left = negative)
@@ -118,6 +132,7 @@ function reset() {
       rocks.push({ x, y, rad: RR, z: RR, vx: 0, vy: 0, vz: 0, st: 'rest', s: rocks.length % 3, lt: 1 });
     }
   }
+  asphReset();
   setActive(loader);
 }
 
@@ -125,7 +140,7 @@ const acticon = document.getElementById('acticon');
 const mbtns = [...document.querySelectorAll('.mb[data-m]')], sbtns = [...document.querySelectorAll('.mb[data-s]')];
 function setActive(m) {
   active = m; if (typeof AH !== 'undefined') { AH.on = false; AH.bar = 0; } acticon.setAttribute('d', m.icon);
-  document.body.classList.toggle('exc', !!m.swingable); document.body.classList.toggle('quadmode', m === quad); document.body.classList.toggle('mower', summer && m === reino);
+  document.body.classList.toggle('exc', !!m.swingable); document.body.classList.toggle('quadmode', m === quad); document.body.classList.toggle('noact', m === roller); document.body.classList.toggle('mower', summer && m === reino);
   mbtns.forEach((b, i) => b.classList.toggle('sel', machines[i] === m));
   sbtns.forEach((b, i) => b.classList.toggle('sel', snowMachines[i] === m));
   if (scene === 'snow') {
@@ -142,6 +157,8 @@ function action() {
   else if (active === david || active === tractor || active === quad) machineTap(active);       // ptool.js: vaihto jos rengas on vihreä; muuten David: nosturi ylös/alas, traktori: työkalun asento (ks. cycle())                           // ptool.js: vaihto jos keula on työkalun renkaassa, muuten työkalun asento (ks. cycle())
   else if (active === loader) loader.state = (loader.state + 1) % 3;
   else if (active === truck) truck.state = (truck.state + 1) % 2;
+  else if (active === paver) paver.deck = paver.deck ? 0 : 1;           // perälevy ylös / alas
+  else if (active === roller) return;                                   // jyrällä vain ajetaan
   else if (exc.state === 0) exc.state = 1;                              // kaivuri: 1. painallus kauhaisee maasta (laskee, kauhaisee, nousee itsestään)
   else if (exc.state === 3) exc.state = 4;                              // 2. painallus tiputtaa kauhan sisällön, kauha jää ylös
 }
@@ -184,7 +201,7 @@ function overlap(a, b) {
 
 /* Tietyön törmäykset: kone liukuu esteen reunaa pitkin; jos se on tukossa eteen ja taakse, sille avataan tie */
 function yardCollide(m, prev, dt) {
-  const hit = (x, y, h, steer) => { const q = { x, y, h, steer, rect: m.rect, art: m.art }; for (const o of [CR, ...machines, ...HOLES]) if (o !== m && !o.done && !(m.ghost > 0 && o !== CR) && hits(q, o)) return o; return null; };
+  const hit = (x, y, h, steer) => { const q = { x, y, h, steer, rect: m.rect, art: m.art }; for (const o of [CR, ...PLANT_OBS, ...machines, ...HOLES]) if (o !== m && !o.done && !(m.ghost > 0 && !o.fixed) && hits(q, o)) return o; return null; };
   if (m.ghost > 0) { ghostStep(m, dt); if (m.ghost <= 0) { m.ghost = 0; if (hit(m.x, m.y, m.h, m.steer)) m.ghost = 0.1; } }     // läpiajo loppuu vasta kun kone on irti
   const o = hit(m.x, m.y, m.h, m.steer); if (!o) return;
   const [px, py, ph, ps] = prev, { x, y, h, steer } = m, loud = m === active && !HOLES.includes(o);          // montun reuna ei kolahda
@@ -222,7 +239,10 @@ function drive(m, dt, on) {
     const sw0 = m.swing; m.swing += swD * 0.9 * dt; m.swung = true;
     if (m === david && scene === 'snow' && armHits(m.x, m.y, m.h, m.swing) && !armHits(m.x, m.y, m.h, sw0)) { m.swing = sw0; m.swung = false; if (m === active) bump(1.2); }   // nosturi ei käänny seinän läpi   // turn the upper structure with its own buttons
   }
-  if (m.sa) {
+  if (m.tracked) {                                          // telaketjut: nuoli kääntää konetta samaan suuntaan myös paikallaan
+    const dir = k.left && !k.right ? 1 : k.right && !k.left ? -1 : -sAx;
+    m.turn = approach(m.turn, dir * 0.85, 3.2 * dt); m.spin += m.turn * dt;
+  } else if (m.sa) {
     const dir = k.left && !k.right ? 1 : k.right && !k.left ? -1 : 0, roll = m.art ? Math.min(1, Math.abs(m.speed) / 0.5) : 1;
     if (!on) m.sv = 0;
     else if (dir || sAx) softTurn(m, (dir || -sAx) * m.maxSteer, sr, dt);
@@ -253,7 +273,7 @@ function drive(m, dt, on) {
     m.x += Math.cos(hm) * m.speed * dt; m.y += Math.sin(hm) * m.speed * dt;
     m.h = Math.atan2(m.y - ry, m.x - rx);
   } else {
-    m.h += m.speed / m.wb * Math.tan(m.steer) * dt;
+    m.h += m.tracked ? m.turn * dt : m.speed / m.wb * Math.tan(m.steer) * dt;
     m.x += Math.cos(m.h) * m.speed * dt; m.y += Math.sin(m.h) * m.speed * dt;
   }
   if (slick) {                                              // sivuttaisliuku: kone jatkaa vanhaan suuntaan hetken ennen kuin renkaat tarttuvat
@@ -287,15 +307,16 @@ function drive(m, dt, on) {
   if (snow) pushLoose(m, prev, dt);
   const spinning = slick && target !== 0 && Math.abs(m.slip) > 0.25;
   m.roll += (spinning ? m.wsp : m.speed) * dt / m.R;
-  m.trackAcc += Math.max(Math.abs(m.speed), spinning ? Math.abs(m.slip) * 0.6 : 0) * dt;
+  m.trackAcc += Math.max(Math.abs(m.speed), spinning ? Math.abs(m.slip) * 0.6 : 0, m.tracked ? Math.abs(m.turn) * 0.9 : 0) * dt;
   if (spinning) spinDust(m, dt);
   while (m.trackAcc >= 0.12) { m.trackAcc -= 0.12; if (snow) stampSnowTracks(m); else stampTracks(m); wheelDust(m, snow); }
 }
 function stampTracks(m) {
-  tctx.fillStyle = 'rgba(70,52,34,0.36)';
+  tctx.fillStyle = m === roller ? 'rgba(70,52,34,0.12)' : 'rgba(70,52,34,0.36)';
   for (const [u, v, steered, fr] of m.wheels) {
     const fh = m.h + (fr ? m.steer : 0), a = fh + (steered ? m.steer : 0), c = Math.cos(fh), s = Math.sin(fh);
     const cx = m.x + u * c - v * s, cy = m.y + u * s + v * c;
+    if (m === roller && asphAt(cx, cy)) continue;                        // jyrä ei jätä jälkeä asfalttiin
     const fx = Math.cos(a) * 0.035, fy = Math.sin(a) * 0.035, sx = -Math.sin(a) * m.tyre, sy = Math.cos(a) * m.tyre;
     const q = [[fx + sx, fy + sy], [fx - sx, fy - sy], [-fx - sx, -fy - sy], [-fx + sx, -fy + sy]].map(([dx, dy]) => gp(cx + dx, cy + dy));
     tctx.beginPath(); tctx.moveTo(q[0][0], q[0][1]);

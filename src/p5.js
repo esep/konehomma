@@ -335,6 +335,7 @@ function yardShadows() {
   ctx.beginPath();                             // kuorma-auto, lava kallistuu
   castHull(T, boxPts(-2.1, 2.25, -0.95, 0.95, 0, 0.9)); castHull(T, boxPts(1.12, 2.25, -0.92, 0.92, 0.8, 2.1));
   castHull(T, boxPts(0, BED_LEN, -0.95, 0.95, 0, 0.8).map(([p, v, q]) => [BED_HU + p * ct - q * st, v, BED_HW + p * st + q * ct])); ctx.fill();
+  asphShadows();
   ctx.beginPath();                             // kaivuri: alusta, ylävaunu, puomi, varsi ja kauha
   castHull(E, boxPts(-1.35, 1.35, -0.88, 0.88, 0, 0.85)); castHull(U, [...boxPts(-1.2, 0.95, -0.8, 0.8, 0.8, 1.6), ...boxPts(-0.2, 0.86, 0.08, 0.86, 2.0, 2.24)]);
   castHull(U, [...boxPts(EX_P0[0] - 0.1, EX_P0[0] + 0.1, EX_V - 0.15, EX_V + 0.15, 1.3, 1.6), ...boxPts(G.p1[0] - 0.1, G.p1[0] + 0.1, EX_V - 0.15, EX_V + 0.15, G.p1[1] - 0.1, G.p1[1] + 0.1)]);

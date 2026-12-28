@@ -17,9 +17,12 @@ function glMake(cv) {
   if (!GL_ON) return null;
   const VS = 'attribute vec2 p;attribute vec2 t;attribute vec4 c;uniform vec2 R;varying vec2 vt;varying vec4 vc;void main(){vt=t;vc=c;gl_Position=vec4(p.x/R.x*2.0-1.0,1.0-p.y/R.y*2.0,0.0,1.0);}';
   const FS = 'precision mediump float;uniform sampler2D s;varying vec2 vt;varying vec4 vc;void main(){gl_FragColor=texture2D(s,vt)*vc;}';
-  const build = g => {
+  /* lämpöväreily: kuva luetaan tekstuurista hieman siirrettynä; siirtymä on sama aaltokenttä koko ruudulla, vt = etäisyys läikän keskeltä */
+  const HFS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nuniform sampler2D s;uniform vec2 R;uniform float T;varying vec2 vt;varying vec4 vc;void main(){float m=clamp(1.0-dot(vt,vt),0.0,1.0);m*=vc.a;vec2 p=gl_FragCoord.xy;if(m<0.2+0.12*sin(p.y*0.9-T*6.0+p.x*0.5))discard;'
+    + 'float w=sin(p.y*0.52-T*7.0+1.6*sin(p.x*0.11+T))+0.7*sin(p.y*0.27-T*4.3+p.x*0.08);vec2 q=(floor(p+vec2(w*0.85,0.6*cos(p.x*0.21-T*5.0))*min(1.0,m*2.2))+0.5)/R;gl_FragColor=vec4(texture2D(s,q).rgb,1.0);}';
+  const build = (g, fs = FS) => {
     const mk = (ty, src) => { const sh = g.createShader(ty); g.shaderSource(sh, src); g.compileShader(sh); if (!g.getShaderParameter(sh, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(sh)); return sh; };
-    const pr = g.createProgram(); g.attachShader(pr, mk(g.VERTEX_SHADER, VS)); g.attachShader(pr, mk(g.FRAGMENT_SHADER, FS));
+    const pr = g.createProgram(); g.attachShader(pr, mk(g.VERTEX_SHADER, VS)); g.attachShader(pr, mk(g.FRAGMENT_SHADER, fs));
     g.bindAttribLocation(pr, 0, 'p'); g.bindAttribLocation(pr, 1, 't'); g.bindAttribLocation(pr, 2, 'c'); g.linkProgram(pr);
     if (!g.getProgramParameter(pr, g.LINK_STATUS)) throw new Error('link'); return pr;
   };
@@ -33,8 +36,10 @@ function glMake(cv) {
   } catch (e) { return null; }
   const CAP = 30000, F = new Float32Array(CAP * 5), U = new Uint32Array(F.buffer);   // kärki: x, y, u, v, väri (premultiplied RGBA tavuina)
   let uR = null;
+  let prog = null, hp = null, hR = null, hT = null, sceneT = null, sceneW = 0, sceneH = 0;
   const setup = () => {                          // GL-tila alusta: käynnistyksessä ja kun kadonnut konteksti palautuu
-    const prog = build(gl); gl.useProgram(prog);
+    hp = null; sceneT = null; sceneW = sceneH = 0; try { hp = build(gl, HFS); gl.useProgram(hp); gl.uniform1i(gl.getUniformLocation(hp, 's'), 0); hR = gl.getUniformLocation(hp, 'R'); hT = gl.getUniformLocation(hp, 'T'); } catch (e) { hp = null; }      // ilman väreilyä pärjätään
+    prog = build(gl); gl.useProgram(prog);
     uR = gl.getUniformLocation(prog, 'R'); gl.uniform1i(gl.getUniformLocation(prog, 's'), 0);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, F.byteLength, gl.DYNAMIC_DRAW);
@@ -386,6 +391,14 @@ function glMake(cv) {
   };
   S.fillText = (t, x, y) => text(t, x, y, false);
   S.strokeText = (t, x, y) => text(t, x, y, true);
+  S.heat = (list, T) => {                                                // list: [x, y, rx, ry, voima]; kopioi tähänastisen kuvan ja piirtää sen väreilevänä läikkien kohdalle
+    if (!hp) return; flush(); if (lastW !== cv.width || lastH !== cv.height) return;
+    if (!sceneT) sceneT = newTex(0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, sceneT); bound = sceneT;
+    if (sceneW !== lastW || sceneH !== lastH) { sceneW = lastW; sceneH = lastH; gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB, 0, 0, lastW, lastH, 0); } else gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, lastW, lastH);
+    for (const [x, y, rx, ry, a] of list) { const c = pack([255, 255, 255, 1], a); vtx(x - rx, y - ry, -1, -1, c); vtx(x + rx, y - ry, 1, -1, c); vtx(x - rx, y + ry, -1, 1, c); vtx(x + rx, y - ry, 1, -1, c); vtx(x + rx, y + ry, 1, 1, c); vtx(x - rx, y + ry, -1, 1, c); }
+    curTex = sceneT; curBlend = 0; gl.useProgram(hp); gl.uniform2f(hR, lastW, lastH); gl.uniform1f(hT, T % 62.8318531); flush(); gl.useProgram(prog); stat.heat = (stat.heat || 0) + 1;
+  };
   S.glFlush = () => { flush(); if (clipOn) { clipOn = false; gl.disable(gl.STENCIL_TEST); } };
   S.glStat = stat; S.isGL = true;
   window.__gl = true; GL_ACTIVE = true;

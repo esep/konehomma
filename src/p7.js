@@ -145,10 +145,10 @@ function render() {
     }
   } else {
     const mr = [];
-    for (const [m, f] of [[loader, buildLoader], [truck, buildTruck], [exc, buildExc]]) { const i0 = parts.length; f(parts); mr.push([m, i0, parts.length]); }
+    for (const [m, f] of [[loader, buildLoader], [truck, buildTruck], [exc, buildExc], [paver, buildPaver], [roller, buildRoller]]) { const i0 = parts.length; f(parts); mr.push([m, i0, parts.length]); }
     PJ[1] = CR.shake > 0 ? Math.round(Math.sin(time * 70) * Math.min(1, CR.shake) * 1.4) : 0;
     const cr0 = parts.length;
-    buildCrusher(parts);
+    buildCrusher(parts); const cr1 = parts.length; buildPlant(parts);
     PJ[1] = 0;
     beltMach = mr.filter(([m]) => { const c = Math.cos(CR.h), sn = Math.sin(CR.h), dx = m.x - CR.x, dy = m.y - CR.y, u = dx * c + dy * sn, v = -dx * sn + dy * c; return u > 1.9 && u < 7.4 && Math.abs(v) < 2.6; });
     // bucket parts nearer to the viewer than the bucket centre are drawn after the rocks inside it, the rest before them
@@ -169,7 +169,7 @@ function render() {
     // a bucket raised towards the crusher is drawn completely on top of it (a lowered one stays behind it)
     bktBump = 0;
     if (loader.alpha > 0.3 && Math.hypot(loader.x - CR.x, loader.y - CR.y) < 10) {
-      let crK = -1e9, bk = 1e9; for (let i = cr0; i < parts.length; i++) crK = Math.max(crK, parts[i].k);
+      let crK = -1e9, bk = 1e9; for (let i = cr0; i < cr1; i++) crK = Math.max(crK, parts[i].k);
       for (const q of parts) if (q.bkt) bk = Math.min(bk, q.k);
       if (bk < 1e9 && crK > bk) { bktBump = crK - bk + 0.02; for (const q of parts) if (q.bkt) q.k += bktBump; LKC += bktBump; }
     }
@@ -234,6 +234,7 @@ function render() {
     if (p.deco) { const q = P([p.deco.p[0], p.deco.p[1], p.deco.z || 0]); const sc = p.deco.sc || 1; if (p.deco.sway) { drawTreeSway(p.deco.sway, p.deco.spr, q[0] - p.deco.ax, q[1] - p.deco.ay, sc); continue; } if (p.deco.fa) ctx.globalAlpha = 1 - TSW.FADE * p.deco.fa; ctx.drawImage(p.deco.spr, q[0] - p.deco.ax, q[1] - p.deco.ay, p.deco.spr.width * sc, p.deco.spr.height * sc); ctx.globalAlpha = 1; continue; }
     if (p.ball) {
       const b = p.ball, q = P([b.x, b.y, b.z]);
+      if (b.asph) { ctx.drawImage(ASPHSPR, q[0] - 5, q[1] - 5); continue; }
       if (q[0] > -10 && q[1] > -10 && q[0] < IW + 10 && q[1] < IH + 10) {
         const H = b.z < BR - 0.01 ? holeAt(b.x, b.y) : null;
         if (H) {                                    // the near rim hides gravel deep in a hole
@@ -244,12 +245,14 @@ function render() {
       }
       continue;
     }
+    const thin = p.al < 0.99; if (thin) ctx.globalAlpha = p.al;
     for (const pl of p.polys) {
       const q = pl.pts; ctx.fillStyle = ctx.strokeStyle = pl.col;
       ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]);
       for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.closePath(); ctx.fill(); if (!thin) ctx.stroke();
     }
+    if (thin) ctx.globalAlpha = 1;
   }
   for (const [m, ps] of [[tractor, tp], [david, dp], [winter ? quad : reino, qp], [murray, mp4]]) if (snowy && ps && (occludedAt(m.x, m.y, 1.2) || occludedAt(m.x, m.y, 2.4))) {   // a building is in the way: show the tractor through it
     ctx.globalAlpha = 0.55;
@@ -305,6 +308,7 @@ function render() {
     ctx.drawImage(spr, q[0] - r, q[1] - r, r * 2, r * 2);
   }
   ctx.globalAlpha = 1;
+  if (!snowy) { drawHeat(); asphGuide(); }
   if (snowy) drawHoldBar();                    // irroitus-palkki
   if (active !== david) drawPointer(active);   // Davidilla ei pientä osoitinnuolta (säkki- ja ovinuolet riittävät)
   if (snowy) drawDavidGuide();
@@ -312,7 +316,7 @@ function render() {
   drawCelebration();
 }
 
-const dustSpr = [[232, 214, 178], [234, 242, 255], [150, 190, 90], [255, 252, 240], [208, 242, 134], [74, 140, 42]].map(([r, g, b]) => {      // hiekan- ja lumenvärinen pehmeä pilvi
+const dustSpr = [[232, 214, 178], [234, 242, 255], [150, 190, 90], [255, 252, 240], [208, 242, 134], [74, 140, 42], [238, 240, 244]].map(([r, g, b]) => {      // hiekan- ja lumenvärinen pehmeä pilvi
   const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'), gr = x.createRadialGradient(24, 24, 0, 24, 24, 24);
   gr.addColorStop(0, `rgba(${r},${g},${b},0.9)`); gr.addColorStop(0.5, `rgba(${r},${g},${b},0.45)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
   x.fillStyle = gr; x.fillRect(0, 0, 48, 48); return c;
@@ -331,7 +335,7 @@ const HINT_DAVID_RR = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ki
 const HINT_DAVID = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> poimi / laske · <b>pidä pohjassa</b> irrota · <b>Del&nbsp;PgDn</b> kääntö · <b class="num">1 2 3</b> kone · <b>M</b> valikko';
 const HINT_QUAD_RR = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> kippaa · <b>pidä pohjassa</b> irrota · <b class="num">1 2 3</b> vaihtaa konetta · <b>M</b> valikko';
 const HINT_QUAD = '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> kärry kiinni · <b class="num">1 2 3</b> vaihtaa konetta · <b>M</b> valikko';
-const hintYard = m => '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (m === truck ? 'lava' : m === exc ? 'kaiva / tiputa' : 'kauha') + (m === exc ? ' · <b>Del&nbsp;PgDn</b> tornin kääntö' : '') + ' · <b class="num">1 2 3</b> vaihtaa konetta · <b>M</b> valikko';
+const hintYard = m => m === roller ? '<b>← → ↑ ↓</b> ajaminen · <b class="num">1–5</b> vaihtaa konetta · <b>M</b> valikko' : '<b>← → ↑ ↓</b> ajaminen · <b>välilyönti</b> ' + (m === truck ? 'lava' : m === exc ? 'kaiva / tiputa' : m === paver ? 'perälevy ylös / alas' : 'kauha') + (m === exc ? ' · <b>Del&nbsp;PgDn</b> tornin kääntö' : '') + ' · <b class="num">1–5</b> vaihtaa konetta · <b>M</b> valikko';
 let hintKey = '';
 function hintStep() { if (active === quad) document.body.classList.toggle('quadact', !!quad.rr || ringInfo(quad).some(r => r.near));   // toimintonappi näkyy vain kun kärry on kiinni tai lähellä
   if (scene === 'snow' && summer) { const k = 'S' + active.kind + (active.rr || ''); if (k !== hintKey) { hintKey = k; hint.innerHTML = summerHint(); } return; }
@@ -392,7 +396,7 @@ cards.forEach(c => c.addEventListener('click', () => startLevel(c.dataset.lv, c)
   b.addEventListener('pointerdown', e => { e.preventDefault(); go(); }); b.addEventListener('click', e => { b.blur(); if (e.detail === 0) go(); }); }
 document.getElementById('menubtn').addEventListener('click', e => { e.currentTarget.blur(); showMenu(); });
 cards[0].focus();
-function pickMachine(i) { firstInput(); if (scene === 'snow') { if (snowMachines[i]) setActive(snowMachines[i]); return; } setActive(machines[i]); }
+function pickMachine(i) { firstInput(); if (scene === 'snow') { if (snowMachines[i]) setActive(snowMachines[i]); return; } if (machines[i]) setActive(machines[i]); }
 const KEYMAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Delete: 'swl', PageDown: 'swr' };
 addEventListener('keydown', e => {
   if (!started) {
@@ -407,7 +411,7 @@ addEventListener('keydown', e => {
   if (KEYMAP[e.key]) { keys[KEYMAP[e.key]] = 1; e.preventDefault(); firstInput(); }
   else if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); firstInput(); if (!e.repeat) actPress(); }
   else if (e.key === 'Tab' || e.key === 'Enter') { e.preventDefault(); firstInput(); if (!e.repeat) nextMachine(); }
-  else if (e.key === '1' || e.key === '2' || e.key === '3') pickMachine(+e.key - 1);
+  else if (e.key >= '1' && e.key <= '5' && e.key.length === 1) pickMachine(+e.key - 1);
 });
 addEventListener('keyup', e => { if (KEYMAP[e.key]) { keys[KEYMAP[e.key]] = 0; e.preventDefault(); } else if (e.code === 'Space' || e.key === ' ') actRelease(); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; AH.on = false; AH.bar = 0; });
@@ -521,5 +525,5 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { gpr, SCW, trimRings, trimMap, TRIM, trimQ, trimP, dustP, BUSHES, BUSHW, grassAt, BED, SUM_OBST, PILES, hayPix, drive, hits, SNOW_OBST, PX0, PX1, PY0, wheelHand, barHand, zoneAt, BLOOMS, TOMATO, CUCUMB, tikat, TBIT, MSY, PY1, roadE, mikRoad, TSW, treeKick, treeBend, treeSways, summerTree, spruceFor, BARE_L, ROWAN, ROWAN_W, treeSpr, time: v => v === undefined ? time : (time = v), get ctx() { return ctx; }, winterShadows, SKC, snowCut, bankParts, behindHouse, inBld, insectFree, SPK, snowPacked, spk: () => spkN, snowDepth, snowAdd, WS, WMASK, WALLS: () => HB, snowSum: () => { let s = 0; for (let i = 0; i < snH.length; i++) s += snH[i]; return s; }, mow: (x, y) => { const [a, b] = gpr(x, y), k = Math.round(b) * SCW + Math.round(a); return [mowM[k], ...groundD.data.slice(k * 4, k * 4 + 3)]; }, MUS, musicToggle, engMuffle: () => engLP && [engLP.frequency.value, engDuck.gain.value], engine: () => curEng && { id: curEng.id, rate: curEng.rate, playing: curEng.now ? curEng.now.s.playbackRate.value : 0 }, SWIFTS, SWSND, murray, BANG, HORN, INSECTS, bumpReq: () => bumpReq, reino, CHIM, SOIL, BERRY, MULTA, PILES, get summer() { return summer; }, update, render, hits, reset, resetSnow, SF, BALL_MAX, audioState: () => AC && AC.state, get active() { return active; }, get started() { return started; }, get scene() { return scene; }, machines, dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, quad, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, get rocks() { return rocks; }, get balls() { return balls; }, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
+window.__game = { paver, roller, PLANT, PLANT_OBS, ASPH, asphAt, hotN, bedAsph, pourTarget, asphFree, hotList: () => hotL, gpr, SCW, trimRings, trimMap, TRIM, trimQ, trimP, dustP, BUSHES, BUSHW, grassAt, BED, SUM_OBST, PILES, hayPix, drive, hits, SNOW_OBST, PX0, PX1, PY0, wheelHand, barHand, zoneAt, BLOOMS, TOMATO, CUCUMB, tikat, TBIT, MSY, PY1, roadE, mikRoad, TSW, treeKick, treeBend, treeSways, summerTree, spruceFor, BARE_L, ROWAN, ROWAN_W, treeSpr, time: v => v === undefined ? time : (time = v), get ctx() { return ctx; }, winterShadows, SKC, snowCut, bankParts, behindHouse, inBld, insectFree, SPK, snowPacked, spk: () => spkN, snowDepth, snowAdd, WS, WMASK, WALLS: () => HB, snowSum: () => { let s = 0; for (let i = 0; i < snH.length; i++) s += snH[i]; return s; }, mow: (x, y) => { const [a, b] = gpr(x, y), k = Math.round(b) * SCW + Math.round(a); return [mowM[k], ...groundD.data.slice(k * 4, k * 4 + 3)]; }, MUS, musicToggle, engMuffle: () => engLP && [engLP.frequency.value, engDuck.gain.value], engine: () => curEng && { id: curEng.id, rate: curEng.rate, playing: curEng.now ? curEng.now.s.playbackRate.value : 0 }, SWIFTS, SWSND, murray, BANG, HORN, INSECTS, bumpReq: () => bumpReq, reino, CHIM, SOIL, BERRY, MULTA, PILES, get summer() { return summer; }, update, render, hits, reset, resetSnow, SF, BALL_MAX, audioState: () => AC && AC.state, get active() { return active; }, get started() { return started; }, get scene() { return scene; }, machines, dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, quad, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, get rocks() { return rocks; }, get balls() { return balls; }, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
 })();
