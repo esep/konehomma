@@ -1,7 +1,7 @@
 /* ================= ASFALTTI (Tietyö): asfaltinlevitin, jyrä ja asfalttiasema ================= */
 // Levitin (kone 4) levittää hiekalle kuumaa asfalttia ajaessaan, kun perälevy on alhaalla ja suppilossa on massaa. Jyrä (kone 5) tiivistää sen tummaksi ja sileäksi.
 // Kuorma-auto ajaa aseman läpi: vanha kuorma häviää ja lava täyttyy asfaltilla. Kippaus levittimen keulan kohdalla täyttää suppilon, muualla asfaltti läjähtää maahan.
-const ASPH = { CAP: 130, AREA: 46, RAD: 0.13, W: 1.15, STEAM: 13, HEAT: 0.75 };      // CAP = kokkareita kuormassa, AREA = maailman neliöitä yhdellä kuormalla (n. 20 yksikköä tietä), W = perälevyn puolileveys
+const ASPH = { CAP: 130, AREA: 55.2, RAD: 0.13, W: 1.15, STEAM: 13, HEAT: 0.75 };      // CAP = kokkareita kuormassa, AREA = maailman neliöitä yhdellä kuormalla (n. 24 yksikköä tietä), W = perälevyn puolileveys
 const START_P = { x: 15 + YS, y: 9.4 + YS, h: 0 }, START_R5 = { x: 10.4 + YS, y: 9.4 + YS, h: 0 };
 const PAVC = { PK: [222, 58, 92], PK2: [242, 134, 156], PKD: [160, 36, 64], TEAL: [66, 132, 130], DRUM: [58, 58, 64], DRUM2: [72, 72, 79], OR: [244, 150, 36], YEL: [246, 190, 34], VEST: [240, 120, 34], HI: [236, 236, 170], PANT: [52, 74, 116], SKIN: [232, 184, 152], SILO: [206, 208, 206], SILO2: [182, 185, 185], GREEN: [30, 96, 70] };
 
