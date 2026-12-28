@@ -435,6 +435,13 @@ async def trimmaus_pollahtaa_vihreana(pg):
       o.jalk=pit();T.run(2);o.loppu=G.dustP.filter(d=>d.kind>3).length;return o}''')
     ok(r['eka'] > 3 and r['alku'] == r['ennen'] > 300 and r['n'] > 10 and not r['ohi'] and r['jalk'] == 0 and r['loppu'] == 0, f'pöllähdys puuttuu, on väärässä paikassa tai jää leijumaan: {r}')
 
+BUSHJS = '''()=>{const G=__game,o={puut:JSON.stringify(G.TREES.map(t=>[t.t,t.x,t.y,!!t.ob])),osuu:0,kolahdus:0},M=G.active;
+      for(const b of G.BUSHES){M.x=b.x;M.y=b.y-6;M.h=Math.PI/2;M.steer=0;M.speed=0;T.run(.2);const n=G.bumpReq();T.keys({up:1});T.run(4);T.keys();T.run(.5);if(M.y<b.y-.8)o.osuu++;o.kolahdus+=G.bumpReq()-n;G.render()}return o}'''
+@test('snow')
+async def pensaat_ja_puut_samat_talvella_ja_kesalla(pg):
+    a = await pg.evaluate(BUSHJS); await pg.evaluate("document.getElementById('menubtn').click();__game.startLevel('summer')"); await pg.wait_for_function('__game.summer && __game.started', polling=100); b = await pg.evaluate(BUSHJS)
+    ok(a == b and a['osuu'] == 3 and a['kolahdus'] == 0, f'pensaat tai puut eroavat vuodenaikojen välillä: {a} {b}')
+
 @test('summer')
 async def trimmaus_seinaan_asti(pg):
     r = await pg.evaluate("""()=>{const G=__game,R=G.reino,w=G.gY(745),X=G.gX(140),cnt=(a,b)=>{let n=0;for(let x=X+4;x<X+12;x+=.1)for(let v=a;v<b;v+=.1)if(G.grassAt(x,w+v))n++;return n};G.setActive(R);G.render();
@@ -531,6 +538,7 @@ async def itch_versiossa_ei_kesaa(pg):
     for n, page in (('oma', h), ('itch', h.replace('<html lang="fi">', '<html lang="fi" class="itch">', 1))):
         q = await pg.context.new_page(); er = []; q.on('pageerror', lambda e: er.append(str(e)))
         await q.route('http://konehomma.test/', lambda r, _, page=page: r.fulfill(body=page, content_type='text/html; charset=utf-8')); await q.goto('http://konehomma.test/', wait_until='domcontentloaded'); await q.wait_for_function('window.__game')
+        css = await q.evaluate("(()=>{const c=document.createElement('button');c.id='card3';c.className='card c3';document.body.append(c);const d=getComputedStyle(c).display;c.remove();return d})()"); ok((css == 'none') == (n == 'itch'), f'kesäkortti vilahtaa ennen skriptiä: {n} {css}')
         n0 = await q.evaluate("[...document.querySelectorAll('.card')].map(c=>c.dataset.lv).join()"); await q.keyboard.press('3'); await q.wait_for_timeout(700); a = await q.evaluate('__game.started')
         if not a: await q.keyboard.press('ArrowRight'); await q.keyboard.press('Enter'); await q.wait_for_function('__game.started')
         o[n] = [n0, a, await q.evaluate('__game.summer'), er]; await q.close()

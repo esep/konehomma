@@ -25,6 +25,7 @@ function snowLayerInit(under) {
     snB[i] = (n < 0.06 ? 3 : n > 0.955 ? 4 : pch < 0.33 ? 0 : pch < 0.66 ? 1 : 2) | (road ? LK.ROAD : 0);
   }
   for (const t of TREES) { const [px, py] = gpr(t.x, t.y); for (let r = Math.floor((py - 3) / BKH); r <= (py + 6) / BKH; r++) for (const d of [-3, 3]) { const k = r * TNX + Math.floor((px + d) / TLW); if (k >= 0 && k < bkF.length) bkF[k] = 2; } }     // puun tyvi: edessä oleva penkka peittää sen
+  for (const t of BUSHES) { const [px, py] = gpr(t.x, t.y); for (let r = Math.floor((py - 6) / BKH); r <= (py + 8) / BKH; r++) for (const d of [-14, 0, 14]) { const k = r * TNX + Math.floor((px + d) / TLW); if (k >= 0 && k < bkF.length) bkF[k] = 2; } }      // samoin marjapensaat
   snowFresh();
 }
 function snowFresh() {                                             // koskematon lumi: piha syvä, tie ohuempi

@@ -28,7 +28,7 @@ function trimDist(x, y) {                                       // etäisyys lä
 }
 function trimMap() {                                            // esteruudut: 1 = kierrettävä (puu, mansikat, kukkapenkki, multakasa), 2 = seinä, terassi tai muu suora este
   trimO = new Uint8Array(TNW * TNH); trimS = new Uint8Array(TNW * TNH);
-  const round = new Set(TREES.map(t => t.ob).filter(Boolean)); for (const o of SUM_OBST) if (o.soft) round.add(o);
+  const round = new Set(TREES.map(t => t.ob).filter(Boolean)); for (const o of [...SUM_OBST, ...BUSHES.map(b => b.ob)]) if (o.soft) round.add(o);
   trimR = [...round, ...PILES.map(m => ({ x: m.x, y: m.y, pile: 2.35 }))];
   for (const m of PILES) { const [gx, gy] = gpr(m.x, m.y); for (let cy = Math.floor(gy / TCH) - 18; cy <= gy / TCH + 18; cy++) for (let cx = Math.floor(gx / TCW) - 18; cx <= gx / TCW + 18; cx++) { const [x, y] = pxw(cx * TCW + 1.5, cy * TCH + 0.5); if (Math.hypot(x - m.x, y - m.y) < 2.3) trimO[cy * TNW + cx] = 1; } }
   for (const o of SNOW_OBST) {
