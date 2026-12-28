@@ -416,7 +416,7 @@ async def trimmaus_ympyran_sisalta(pg):
 @test('summer')
 async def trimmaus_joka_puun_ja_kasan_voi_kiertaa(pg):
     n = await pg.evaluate("(window.TT=__game.TREES.filter(t=>t.ob)).length"); ok(n > 25 and await pg.evaluate('__game.TREES.length') == n, f'puita liian vähän tai jokin puu on tavoittamattomissa: {n}')
-    for sel, r0 in [(f'G.PILES[{i}]', 4.2) for i in (0, 1)] + [(f'TT[{i}]', 3.6) for i in range(n)]:
+    for sel, r0 in [(f'G.PILES[{i}]', 4.2) for i in (0, 1)] + [(f'G.BUSHES[{i}]', 3.6) for i in range(3)] + [(f'TT[{i}]', 3.6) for i in range(n)]:
         r = await pg.evaluate(TRIMJS, [sel, r0, r0]); ok(r['ennen'] > 200 and r.get('puoli', 0) > r['ennen'] * .35 and r['jalkeen'] == 0, f'ympäri ei pääse tai ruoho ei siistiydy ({sel}): {r}')
         await pg.evaluate("()=>{__game.resetSnow();T.run(.2)}")
 
@@ -425,6 +425,15 @@ async def trimmaus_ohiajo_ei_koske_puuhun_eika_kasaan(pg):
     r = await pg.evaluate("""()=>{const G=__game,R=G.reino,aja=(x,y,h,s)=>{G.setActive(R);R.deck=1;R.lift=0;R.x=x;R.y=y;R.h=h;R.steer=0;R.sv=0;R.speed=0;T.run(.1);T.keys({up:1});T.run(s);T.keys();T.run(1)},cnt=(cx,cy,r0,r1)=>{let n=0;for(let u=-r1;u<=r1;u+=.08)for(let v=-r1;v<=r1;v+=.08){const d=Math.hypot(u,v);if(d>r0&&d<r1&&G.grassAt(cx+u,cy+v))n++}return n};
       const o=[];G.render();for(const [c,d,a,b] of [[G.TREES.filter(t=>t.ob&&t.y<13&&t.x>74&&t.x<90)[0],2.4,.66,.78],[G.PILES[1],4.2,2.4,2.7]]){const e=cnt(c.x,c.y,a,b);aja(c.x+d,c.y-6,Math.PI/2,4.5);o.push([e,cnt(c.x,c.y,a,b)]);G.resetSnow()}return o}""")
     ok(all(a > 20 and b > a * .9 for a, b in r), f'pelkkä ohiajo trimmaa: {r}')
+
+@test('summer')
+async def trimmaus_pollahtaa_vihreana(pg):
+    r = await pg.evaluate('''()=>{const G=__game,R=G.reino,b=G.BUSHES[1],o={n:0,ohi:0};G.setActive(R);G.render();R.x=b.x+9;R.y=b.y;T.run(.5);G.dustP.length=0;
+      const pit=()=>{let n=0;for(let u=-1.8;u<=1.8;u+=.1)for(let v=-1.8;v<=1.8;v+=.1)if(G.grassAt(b.x+u,b.y+v))n++;return n};o.ennen=pit();
+      for(let u=-2;u<=2;u+=.04)for(let v=-2;v<=2;v+=.04){const [x,y]=G.gpr(b.x+u,b.y+v);G.trimQ.push(Math.floor(y)*G.SCW+Math.floor(x))}
+      G.update(1/60);o.alku=pit();o.eka=G.dustP.length;for(let i=0;i<40;i++){G.update(1/60);const p=G.dustP.filter(d=>d.kind>3);o.n=Math.max(o.n,p.length);o.ohi+=p.filter(d=>Math.hypot(d.x-b.x,d.y-b.y)>4).length}
+      o.jalk=pit();T.run(2);o.loppu=G.dustP.filter(d=>d.kind>3).length;return o}''')
+    ok(r['eka'] > 3 and r['alku'] == r['ennen'] > 300 and r['n'] > 10 and not r['ohi'] and r['jalk'] == 0 and r['loppu'] == 0, f'pöllähdys puuttuu, on väärässä paikassa tai jää leijumaan: {r}')
 
 @test('summer')
 async def trimmaus_seinaan_asti(pg):

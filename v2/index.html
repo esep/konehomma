@@ -160,7 +160,7 @@ body.touch #musbtn.on{background:#5fd068;transform:translateY(4px);box-shadow:in
   </div>
   <div class="routebar" id="routebar" role="img" aria-label="Reittiä jäljellä"><i id="routefill"></i></div>
   <div class="hint" id="hint"></div>
-  <div class="ver">v2.95 · 28.12.2026</div>
+  <div class="ver">v2.96 · 28.12.2026</div>
   <button class="reset fsb" id="fsbtn" aria-label="Koko näyttö" hidden><svg viewBox="0 0 10 10"><path id="fsicon" d="M1 1H4V2.2H2.2V4H1ZM6 1H9V4H7.8V2.2H6ZM1 6H2.2V7.8H4V9H1ZM7.8 6H9V9H6V7.8H7.8Z"/></svg></button>
   <div class="ptime" id="ptime" hidden>Peliaika 00:00</div>
   <button class="reset" id="musbtn" aria-label="Musiikki" aria-pressed="false"><svg viewBox="0 0 10 10"><path d="M3 1L9 0V7A1.6 1.4 0 1 1 7.8 5.7V2.6L4.2 3.2V8.2A1.6 1.4 0 1 1 3 6.9Z"/></svg><i class="mk">M</i></button>
@@ -3214,7 +3214,7 @@ function resetSnow(first) {
   resetMachine(tractor, START_S);
   Object.assign(tractor, { state: 0, bl: 1, bw: 1, rpm: 0, aug: 0, chute: Math.PI / 2, clr: 0, pclr: 0, pile: 0, em: 0, smk: 0 });
   toolsReset();
-  davidReset(); quadReset(); if (summer) { trimQ.length = 0; summerReset(); }
+  davidReset(); quadReset(); if (summer) { trimClear(); summerReset(); }
   camInit = false;
   routeReset(); foxReset(); stagReset();
 }
@@ -4554,6 +4554,8 @@ const SOIL = [                                                                  
 ];
 const BERRY = [94, 98.8].map(x => ({ x, y0: 48.6, y1: 55, hw: 0.46 }));                          // kaksi mansikkariviä kasvihuoneen ja kivikasan välissä: Reino mahtuu väliin (3,9) ja kääntymään päissä (kasalle 5,9)
 const inRow = (x, y, m = 0) => BERRY.some(r => Math.abs(x - r.x) < r.hw + m && y > r.y0 - m && y < r.y1 + m);
+const BUSHES = [86.6, 93.5, 100.4].map((x, i) => ({ x, y: 26, kind: i }));                     // marjapensaat kasvihuoneen länsipuolella (Esko 28.12.): jokaisen ympäri mahtuu Reinolla
+const nearBush = (x, y, r) => BUSHES.some(b => Math.hypot(x - b.x, y - b.y) < r);
 const soilF = z => Math.min(1, z.amt / z.cap);
 const heapObst = () => [...PILES.map(m => ({ x: m.x, y: m.y, h: 0, rect: [-1.45, 1.45, 1.45] })), ...SOIL.filter(z => z.amt > 8).map(z => { const r = 0.3 + 0.75 * soilF(z); return { x: z.x, y: z.y, h: 0, rect: [-r, r, r] }; })];
 function soilBlocks(q, m) {                                   // kasoihin ei ajeta sisään, mutta Fiatin kauha ylettyy kasaan
@@ -4588,7 +4590,7 @@ function zoneAt(x, y) {                                        // 0 joki, 1 rake
   if (inBld(x, y)) return 1;
   const wx = mwx(y), wy = mwy(x);
   if (x > 2 && x < MS - 2 && y > 2 && y < MSY && mikRoad(wx, wy) > 0.5) return 2;
-  if (inBed(x, y) || inRow(x, y, 0.12) || pileAt(x, y, 2.35)) return 4;
+  if (inBed(x, y) || inRow(x, y, 0.12) || nearBush(x, y, 1.15 + 0.1 * Math.sin(5 * x + 3 * y)) || pileAt(x, y, 2.35)) return 4;
   if (inPoly(SAND, wx, wy)) return 3;
   return inPoly(YARD_N, wx, wy) || inPoly(YARD_S, wx, wy) ? 5 : 6;
 }
@@ -4762,6 +4764,24 @@ const FLOWER = [['#e8364a', '#ffd23f'], ['#ffd23f', '#e07b1c'], ['#ffffff', '#ff
 const STRAWB = [0, 1, 2].map(v => pix([                       // mansikantaimi: kypsiä marjoja, raakileita ja kukka
   '....gg...ggg...', '.gg.gGg.gGgg.g.', 'gGggggGggggGggg', 'ggGgdgggGgdgGgg', '.ggagggWgggbgg.', 'ggaAaggYggbBbgg', 'gdaaagdggdbbbdg', '.ddadggcgddbdd.', '..ddgdcCcdgdd..', '....dd.c.dd....'],
   Object.assign({ g: '#3f8a34', G: '#62ad48', d: '#2b6427', W: '#ffffff', Y: '#ffd23f', a: '#d8232c', A: '#ff6a5e', b: '#d8232c', B: '#ff6a5e', c: '#d8232c', C: '#ff6a5e' }, [{}, { b: '#b9cf6e', B: '#dfe8a6' }, { c: '#f0a08c', C: '#ffd2c0', W: '#d8232c', Y: '#ff6a5e' }][v])));
+// marjapensas: pyöreä lehvästö pienistä lehdistä (valo vasemmalta ylhäältä) ja marjat selvästi näkyvissä; 0 punaherukka, 1 mustaherukka, 2 karviainen
+const BUSHSPR = [['#c3161e', '#ff6a5e'], ['#2a1a4c', '#b9a8ee'], ['#a9bd3a', '#eff5ac']].map(([d, l], kind) => {
+  const R = rng(40 + kind), W = 38, H = 32, a = Array.from({ length: H }, () => Array(W).fill('.')), put = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < W && y < H) a[y][x] = c; };
+  for (const [x, l] of [[13, 5], [17, 6], [20, 6], [25, 5]]) for (let i = 0; i < l; i++) put(x + (x < 19 ? 0.4 : -0.4) * i, H - 8 + i, 's');      // tyvioksat
+  const inside = (x, y) => { const u = (x - 18.5) / 17, v = (y - 14.5) / 13.5; return u * u + v * v < 0.86 + 0.12 * Math.sin(Math.atan2(v, u) * 7 + kind * 2); };
+  for (let y = 1; y < H - 3; y++) for (let x = 1; x < W - 1; x++) if (inside(x, y)) put(x, y, 'd');
+  for (let i = 0; i < 230; i++) {                             // lehdet: vaaleat ylhäällä, tummat alhaalla
+    const y = 1 + (i / 230) * 25 + R() * 2, x = 1 + R() * (W - 3); if (!inside(x, y) || !inside(x + 1, y + 1)) continue;
+    const t = (x - 18.5) / 40 + (y - 11) / 17 + (R() - 0.5) * 0.6, c = t < -0.3 ? 'L' : t < 0.25 ? 'G' : 'g';
+    put(x, y, c); put(x + 1, y, c); put(x, y + 1, c === 'L' ? 'G' : 'g'); put(x + 1, y + 1, 'd');
+  }
+  const got = [];
+  for (let i = 0; i < 400 && got.length < (kind === 2 ? 15 : 13); i++) {
+    const x = 4 + R() * (W - 9), y = 5 + R() * 18; if (!inside(x - 2, y - 1) || !inside(x + 3, y + 4) || got.some(q => Math.abs(q[0] - x) < 5 && Math.abs(q[1] - y) < 5)) continue; got.push([x, y]);
+    for (const [u, v, c] of kind === 2 ? [[0, 0, 'l'], [1, 0, 'b'], [0, 1, 'b'], [1, 1, 'b'], [2, 1, 'b'], [1, 2, 'b'], [0, 2, 'b'], [2, 2, 'd'], [2, 0, 'b']] : [[0, 0, 'l'], [1, 0, 'b'], [2, 0, 'b'], [0, 1, 'b'], [1, 1, 'b'], [2, 1, 'l'], [1, 2, 'l'], [2, 2, 'b'], [1, 3, 'b']]) put(Math.round(x) + u, Math.round(y) + v, c);      // karviainen: iso marja, herukat: riippuva terttu
+  }
+  return pix(a.map(r => r.join('')), { s: '#6b4a30', d: '#24541f', g: '#347a2b', G: '#4b983a', L: '#74ba50', b: d, l });
+});
 // kasvihuoneen taimet: lehtipensas tukikepin ympärillä ja sen päällä isot, selvästi erottuvat vihannekset (tomaatti punainen, kurkku vaaleanvihreä ja pitkä)
 const VEG = { t: ['.rrr.', 'rRRrr', 'rRrrr', 'rrrrD', '.rDD.'], o: ['.oo.', 'oOoo', 'oooo', '.oo.'], c: ['..k..', '.kck.', 'kcCck', 'kCCck', 'kCCck', 'kCcck', 'kCCck', 'kCCck', 'kCcck', 'kcCck', '.kck.', '..k..'], y: ['.Y.', 'YoY', '.Y.'] };
 const VEGP = { r: '#e3201c', R: '#ff8168', D: '#a81218', o: '#f0a030', O: '#ffd07a', c: '#6cc02c', C: '#b4ec62', k: '#1f5a1e', Y: '#ffd23f' };
@@ -4806,6 +4826,11 @@ const BLOOMS = [], SUM_OBST = [];                             // BLOOMS: kukkasp
     const n = Math.round((r.y1 - r.y0) / 0.52);
     for (let i = 0; i < n; i++) { const x = r.x + (R() - 0.5) * 0.16, y = r.y0 + (r.y1 - r.y0) * (i + 0.5) / n; BLOOMS.push({ x, y, z: 0, spr: STRAWB[(R() * 3) | 0], sc: 1.35, k: x + y + 0.25 }); }
     SUM_OBST.push({ x: r.x, y: (r.y0 + r.y1) / 2, h: 0, rect: [-r.hw, r.hw, (r.y1 - r.y0) / 2], soft: true });
+  }
+  for (const b of BUSHES) {
+    BLOOMS.push({ x: b.x, y: b.y, z: 0, spr: BUSHSPR[b.kind], sc: 1.7, ay: 11, k: b.x + b.y + 0.3 });
+    SUM_OBST.push({ x: b.x, y: b.y, h: 0, rect: [-0.75, 0.75, 0.75], soft: true });
+    SHAD.push({ x: b.x, y: b.y, rings: [[0, 0.7], [0.7, 1.05], [1.5, 0.6]], ao: false, on: 's' });
   }
   SUM_OBST.push({ x: BED.x, y: BED.y, h: 0, rect: [-BED.rx, BED.rx, BED.ry], soft: true });      // soft: pehmeä este, ei kolahdusta
   // kasvihuone: takarivissä kurkut, eturivissä matalammat tomaatit
@@ -4980,7 +5005,7 @@ function summerParts(parts) {
   const grow = SOIL[1].done ? 1.25 : 1;                          // penkki kukoistaa kun se on saanut mullan
   for (const b of BLOOMS) {
     const q = P([b.x, b.y, b.z]); if (q[0] < -20 || q[0] > IW + 20 || q[1] < -10 || q[1] > IH + 30) continue;
-    const sc = b.sc * (b.bed ? grow : 1); const spr = b.spr || FLOWER[b.s]; parts.push({ k: b.k, deco: { p: [b.x, b.y], z: b.z, spr, ax: spr.width / 2 * sc, ay: spr.height * sc - (b.spr ? 4 : 0), sc } });
+    const sc = b.sc * (b.bed ? grow : 1); const spr = b.spr || FLOWER[b.s]; parts.push({ k: b.k, deco: { p: [b.x, b.y], z: b.z, spr, ax: spr.width / 2 * sc, ay: spr.height * sc - (b.ay || (b.spr ? 4 : 0)), sc } });
   }
 }
 const soilLoaded = () => tractor.load > 12 || TL.trailer.own === tractor && TL.trailer.load > 12;
@@ -5240,9 +5265,11 @@ function insectParts(parts) {
    2) SEINÄ: jos leikkuupöydän sivulla tai edessä on seinä enintään TRIM.WALL:n päässä, väli leikataan seinään asti.
       Vain seinät: puut, rivit, penkki ja multakasat pitää kiertää ympäri (Esko 28.12.).
    Alat neliöyksiköitä, etäisyys pelin yksiköitä. Säädöt TRIM; TRIM.on = false ottaa koko toiminnon pois. */
-const TRIM = { on: true, FAR: RD_U1 + 1.18 * RSC, RING: 95, NOOK: 12, TUFT: 1.6, WALL: 1.6, EVERY: 0.2 };
+const TRIM = { on: true, FAR: RD_U1 + 1.18 * RSC, RING: 95, NOOK: 12, TUFT: 1.6, WALL: 1.6, EVERY: 0.2, PUFF: 26, LAG: 0.14 };
 const TCW = 4, TCH = 2, TNW = Math.ceil(SCW / TCW), TNH = Math.ceil(SCH / TCH), TCA = TCW * TCH / 100;      // ruutu 4 x 2 pikseliä; TCA = sen ala neliöyksikköinä
-let trimO = null, trimS = null, trimT = 0, trimN = 0; const trimQ = [];
+let trimO = null, trimS = null, trimT = 0, trimN = 0; const trimQ = [], trimP = [];      // trimP: pölläyksen alla odottavat pikselit { t, L }
+let trimM = null;                                               // pikseli on jo jonossa trimP
+function trimClear() { trimQ.length = trimP.length = 0; if (trimM) trimM.fill(0); }
 const pxw = (px, py) => { const a = (px + 0.5 - SOX) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2); return [(b - a) / 2, (a + b) / 2]; };
 let trimR = [];                                                 // kierrettävät esteet
 function trimDist(x, y) {                                       // etäisyys lähimmän kierrettävän esteen reunaan
@@ -5327,18 +5354,34 @@ function trimStep(dt, mown, at, c, s) {
   if (!TRIM.on) return;
   if (mown) { trimWall(at); trimN = 1; }
   trimT -= dt; if (trimN && trimT <= 0) { trimT = TRIM.EVERY; trimN = 0; trimRings(...at((RD_U0 + RD_U1) / 2, 0)); }
-  if (!trimQ.length) return;
-  const T = snowTop.data, S = snowSide.data; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, n = Math.max(500, Math.ceil(trimQ.length * 0.1)), last = -1;      // alue siistiytyy nopeana aaltona, ei yhdellä välähdyksellä
-  for (const k of trimQ.splice(0, n)) {
+  // vihreä pöllähdys nousee ensin ja ruoho häviää sen alta (Esko 28.12.); alue siistiytyy nopeana aaltona, ei yhdellä välähdyksellä
+  if (trimQ.length) {
+    if (!trimM) trimM = new Uint8Array(SCW * SCH);
+    const D = snowTop.data, L = trimQ.splice(0, Math.max(500, Math.ceil(trimQ.length * 0.1))).filter(k => D[k * 4 + 3] && !trimM[k] && inPlot(...pxw(k % SCW, Math.floor(k / SCW))) && (trimM[k] = 1));
+    if (L.length) trimP.push({ t: TRIM.LAG, L });
+    for (let i = Math.floor(Math.random() * TRIM.PUFF); i < L.length; i += TRIM.PUFF) trimPuff(L[i]);
+  }
+  for (const p of trimP) p.t -= dt;
+  while (trimP.length && trimP[0].t <= 0) trimCut(trimP.shift().L, c, s);
+}
+function trimPuff(k) {                                          // pehmeä vihreä pilvi ja muutama korsi
+  if (dustP.length > DUSTN - 20) return;
+  const [x, y] = pxw(k % SCW, Math.floor(k / SCW)), r = () => Math.random() - 0.5;
+  puff(x, y, 0.15, r() * 0.7, r() * 0.7, 0.7 + Math.random() * 0.7, 4 + Math.random() * 2, 0.75 + Math.random() * 0.5, 1, Math.random() < 0.6 ? 4 : 5, 0, 10);
+  if (flakes.length < 250) flakes.push({ x, y, z: 0.15, vx: r() * 1.4, vy: r() * 1.4, vz: 1.2 + Math.random(), d: true, g: true, c: Math.random() < 0.5 });
+}
+function trimCut(L, c, s) {
+  const T = snowTop.data, S = snowSide.data; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+  for (const k of L) {
+    trimM[k] = 0;
     if (!T[k * 4 + 3]) continue;
-    const px = k % SCW, py = (k - px) / SCW, [x, y] = pxw(px, py); if (!inPlot(x, y)) continue;
-    mowMark(px, py, c, s, 1); T[k * 4 + 3] = S[k * 4 + 3] = 0; last = k;
+    const px = k % SCW, py = (k - px) / SCW;
+    mowMark(px, py, c, s, 1); T[k * 4 + 3] = S[k * 4 + 3] = 0;
     if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
   }
-  if (last < 0) return;
+  if (x1 < 0) return;
   x0 = Math.max(0, x0 - 4); y0 = Math.max(0, y0 - 4); x1 = Math.min(SCW - 1, x1 + 4); y1 = Math.min(SCH - 1, y1 + 4);
   mowPaint(x0, y0, x1, y1); grassUpload(x0, y0, x1, y1);
-  if (flakes.length < 250) for (let i = 0; i < 2; i++) { const [x, y] = pxw(last % SCW, Math.floor(last / SCW)); flakes.push({ x, y, z: 0.15, vx: (Math.random() - 0.5) * 1.2, vy: (Math.random() - 0.5) * 1.2, vz: 1 + Math.random(), d: true, g: true, c: Math.random() < 0.5 }); }
 }
 /* Woodpeckers for an isometric canvas game. No dependencies. Taken from The Lone Operator (c) 2026 Esko Tajakka.
    The sprites are embedded, so this one file is all the game needs (sounds are optional). See README.md and demo.html.
@@ -6762,7 +6805,7 @@ function render() {
   drawCelebration();
 }
 
-const dustSpr = [[232, 214, 178], [234, 242, 255], [150, 190, 90], [255, 252, 240]].map(([r, g, b]) => {      // hiekan- ja lumenvärinen pehmeä pilvi
+const dustSpr = [[232, 214, 178], [234, 242, 255], [150, 190, 90], [255, 252, 240], [208, 242, 134], [74, 140, 42]].map(([r, g, b]) => {      // hiekan- ja lumenvärinen pehmeä pilvi
   const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'), gr = x.createRadialGradient(24, 24, 0, 24, 24, 24);
   gr.addColorStop(0, `rgba(${r},${g},${b},0.9)`); gr.addColorStop(0.5, `rgba(${r},${g},${b},0.45)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
   x.fillStyle = gr; x.fillRect(0, 0, 48, 48); return c;
@@ -6971,7 +7014,7 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { trimRings, trimMap, TRIM, trimQ, grassAt, BED, SUM_OBST, PILES, hayPix, drive, hits, SNOW_OBST, PX0, PX1, PY0, wheelHand, barHand, zoneAt, BLOOMS, TOMATO, CUCUMB, tikat, TBIT, MSY, PY1, roadE, mikRoad, TSW, treeKick, treeBend, treeSways, summerTree, spruceFor, BARE_L, ROWAN, ROWAN_W, treeSpr, time: v => v === undefined ? time : (time = v), get ctx() { return ctx; }, winterShadows, SKC, snowCut, bankParts, behindHouse, inBld, insectFree, SPK, snowPacked, spk: () => spkN, snowDepth, snowAdd, WS, WMASK, WALLS: () => HB, snowSum: () => { let s = 0; for (let i = 0; i < snH.length; i++) s += snH[i]; return s; }, mow: (x, y) => { const [a, b] = gpr(x, y), k = Math.round(b) * SCW + Math.round(a); return [mowM[k], ...groundD.data.slice(k * 4, k * 4 + 3)]; }, MUS, musicToggle, engMuffle: () => engLP && [engLP.frequency.value, engDuck.gain.value], engine: () => curEng && { id: curEng.id, rate: curEng.rate, playing: curEng.now ? curEng.now.s.playbackRate.value : 0 }, SWIFTS, SWSND, murray, BANG, HORN, INSECTS, bumpReq: () => bumpReq, reino, CHIM, SOIL, BERRY, MULTA, PILES, get summer() { return summer; }, update, render, hits, reset, resetSnow, SF, BALL_MAX, audioState: () => AC && AC.state, get active() { return active; }, get started() { return started; }, get scene() { return scene; }, machines, dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, quad, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, get rocks() { return rocks; }, get balls() { return balls; }, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
+window.__game = { gpr, SCW, trimRings, trimMap, TRIM, trimQ, trimP, dustP, BUSHES, grassAt, BED, SUM_OBST, PILES, hayPix, drive, hits, SNOW_OBST, PX0, PX1, PY0, wheelHand, barHand, zoneAt, BLOOMS, TOMATO, CUCUMB, tikat, TBIT, MSY, PY1, roadE, mikRoad, TSW, treeKick, treeBend, treeSways, summerTree, spruceFor, BARE_L, ROWAN, ROWAN_W, treeSpr, time: v => v === undefined ? time : (time = v), get ctx() { return ctx; }, winterShadows, SKC, snowCut, bankParts, behindHouse, inBld, insectFree, SPK, snowPacked, spk: () => spkN, snowDepth, snowAdd, WS, WMASK, WALLS: () => HB, snowSum: () => { let s = 0; for (let i = 0; i < snH.length; i++) s += snH[i]; return s; }, mow: (x, y) => { const [a, b] = gpr(x, y), k = Math.round(b) * SCW + Math.round(a); return [mowM[k], ...groundD.data.slice(k * 4, k * 4 + 3)]; }, MUS, musicToggle, engMuffle: () => engLP && [engLP.frequency.value, engDuck.gain.value], engine: () => curEng && { id: curEng.id, rate: curEng.rate, playing: curEng.now ? curEng.now.s.playbackRate.value : 0 }, SWIFTS, SWSND, murray, BANG, HORN, INSECTS, bumpReq: () => bumpReq, reino, CHIM, SOIL, BERRY, MULTA, PILES, get summer() { return summer; }, update, render, hits, reset, resetSnow, SF, BALL_MAX, audioState: () => AC && AC.state, get active() { return active; }, get started() { return started; }, get scene() { return scene; }, machines, dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, quad, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, get rocks() { return rocks; }, get balls() { return balls; }, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
 })();
 
 </script></body></html>

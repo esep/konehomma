@@ -8,9 +8,11 @@
    2) SEINÄ: jos leikkuupöydän sivulla tai edessä on seinä enintään TRIM.WALL:n päässä, väli leikataan seinään asti.
       Vain seinät: puut, rivit, penkki ja multakasat pitää kiertää ympäri (Esko 28.12.).
    Alat neliöyksiköitä, etäisyys pelin yksiköitä. Säädöt TRIM; TRIM.on = false ottaa koko toiminnon pois. */
-const TRIM = { on: true, FAR: RD_U1 + 1.18 * RSC, RING: 95, NOOK: 12, TUFT: 1.6, WALL: 1.6, EVERY: 0.2 };
+const TRIM = { on: true, FAR: RD_U1 + 1.18 * RSC, RING: 95, NOOK: 12, TUFT: 1.6, WALL: 1.6, EVERY: 0.2, PUFF: 26, LAG: 0.14 };
 const TCW = 4, TCH = 2, TNW = Math.ceil(SCW / TCW), TNH = Math.ceil(SCH / TCH), TCA = TCW * TCH / 100;      // ruutu 4 x 2 pikseliä; TCA = sen ala neliöyksikköinä
-let trimO = null, trimS = null, trimT = 0, trimN = 0; const trimQ = [];
+let trimO = null, trimS = null, trimT = 0, trimN = 0; const trimQ = [], trimP = [];      // trimP: pölläyksen alla odottavat pikselit { t, L }
+let trimM = null;                                               // pikseli on jo jonossa trimP
+function trimClear() { trimQ.length = trimP.length = 0; if (trimM) trimM.fill(0); }
 const pxw = (px, py) => { const a = (px + 0.5 - SOX) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2); return [(b - a) / 2, (a + b) / 2]; };
 let trimR = [];                                                 // kierrettävät esteet
 function trimDist(x, y) {                                       // etäisyys lähimmän kierrettävän esteen reunaan
@@ -95,16 +97,32 @@ function trimStep(dt, mown, at, c, s) {
   if (!TRIM.on) return;
   if (mown) { trimWall(at); trimN = 1; }
   trimT -= dt; if (trimN && trimT <= 0) { trimT = TRIM.EVERY; trimN = 0; trimRings(...at((RD_U0 + RD_U1) / 2, 0)); }
-  if (!trimQ.length) return;
-  const T = snowTop.data, S = snowSide.data; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, n = Math.max(500, Math.ceil(trimQ.length * 0.1)), last = -1;      // alue siistiytyy nopeana aaltona, ei yhdellä välähdyksellä
-  for (const k of trimQ.splice(0, n)) {
+  // vihreä pöllähdys nousee ensin ja ruoho häviää sen alta (Esko 28.12.); alue siistiytyy nopeana aaltona, ei yhdellä välähdyksellä
+  if (trimQ.length) {
+    if (!trimM) trimM = new Uint8Array(SCW * SCH);
+    const D = snowTop.data, L = trimQ.splice(0, Math.max(500, Math.ceil(trimQ.length * 0.1))).filter(k => D[k * 4 + 3] && !trimM[k] && inPlot(...pxw(k % SCW, Math.floor(k / SCW))) && (trimM[k] = 1));
+    if (L.length) trimP.push({ t: TRIM.LAG, L });
+    for (let i = Math.floor(Math.random() * TRIM.PUFF); i < L.length; i += TRIM.PUFF) trimPuff(L[i]);
+  }
+  for (const p of trimP) p.t -= dt;
+  while (trimP.length && trimP[0].t <= 0) trimCut(trimP.shift().L, c, s);
+}
+function trimPuff(k) {                                          // pehmeä vihreä pilvi ja muutama korsi
+  if (dustP.length > DUSTN - 20) return;
+  const [x, y] = pxw(k % SCW, Math.floor(k / SCW)), r = () => Math.random() - 0.5;
+  puff(x, y, 0.15, r() * 0.7, r() * 0.7, 0.7 + Math.random() * 0.7, 4 + Math.random() * 2, 0.75 + Math.random() * 0.5, 1, Math.random() < 0.6 ? 4 : 5, 0, 10);
+  if (flakes.length < 250) flakes.push({ x, y, z: 0.15, vx: r() * 1.4, vy: r() * 1.4, vz: 1.2 + Math.random(), d: true, g: true, c: Math.random() < 0.5 });
+}
+function trimCut(L, c, s) {
+  const T = snowTop.data, S = snowSide.data; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+  for (const k of L) {
+    trimM[k] = 0;
     if (!T[k * 4 + 3]) continue;
-    const px = k % SCW, py = (k - px) / SCW, [x, y] = pxw(px, py); if (!inPlot(x, y)) continue;
-    mowMark(px, py, c, s, 1); T[k * 4 + 3] = S[k * 4 + 3] = 0; last = k;
+    const px = k % SCW, py = (k - px) / SCW;
+    mowMark(px, py, c, s, 1); T[k * 4 + 3] = S[k * 4 + 3] = 0;
     if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
   }
-  if (last < 0) return;
+  if (x1 < 0) return;
   x0 = Math.max(0, x0 - 4); y0 = Math.max(0, y0 - 4); x1 = Math.min(SCW - 1, x1 + 4); y1 = Math.min(SCH - 1, y1 + 4);
   mowPaint(x0, y0, x1, y1); grassUpload(x0, y0, x1, y1);
-  if (flakes.length < 250) for (let i = 0; i < 2; i++) { const [x, y] = pxw(last % SCW, Math.floor(last / SCW)); flakes.push({ x, y, z: 0.15, vx: (Math.random() - 0.5) * 1.2, vy: (Math.random() - 0.5) * 1.2, vz: 1 + Math.random(), d: true, g: true, c: Math.random() < 0.5 }); }
 }
