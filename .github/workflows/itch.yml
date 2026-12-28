@@ -24,5 +24,9 @@ jobs:
           chmod +x butler-bin/butler
       - name: Tarkista avain
         run: test -n "$BUTLER_API_KEY" || { echo "Secret BUTLER_API_KEY puuttuu"; exit 1; }
+      - name: Piilota Mikkolan kesä itch-versiosta      # poista tämä vaihe, kun kesä julkaistaan
+        run: |
+          sed -i '1s/<html lang="fi">/<html lang="fi" class="itch">/' v2/index.html
+          head -n 1 v2/index.html | grep -q 'class="itch"'
       - name: Push
         run: ./butler-bin/butler push v2 walksonlegos/konehomma:html5 --userversion "${GITHUB_SHA::7}"

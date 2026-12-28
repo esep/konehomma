@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Julkaisun estävät testit: python3 tests/v2/run.py   (paluuarvo 1 = jokin rikki, älä julkaise)
 Vaatii Playwrightin ja Chromen. Kaikki testit ajetaan rakennetulle v2/index.html:lle; peliä ohjataan window.__game-kahvan kautta."""
-import asyncio, os, re, shutil, subprocess, sys
+import asyncio, os, re, shutil, subprocess, sys, time
 from playwright.async_api import async_playwright
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 PAGE = os.path.join(ROOT, 'v2', 'index.html')
@@ -454,6 +454,20 @@ async def kadet_liikkuvat_ohjauksen_mukana(pg):
         (l0, r0), (l1, r1), (l2, r2) = r[n]; ok(max(map(abs, l0 + r0)) < 1e-9 and r1[1] > .03 and l1[0] < -.03 and l2[1] > .03 and r2[0] < -.03, f'{n}: kädet eivät seuraa rattia: {r[n]}')
     (l0, r0), (l1, r1), (l2, r2) = r['quad']; ok(r1[0] > r0[0] + .05 and l1[0] < l0[0] - .05 and l2[0] > l0[0] + .05 and r2[0] < r0[0] - .05, f'mönkijän kädet eivät seuraa tankoa: {r}')
 
+@test('snow', frozen=False)
+async def itch_versiossa_ei_kesaa(pg):
+    with open(PAGE, encoding='utf-8') as f: h = f.read()
+    ok(h.split('\n')[0].count('<html lang="fi">') == 1, 'itch.yml ei löydä html-tagia')
+    with open(os.path.join(ROOT, '.github', 'workflows', 'itch.yml'), encoding='utf-8') as f: ok('class="itch"' in f.read(), 'itch.yml ei piilota kesää')
+    o = {}
+    for n, page in (('oma', h), ('itch', h.replace('<html lang="fi">', '<html lang="fi" class="itch">', 1))):
+        q = await pg.context.new_page(); er = []; q.on('pageerror', lambda e: er.append(str(e)))
+        await q.route('http://konehomma.test/', lambda r, _, page=page: r.fulfill(body=page, content_type='text/html; charset=utf-8')); await q.goto('http://konehomma.test/', wait_until='domcontentloaded'); await q.wait_for_function('window.__game')
+        n0 = await q.evaluate("[...document.querySelectorAll('.card')].map(c=>c.dataset.lv).join()"); await q.keyboard.press('3'); await q.wait_for_timeout(700); a = await q.evaluate('__game.started')
+        if not a: await q.keyboard.press('ArrowRight'); await q.keyboard.press('Enter'); await q.wait_for_function('__game.started')
+        o[n] = [n0, a, await q.evaluate('__game.summer'), er]; await q.close()
+    ok(o['oma'][0] == 'yard,snow,summer' and o['oma'][2] and not o['oma'][3], f'kesä puuttuu omasta versiosta: {o}'); ok(o['itch'] == ['yard,snow', False, False, []], f'kesä näkyy itch-versiossa: {o}')
+
 def build_matches():
     """v2/index.html on rakennettu nykyisistä lähteistä (päivämäärää ei verrata)"""
     norm = lambda s: re.sub(r' · \d\d\.\d\d\.\d{4}', '', s)
@@ -467,26 +481,32 @@ def build_matches():
 
 async def main():
     fails = 0
-    def report(name, err):
+    def report(name, err, s=0):
         nonlocal fails
-        print(('OK    ' if not err else 'VIKA  ') + name + (f': {err}' if err else ''), flush=True); fails += bool(err)
+        print(('OK    ' if not err else 'VIKA  ') + name + f' ({s:.0f} s)' + (f': {err}' if err else ''), flush=True); fails += bool(err)
     only = sys.argv[1:]
     if not only:
         try: build_matches(); report('build_vastaa_lahteita', None)
         except Exception as e: report('build_vastaa_lahteita', e)
-    async with async_playwright() as p:
+    todo = [t for t in TESTS if not only or any(o in t[0].__name__ for o in only)]
+    async def run_one(b, f, level, frozen):
+        errs = []; cx = await b.new_context(viewport={'width': 853, 'height': 664}); pg = await cx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.route(re.compile(r'^https?://'), lambda r: r.abort())
+        await pg.add_init_script((FROZEN if frozen else '') + LIB); t0 = time.time(); err = None
+        try:
+            await pg.goto('file://' + PAGE, wait_until='domcontentloaded')
+            await pg.evaluate(f"__game.startLevel('{level}')"); await pg.wait_for_function('__game.started', polling=100)
+            await f(pg); ok(not errs, f'JS-virheitä: {errs[:3]}')
+        except Exception as e: err = str(e).split('\n')[0] + (f' {errs[:2]}' if errs else '')
+        report(f.__name__, err, time.time() - t0); await cx.close()
+    async def worker(p, queue):                              # oma selain = oma prosessi, joten ajot käyttävät kaikki ytimet
         b = await p.chromium.launch(executable_path=CHROME, args=ARGS)
-        for f, level, frozen, kw in TESTS:
-            if only and not any(o in f.__name__ for o in only): continue
-            errs = []; cx = await b.new_context(viewport={'width': 853, 'height': 664}); pg = await cx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
-            await pg.route(re.compile(r'^https?://'), lambda r: r.abort())
-            await pg.add_init_script((FROZEN if frozen else '') + LIB)
-            try:
-                await pg.goto('file://' + PAGE, wait_until='domcontentloaded')
-                await pg.evaluate(f"__game.startLevel('{level}')"); await pg.wait_for_function('__game.started', polling=100)
-                await f(pg); ok(not errs, f'JS-virheitä: {errs[:3]}'); report(f.__name__, None)
-            except Exception as e: report(f.__name__, str(e).split('\n')[0] + (f' {errs[:2]}' if errs else ''))
-            await cx.close()
+        while queue: f, level, frozen, kw = queue.pop(0); await run_one(b, f, level, frozen)
         await b.close()
+    slow = lambda t: not re.search(r'satunnaisajo|ei_voi_ajaa|jumit|jokeen', t[0].__name__)      # pitkät ajot ensin
+    async with async_playwright() as p:
+        frozen = sorted((t for t in todo if t[2]), key=slow); n = min(len(frozen), int(os.environ.get('TYOT') or os.cpu_count() or 1))
+        await asyncio.gather(*(worker(p, frozen) for _ in range(n)))
+        await worker(p, [t for t in todo if not t[2]])       # oikealla kellolla ja äänellä ajettavat yksitellen, ettei kuorma häiritse
     print('KAIKKI KUNNOSSA' if not fails else f'{fails} VIKAA'); sys.exit(1 if fails else 0)
 if __name__ == '__main__': asyncio.run(main())

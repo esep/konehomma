@@ -371,6 +371,7 @@ function crank() {
   g.gain.setValueAtTime(0.16, t + 0.75); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
   o.connect(f).connect(g).connect(master); o.start(t); o.stop(t + 1.25);
 }
+if (document.documentElement.classList.contains('itch')) document.getElementById('card3').remove();      // itch-julkaisu ilman Mikkolan kesää (luokan lisää .github/workflows/itch.yml, Esko 28.12.)
 const cards = [...document.querySelectorAll('.card')];
 function startLevel(lv, el) {
   if (started) return;
@@ -395,7 +396,7 @@ const KEYMAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDow
 addEventListener('keydown', e => {
   if (!started) {
     const fi = cards.indexOf(document.activeElement);
-    if (e.key === '1' || e.key === '2' || e.key === '3') { e.preventDefault(); startLevel(cards[+e.key - 1].dataset.lv, cards[+e.key - 1]); }
+    if ('123'.includes(e.key)) { e.preventDefault(); if (cards[+e.key - 1]) startLevel(cards[+e.key - 1].dataset.lv, cards[+e.key - 1]); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); cardNav(e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1); }
     else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); const c = cards[fi < 0 ? 0 : fi]; startLevel(c.dataset.lv, c); }
     return;
