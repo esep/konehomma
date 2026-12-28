@@ -390,12 +390,12 @@ async def puusta_varisee_silppua(pg):
 async def kentta_ja_tie_jatkuvat_itaan(pg):
     r = await pg.evaluate("""()=>{const G=__game,Q=G.quad,o={};G.render();G.setActive(Q);Q.y=100;Q.x=G.roadE(100);Q.h=2.1;Q.speed=0;o.pois=0;for(let i=0;i<60*40&&Q.y<143;i++){const ty=Q.y+4,a=Math.atan2(ty-Q.y,G.roadE(ty)-Q.x);let d=a-Q.h;while(d>3.1416)d-=6.2832;while(d<-3.1416)d+=6.2832;T.keys({up:1,left:d>.06,right:d<-.06});G.update(1/60);o.pois=Math.max(o.pois,Math.abs(Q.x-G.roadE(Q.y)))}
       T.keys();o.y=Q.y;o.vapaat=G.TREES.filter(t=>t.x>8&&t.y>113&&t.y<G.PY1&&!t.ob).length;o.itareuna=G.TREES.filter(t=>t.ob&&t.y>140).length;
-      const t=G.TREES.find(t=>t.ob&&t.y>142&&t.x>50);Q.x=t.x;Q.y=t.y-7;Q.h=Math.PI/2;Q.speed=0;Q.steer=0;T.keys({up:1});T.run(3);o.heilui=!!t.hits&&t.hits.length>0;T.keys();G.render();return o}""")
-    ok(r['y'] >= 143 and r['pois'] < 3, f'tietä ei voi ajaa itään: {r}'); ok(r['vapaat'] == 0 and r['itareuna'] > 12 and r['heilui'], f'itälaidan kuusiin ei voi törmätä: {r}')
+      const t=G.TREES.find(t=>t.ob&&t.y>140&&t.x>50);Q.x=t.x;Q.y=t.y-7;Q.h=Math.PI/2;Q.speed=0;Q.steer=0;T.keys({up:1});T.run(3);o.heilui=!!t.hits&&t.hits.length>0;T.keys();G.render();return o}""")
+    ok(r['y'] >= 143 and r['pois'] < 3, f'tietä ei voi ajaa itään: {r}'); ok(r['vapaat'] == 0 and r['itareuna'] >= 8 and r['heilui'], f'itälaidan kuusiin ei voi törmätä: {r}')
 
 @test('snow')
 async def kone_nakyy_puun_takaa(pg):
-    r = await pg.evaluate("""()=>{const G=__game,Q=G.quad;G.setActive(Q);const t=G.TREES.find(t=>t.ob&&t.y>142&&t.x>50);Q.x=t.x-3;Q.y=t.y-3;T.run(1);G.render();const a=t.fa,n=G.TREES.filter(q=>q.fa>0).length;Q.y=t.y-25;T.run(2);return[a,n,t.fa]}""")
+    r = await pg.evaluate("""()=>{const G=__game,Q=G.quad;G.setActive(Q);const t=G.TREES.find(t=>t.ob&&t.y>140&&t.x>50);Q.x=t.x-3;Q.y=t.y-3;T.run(1);G.render();const a=t.fa,n=G.TREES.filter(q=>q.fa>0).length;Q.y=t.y-25;T.run(2);return[a,n,t.fa]}""")
     ok(r[0] == 1 and r[1] < 8 and r[2] == 0, f'puu peittää koneen: {r}')
 
 TRIMJS = """([sel,rx,ry])=>{const G=__game,R=G.reino,o={};G.setActive(R);G.render();const c=eval(sel);R.x=c.x+rx;R.y=c.y;R.h=Math.PI/2;R.steer=0;R.speed=0;R.deck=1;R.lift=0;T.run(.1);
@@ -414,19 +414,23 @@ async def trimmaus_ympyran_sisalta(pg):
     r = await pg.evaluate(TRIMJS, ['G.TREES.find(t=>t.ob&&t.y>132&&t.y<134)', 7.5, 7.5]); ok(r['jalkeen'] > r['ennen'] * 0.7, f'liian laaja ympyrä trimmataan: {r}')
 
 @test('summer')
-async def trimmaus_multakasa_ja_kuusirivi(pg):
-    r = await pg.evaluate(TRIMJS, ['G.PILES[0]', 4.6, 4.6]); ok(r['ennen'] > 300 and r['jalkeen'] == 0, f'multakasan ympärys ei siistiydy: {r}')
-    r = await pg.evaluate("""()=>{const G=__game,R=G.reino,aja=(x,y,h,s)=>{G.setActive(R);R.deck=1;R.lift=0;R.x=x;R.y=y;R.h=h;R.steer=0;R.sv=0;R.speed=0;T.run(.1);T.keys({up:1});T.run(s);T.keys();T.run(1)},cnt=(cx,cy,r0,r1,f)=>{let n=0;for(let u=-r1;u<=r1;u+=.08)for(let v=-r1;v<=r1;v+=.08){const d=Math.hypot(u,v);if(d>r0&&d<r1&&(!f||f(u,v))&&G.grassAt(cx+u,cy+v))n++}return n};
-      G.resetSnow();G.render();const row=G.TREES.filter(t=>t.ob&&t.y<12&&t.x>74&&t.x<90),o={n:row.length};o.ennen=row.map(t=>cnt(t.x,t.y,.66,.78));for(const t of row)aja(t.x-6,t.y+2.7,0,4.5);o.tyvi=row.map(t=>cnt(t.x,t.y,.66,.78));o.kauempana=cnt(row[0].x,row[0].y-3,0,.6);
-      G.resetSnow();aja(66,16.5,0,14);o.ohi=row.map(t=>cnt(t.x,t.y,.66,.78));const P=G.PILES[1];G.resetSnow();G.render();o.kasa0=cnt(P.x,P.y,2.4,2.8,u=>u>.5);aja(P.x+3.6,P.y-8,Math.PI/2,7);o.kasa=cnt(P.x,P.y,2.4,2.8,(u,v)=>u>1.6&&Math.abs(v)<1.5);return o}""")
-    ok(r['n'] > 3 and min(r['ennen']) > 20 and max(r['tyvi']) == 0 and r['kauempana'] > 50, f'kuusirivin tyvet eivät siistiydy ohi ajettaessa: {r}'); ok(min(r['ohi']) > 20, f'kaukaa ohi ajettu puu siistiytyy: {r}')
-    ok(r['kasa0'] > 100 and r['kasa'] == 0, f'kasan vierus ei siistiydy ohi ajettaessa: {r}'); print('     ', r)
+async def trimmaus_joka_puun_ja_kasan_voi_kiertaa(pg):
+    n = await pg.evaluate("(window.TT=__game.TREES.filter(t=>t.ob)).length"); ok(n > 25 and await pg.evaluate('__game.TREES.length') == n, f'puita liian vähän tai jokin puu on tavoittamattomissa: {n}')
+    for sel, r0 in [(f'G.PILES[{i}]', 4.2) for i in (0, 1)] + [(f'TT[{i}]', 3.6) for i in range(n)]:
+        r = await pg.evaluate(TRIMJS, [sel, r0, r0]); ok(r['ennen'] > 200 and r.get('puoli', 0) > r['ennen'] * .35 and r['jalkeen'] == 0, f'ympäri ei pääse tai ruoho ei siistiydy ({sel}): {r}')
+        await pg.evaluate("()=>{__game.resetSnow();T.run(.2)}")
+
+@test('summer')
+async def trimmaus_ohiajo_ei_koske_puuhun_eika_kasaan(pg):
+    r = await pg.evaluate("""()=>{const G=__game,R=G.reino,aja=(x,y,h,s)=>{G.setActive(R);R.deck=1;R.lift=0;R.x=x;R.y=y;R.h=h;R.steer=0;R.sv=0;R.speed=0;T.run(.1);T.keys({up:1});T.run(s);T.keys();T.run(1)},cnt=(cx,cy,r0,r1)=>{let n=0;for(let u=-r1;u<=r1;u+=.08)for(let v=-r1;v<=r1;v+=.08){const d=Math.hypot(u,v);if(d>r0&&d<r1&&G.grassAt(cx+u,cy+v))n++}return n};
+      const o=[];G.render();for(const [c,d,a,b] of [[G.TREES.filter(t=>t.ob&&t.y<13&&t.x>74&&t.x<90)[0],2.4,.66,.78],[G.PILES[1],4.2,2.4,2.7]]){const e=cnt(c.x,c.y,a,b);aja(c.x+d,c.y-6,Math.PI/2,4.5);o.push([e,cnt(c.x,c.y,a,b)]);G.resetSnow()}return o}""")
+    ok(all(a > 20 and b > a * .9 for a, b in r), f'pelkkä ohiajo trimmaa: {r}')
 
 @test('summer')
 async def trimmaus_seinaan_asti(pg):
     r = await pg.evaluate("""()=>{const G=__game,R=G.reino,w=G.gY(745),X=G.gX(140),cnt=(a,b)=>{let n=0;for(let x=X+4;x<X+12;x+=.1)for(let v=a;v<b;v+=.1)if(G.grassAt(x,w+v))n++;return n};G.setActive(R);G.render();
       const aja=d=>{G.resetSnow();G.setActive(R);R.deck=1;R.lift=0;R.x=X;R.y=w+d;R.h=0;R.steer=0;R.speed=0;T.run(.1);T.keys({up:1});T.run(8);T.keys();T.run(1);return[cnt(.05,1),cnt(d+2,d+3)]};return{lahella:aja(2.3),kaukana:aja(4)}}""")
-    ok(r['lahella'][0] == 0 and r['lahella'][1] > 600, f'seinän vierus ei siistiydy: {r}'); ok(r['kaukana'][0] > 700, f'kaukana ajettu kaista trimmaa seinään asti: {r}')
+    ok(r['lahella'][0] == 0 and r['lahella'][1] > 700, f'seinän vierus ei siistiydy: {r}'); ok(r['kaukana'][0] > 700, f'kaukana ajettu kaista trimmaa seinään asti: {r}')
 
 @test('summer')
 async def pehmea_penkki_ei_kolahda(pg):
@@ -558,7 +562,7 @@ async def main():
         b = await p.chromium.launch(executable_path=CHROME, args=ARGS)
         while queue: f, level, frozen, kw = queue.pop(0); await run_one(b, f, level, frozen)
         await b.close()
-    slow = lambda t: not re.search(r'satunnaisajo|ei_voi_ajaa|jumit|jokeen|reunalta', t[0].__name__)      # pitkät ajot ensin
+    slow = lambda t: not re.search(r'satunnaisajo|ei_voi_ajaa|jumit|jokeen|reunalta|kiertaa', t[0].__name__)      # pitkät ajot ensin
     async with async_playwright() as p:
         frozen = sorted((t for t in todo if t[2]), key=slow); n = min(len(frozen), int(os.environ.get('TYOT') or os.cpu_count() or 1))
         await asyncio.gather(*(worker(p, frozen) for _ in range(n)))

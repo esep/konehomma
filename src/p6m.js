@@ -563,11 +563,7 @@ function stoneSprite(S, win) {                                // { c: kivet, g: 
 function drawStoneShadows() { for (const S of STONES) { if (S.only === 'c' || S.on === (summer ? 'w' : 's')) continue; const q = P([S.x, S.y, 0]); if (q[0] < -180 || q[0] > IW + 180 || q[1] < -120 || q[1] > IH + 120) continue; const s = stoneSprite(S, !summer); ctx.drawImage(s.g, q[0] - s.ox, q[1] - s.oy); } }
 const TREES = [];
 {
-  const R = rng(11), add = (X, Y, t, obst) => {
-    const sc = 0.8 + R() * 0.45; const T = { x: X, y: Y, t, s: sc }; TREES.push(T); if (obst) SNOW_OBST.push(T.ob = { x: X, y: Y, h: 0, thin: true, rect: [-0.45, 0.45, 0.45] });
-    if (t !== 's') { const H = 9 * sc; SHAD.push({ poly: [[X - 0.3, Y, 0], [X + 0.3, Y, 0], [X + 0.18, Y, H * 0.62], [X - 0.18, Y, H * 0.62]], al: 1 }); SHAD.push({ x: X, y: Y, rings: [[H * 0.5, 0.9 * sc], [H * 0.78, 1.5 * sc], [H, 0.8 * sc]], ao: false, al: 0.6 }); }
-    else { const H = 9.4 * 1.05 * sc, k = 1.05 * sc; SHAD.push({ x: X, y: Y, rings: [[0, 1.9 * k], [H * 0.3, 1.35 * k], [H * 0.62, 0.7 * k]], tip: H, ao: false }); }
-  };
+  const plan = [], R = rng(11), add = (x, y, t, obst) => plan.push({ x, y, t, s: 0.8 + R() * 0.45, obst });
   // Talon pohjoispuolella pihlaja (Esko 28.12.), Navetan itäpuolella koivut
   for (const [wx, wy, t] of [[485, 112, 'p'], [772, 190, 'b'], [806, 150, 'b'], ])
     add(gX(wy), gY(wx), t, true);
@@ -575,19 +571,39 @@ const TREES = [];
   add(gX(153), gY(414), 'b', true); add(gX(182), gY(415), 'b', true);
   // spruces along the west edge of the field, from the south up to the road
   { const Rw = rng(31); for (let wy = 318; wy > 100; wy -= 17 + Rw() * 6) add(gX(wy), gY(340 + Rw() * 10), 's', true); }
-  for (let i = 0; i < 900 && TREES.length < 110; i++) {
+  for (let i = 0; i < 900 && plan.length < 110; i++) {
     const x = 1.6 + R() * (MS - 3.2), y = 1.6 + R() * (MS - 3.2);
     if (x > PX0 - 2.8 && x < RIVER + 3.5 && y > PY0 - 2.8 && y < 115.8) continue;
     if (x > RIVER - 1.5) continue;
-    if (TREES.some(t => Math.hypot(t.x - x, t.y - y) < 3.2)) continue;
+    if (plan.some(t => Math.hypot(t.x - x, t.y - y) < 3.2)) continue;
     add(x, y, 's', y > 115 && x > PX0 - 1);                    // entisen itäreunan kuuset seisovat nyt pellon keskellä: niihin voi törmätä
   }
   // itäpelto: muutama yksittäinen kuusi, uusi itäreuna (törmättävä rivi + tausta sen takana) ja pohjoisreunan jatko; tie jää vapaaksi
-  const Re = rng(77), far = (x, y, d) => Math.abs(x - roadE(y)) > 6.2 && x < RIVER - 1.5 && !TREES.some(t => Math.hypot(t.x - x, t.y - y) < d);
+  const Re = rng(77), far = (x, y, d) => Math.abs(x - roadE(y)) > 6.2 && x < RIVER - 1.5 && !plan.some(t => Math.hypot(t.x - x, t.y - y) < d);
   for (const [x, y] of [[33, 129], [47, 134.5], [58, 126], [73, 133], [88, 128], [92, 137]]) add(x, y, 's', true);
   for (let x = 3; x < RIVER - 2; x += 4 + Re() * 2.4) { const y = 142.6 + Re() * 1.8; if (far(x, y, 2.6)) add(x, y, 's', true); }
   for (let x = 1.6; x < RIVER - 2; x += 2.6 + Re() * 2) { const y = 147.6 + Re() * 3; if (far(x, y, 2.4)) add(x, y, 's', false); }
   for (let y = 121; y < 147; y += 3.4 + Re() * 2.4) { const x = 1.6 + Re() * 2.4; if (far(x, y, 2.6)) add(x, y, 's', false); }
+  // jokainen törmättävä puu pitää voida kiertää Reinolla (Esko 28.12.): väli toisiin puihin TGAP ja kartan reunaan TEDGE, liian tiheät jätetään pois
+  const TGAP = 7, TEDGE = 3.8, put = p => {
+    const T = { x: p.x, y: p.y, t: p.t, s: p.s }, X = p.x, Y = p.y, sc = p.s; TREES.push(T); if (p.obst) SNOW_OBST.push(T.ob = { x: X, y: Y, h: 0, thin: true, rect: [-0.45, 0.45, 0.45] });
+    if (p.t !== 's') { const H = 9 * sc; SHAD.push({ poly: [[X - 0.3, Y, 0], [X + 0.3, Y, 0], [X + 0.18, Y, H * 0.62], [X - 0.18, Y, H * 0.62]], al: 1 }); SHAD.push({ x: X, y: Y, rings: [[H * 0.5, 0.9 * sc], [H * 0.78, 1.5 * sc], [H, 0.8 * sc]], ao: false, al: 0.6 }); }
+    else { const H = 9.4 * 1.05 * sc, k = 1.05 * sc; SHAD.push({ x: X, y: Y, rings: [[0, 1.9 * k], [H * 0.3, 1.35 * k], [H * 0.62, 0.7 * k]], tip: H, ao: false }); }
+  };
+  // reunan takana olevat taustapuut siirretään ajettavalle puolelle, jos siellä on peltoa ja tilaa; muuten ne jäävät pois, joten yksikään puu ei ole tavoittamattomissa
+  const roomy = (x, y) => {
+    for (const o of SNOW_OBST) if (!o.thin && Math.hypot(Math.max(0, Math.abs(x - o.x) - (o.h ? o.rect[2] : o.rect[1])), Math.max(0, Math.abs(y - o.y) - (o.h ? o.rect[1] : o.rect[2]))) < 5.6) return false;
+    for (let a = 0; a < 6.28; a += 0.5) for (const r of [0, 1.8, 3.4]) { const wx = mwx(y + r * Math.sin(a)), wy = mwy(x + r * Math.cos(a)); if (mikRoad(wx, wy) > 0.5 || inPoly(YARD_N, wx, wy) || inPoly(YARD_S, wx, wy) || inPoly(SAND, wx, wy)) return false; }
+    return true;
+  };
+  for (const p of [...plan.filter(p => p.t !== 's'), ...plan.filter(p => p.t === 's' && p.obst), ...plan.filter(p => p.t === 's' && !p.obst)]) {
+    if (p.t === 's') {
+      p.x = Math.max(PX0 + 0.8 + TEDGE, Math.min(PX1 - TEDGE, p.x)); p.y = Math.max(PY0 + 0.8 + TEDGE, Math.min(PY1 - 0.8 - TEDGE, p.y));
+      if (TREES.some(t => Math.hypot(t.x - p.x, t.y - p.y) < TGAP) || !p.obst && !roomy(p.x, p.y)) continue;
+      p.obst = true;
+    }
+    put(p);
+  }
 }
 const BARE = (() => {
   const c = document.createElement('canvas'); c.width = 44; c.height = 60; const g = c.getContext('2d'), R = rng(3);

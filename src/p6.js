@@ -43,7 +43,7 @@ function resetSnow(first) {
   resetMachine(tractor, START_S);
   Object.assign(tractor, { state: 0, bl: 1, bw: 1, rpm: 0, aug: 0, chute: Math.PI / 2, clr: 0, pclr: 0, pile: 0, em: 0, smk: 0 });
   toolsReset();
-  davidReset(); quadReset(); if (summer) { trimQ.length = 0; trimHug.clear(); summerReset(); }
+  davidReset(); quadReset(); if (summer) { trimQ.length = 0; summerReset(); }
   camInit = false;
   routeReset(); foxReset(); stagReset();
 }

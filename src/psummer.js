@@ -7,7 +7,7 @@ const SOILB = pix(['..wWs..', '.WswWw.', 'wsWwsWs', 'WwsWwsw', '.swsws.'], { w: 
 
 /* ---- multa: kasa Hallin vieressä, kaksi kohdetta ---- */
 const MULTA = { x: gX(-112), y: gY(747), r: 2.1, h: 1.7 };                                   // iso kasa Hallin vieressä, ei lopu kesken
-const PILES = [MULTA, { x: gX(24), y: gY(499), r: 1.95, h: 1.55 }];                           // toinen kasa Kuivaajan länsipuolella
+const PILES = [MULTA, { x: gX(24), y: gY(499) - 2.6, r: 1.95, h: 1.55 }];                           // toinen kasa Kuivaajan länsipuolella
 const pileAt = (x, y, d) => PILES.find(m => Math.hypot(x - m.x, y - m.y) < d);
 const BED = { x: gX(118), y: gY(430), rx: 1.55, ry: 2.7 };                                   // kukkapenkki Talon takana lännessä, lähellä tietä
 const SOIL = [                                                                              // kohteet: amt kasvaa kun multaa putoaa kohdalle, cap = valmis (yksi kauhallinen)

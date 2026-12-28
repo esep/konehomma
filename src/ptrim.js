@@ -6,12 +6,11 @@
       (= Reinon oma pituus, Esko 27.12.) ja ala on enintään TRIM.RING. Väljä tai vino kierros ei siis trimmaa.
            seinän viereinen tasku enintään TRIM.NOOK ja pelkkä irtotupsu enintään TRIM.TUFT.
    2) SEINÄ: jos leikkuupöydän sivulla tai edessä on seinä enintään TRIM.WALL:n päässä, väli leikataan seinään asti.
-   3) PUU JA MULTAKASA vierestä (Esko 28.12.): sama väli leikataan myös puuhun tai multakasaan asti, ja ohitetun puun tyvi siistitään ympäriinsä (TRIM.HUG).
-      Näin myös tiheät kuusirivit ja seinän viereinen kasa siistiytyvät, vaikka niitä ei mahdu kiertämään.
+      Vain seinät: puut, rivit, penkki ja multakasat pitää kiertää ympäri (Esko 28.12.).
    Alat neliöyksiköitä, etäisyys pelin yksiköitä. Säädöt TRIM; TRIM.on = false ottaa koko toiminnon pois. */
-const TRIM = { on: true, FAR: RD_U1 + 1.18 * RSC, RING: 95, NOOK: 12, TUFT: 1.6, WALL: 1.6, HUG: 0.55, EVERY: 0.2 };
+const TRIM = { on: true, FAR: RD_U1 + 1.18 * RSC, RING: 95, NOOK: 12, TUFT: 1.6, WALL: 1.6, EVERY: 0.2 };
 const TCW = 4, TCH = 2, TNW = Math.ceil(SCW / TCW), TNH = Math.ceil(SCH / TCH), TCA = TCW * TCH / 100;      // ruutu 4 x 2 pikseliä; TCA = sen ala neliöyksikköinä
-let trimO = null, trimS = null, trimT = 0, trimN = 0; const trimQ = [], trimHug = new Set();
+let trimO = null, trimS = null, trimT = 0, trimN = 0; const trimQ = [];
 const pxw = (px, py) => { const a = (px + 0.5 - SOX) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2); return [(b - a) / 2, (a + b) / 2]; };
 let trimR = [];                                                 // kierrettävät esteet
 function trimDist(x, y) {                                       // etäisyys lähimmän kierrettävän esteen reunaan
@@ -25,14 +24,14 @@ function trimDist(x, y) {                                       // etäisyys lä
   }
   return m;
 }
-function trimMap() {                                            // esteruudut: 1 = mansikat tai kukkapenkki, 3 = puu tai multakasa (parittomat = kierrettäviä), 2 = seinä, terassi tai muu suora este
+function trimMap() {                                            // esteruudut: 1 = kierrettävä (puu, mansikat, kukkapenkki, multakasa), 2 = seinä, terassi tai muu suora este
   trimO = new Uint8Array(TNW * TNH); trimS = new Uint8Array(TNW * TNH);
   const round = new Set(TREES.map(t => t.ob).filter(Boolean)); for (const o of SUM_OBST) if (o.soft) round.add(o);
   trimR = [...round, ...PILES.map(m => ({ x: m.x, y: m.y, pile: 2.35 }))];
-  for (const m of PILES) { const [gx, gy] = gpr(m.x, m.y); for (let cy = Math.floor(gy / TCH) - 18; cy <= gy / TCH + 18; cy++) for (let cx = Math.floor(gx / TCW) - 18; cx <= gx / TCW + 18; cx++) { const [x, y] = pxw(cx * TCW + 1.5, cy * TCH + 0.5); if (Math.hypot(x - m.x, y - m.y) < 2.3) trimO[cy * TNW + cx] = 3; } }
+  for (const m of PILES) { const [gx, gy] = gpr(m.x, m.y); for (let cy = Math.floor(gy / TCH) - 18; cy <= gy / TCH + 18; cy++) for (let cx = Math.floor(gx / TCW) - 18; cx <= gx / TCW + 18; cx++) { const [x, y] = pxw(cx * TCW + 1.5, cy * TCH + 0.5); if (Math.hypot(x - m.x, y - m.y) < 2.3) trimO[cy * TNW + cx] = 1; } }
   for (const o of SNOW_OBST) {
     if (o === TRL_OBST || o === BLW_OBST) continue;
-    const c = Math.cos(o.h), s = Math.sin(o.h), r = Math.max(-o.rect[0], o.rect[1], o.rect[2]) * 1.42, [gx, gy] = gpr(o.x, o.y), kind = round.has(o) ? o.soft ? 1 : 3 : 2;
+    const c = Math.cos(o.h), s = Math.sin(o.h), r = Math.max(-o.rect[0], o.rect[1], o.rect[2]) * 1.42, [gx, gy] = gpr(o.x, o.y), kind = round.has(o) ? 1 : 2;
     for (let cy = Math.max(0, Math.floor((gy - r * 10) / TCH)); cy <= Math.min(TNH - 1, (gy + r * 10) / TCH); cy++) for (let cx = Math.max(0, Math.floor((gx - r * 20) / TCW)); cx <= Math.min(TNW - 1, (gx + r * 20) / TCW); cx++) {
       const [x, y] = pxw(cx * TCW + 1.5, cy * TCH + 0.5), u = (x - o.x) * c + (y - o.y) * s, v = -(x - o.x) * s + (y - o.y) * c;
       if (u >= o.rect[0] && u <= o.rect[1] && Math.abs(v) <= o.rect[2]) trimO[cy * TNW + cx] = Math.max(trimO[cy * TNW + cx], kind);
@@ -64,11 +63,11 @@ function trimRings(x, y) {                                      // sääntö 1: 
   for (const k0 of seeds) {
     if (trimS[k0] || !full(k0)) continue;
     const [L, all] = trimFlood(k0, TRIM.RING / TCA, full); used.push(...all); if (!L) continue;
-    let ob = 0; for (const k of L) { for (let j = -2; j <= 2 && ob !== 1; j++) for (let i = -2; i <= 2; i++) { const o = trimO[k + j * TNW + i]; if (o & 1) { ob = 1; break; } if (o) ob = 2; } if (ob === 1) break; }
+    let ob = 0; for (const k of L) { for (let j = -2; j <= 2 && ob !== 1; j++) for (let i = -2; i <= 2; i++) { const o = trimO[k + j * TNW + i]; if (o === 1) { ob = 1; break; } if (o) ob = 2; } if (ob === 1) break; }
     if (!ob || L.length * TCA > (ob === 1 ? TRIM.RING : TRIM.NOOK)) continue;
     if (ob === 1 && L.some(k => trimDist(...pxw(k % TNW * TCW + 1.5, Math.floor(k / TNW) * TCH + 0.5)) > TRIM.FAR)) continue;      // jokin kohta kierroksesta kävi liian kaukana
     let edge = L; for (const k of L) cut.add(k);
-    for (let r = 0; r < 14 && edge.length; r++) { const nx = []; for (const k of edge) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const q = k + j * TNW + i; if (!cut.has(q) && (trimO[q] ? trimO[q] & 1 : r < 3 && !full(q)) && trimCell(q)) { cut.add(q); nx.push(q); } } edge = nx; }      // rosoinen reuna ja puun tyvi mukaan
+    for (let r = 0; r < 14 && edge.length; r++) { const nx = []; for (const k of edge) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const q = k + j * TNW + i; if (!cut.has(q) && (trimO[q] ? trimO[q] === 1 : r < 3 && !full(q)) && trimCell(q)) { cut.add(q); nx.push(q); } } edge = nx; }      // rosoinen reuna ja puun tyvi mukaan
   }
   for (const k of used) trimS[k] = 0; used.length = 0;
   // b) irtotupsut
@@ -77,22 +76,14 @@ function trimRings(x, y) {                                      // sääntö 1: 
   for (const k of used) trimS[k] = 0;
   for (const k of cut) { const a = k % TNW * TCW, b = Math.floor(k / TNW) * TCH; for (let j = 0; j < TCH; j++) for (let i = 0; i < TCW; i++) trimQ.push((b + j) * SCW + a + i); }
 }
-function trimTrunk(x, y) {                                      // ohitetun puun tyvi siistitään kerralla joka puolelta
-  const o = trimR.find(o => !o.soft && !o.pile && Math.abs(x - o.x) < o.rect[1] + 0.3 && Math.abs(y - o.y) < o.rect[2] + 0.3); if (!o || trimHug.has(o)) return;
-  trimHug.add(o); const [gx, gy] = gpr(o.x, o.y), T = snowTop.data;
-  for (let py = Math.max(0, Math.floor(gy - 22)); py <= Math.min(SCH - 1, gy + 22); py++) for (let px = Math.max(0, Math.floor(gx - 44)); px <= Math.min(SCW - 1, gx + 44); px++) {
-    const k = py * SCW + px; if (!T[k * 4 + 3]) continue; const [a, b] = pxw(px, py); if (Math.hypot(a - o.x, b - o.y) < o.rect[1] + TRIM.HUG + mowEdge(px, py)) trimQ.push(k);
-  }
-}
-function trimWall(at) {                                         // sääntö 2: säteet pöydän sivuilta ja edestä; vain seinä, puu tai multakasa pysäyttää, muuten väliin ei kosketa
+function trimWall(at) {                                         // sääntö 2: säteet pöydän sivuilta ja edestä; vain seinä pysäyttää, muuten väliin ei kosketa
   if (!trimO) trimMap();
   const T = snowTop.data, st = 0.07, ray = f => {
     const got = []; let wall = 0;
     for (let d = 0; d <= TRIM.WALL + 0.3; d += st) {
       const [x, y] = f(d), [px, py] = gpr(x, y), a = Math.floor(px), b = Math.floor(py), k = b * SCW + a; if (a < 4 || b < 8 || a > SCW - 5 || b > SCH - 6) return;
       if (T[k * 4 + 3]) got.push(k);
-      const o = trimO[(b >> 1) * TNW + (a >> 2)]; if (o === 3 && !wall && d <= TRIM.WALL) trimTrunk(x, y);
-      if (o >= 2 || inBld(x, y)) { if (!wall) { if (d > TRIM.WALL) return; wall = d + 0.25; } } 
+      if (trimO[(b >> 1) * TNW + (a >> 2)] === 2 || inBld(x, y)) { if (!wall) { if (d > TRIM.WALL) return; wall = d + 0.25; } } 
       if (wall && d >= wall) break;
     }
     if (wall) for (const k of got) trimQ.push(k);
