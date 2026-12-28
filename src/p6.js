@@ -43,7 +43,7 @@ function resetSnow(first) {
   resetMachine(tractor, START_S);
   Object.assign(tractor, { state: 0, bl: 1, bw: 1, rpm: 0, aug: 0, chute: Math.PI / 2, clr: 0, pclr: 0, pile: 0, em: 0, smk: 0 });
   toolsReset();
-  davidReset(); quadReset(); if (summer) summerReset();
+  davidReset(); quadReset(); if (summer) { trimQ.length = 0; trimHug.clear(); summerReset(); }
   camInit = false;
   routeReset(); foxReset(); stagReset();
 }
@@ -70,6 +70,9 @@ function snowCut(cx, cy, h, u0, u1, v0, v1, mode) {      // palauttaa irronneen 
     else if (T[i + 3]) { T[i] = T[i] * 0.8 + 11; T[i + 1] = T[i + 1] * 0.8 + 19; T[i + 2] = T[i + 2] * 0.8 + 8; }     // painunut ruoho: vähän tummempi
   }
   if (mow) mowPaint(x0, y0, x1, y1);
+  grassUpload(x0, y0, x1, y1, mode);
+}
+function grassUpload(x0, y0, x1, y1, mode = 0) {
   const w = x1 - x0 + 1, hgt = y1 - y0 + 1;
   if (ctx.glRaw && !/[?&]glraw=0\b/.test(location.search)) { ctx.glRaw(topC, snowTop.data, SCW, x0, y0, w, hgt); if (mode === 0) ctx.glRaw(sideC, snowSide.data, SCW, x0, y0, w, hgt); }   // GL: suoraan taulukosta tekstuuriin
   else {

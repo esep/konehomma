@@ -267,9 +267,9 @@ const BLOOMS = [], SUM_OBST = [];                             // BLOOMS: kukkasp
   for (const r of BERRY) {
     const n = Math.round((r.y1 - r.y0) / 0.52);
     for (let i = 0; i < n; i++) { const x = r.x + (R() - 0.5) * 0.16, y = r.y0 + (r.y1 - r.y0) * (i + 0.5) / n; BLOOMS.push({ x, y, z: 0, spr: STRAWB[(R() * 3) | 0], sc: 1.35, k: x + y + 0.25 }); }
-    SUM_OBST.push({ x: r.x, y: (r.y0 + r.y1) / 2, h: 0, rect: [-r.hw, r.hw, (r.y1 - r.y0) / 2] });
+    SUM_OBST.push({ x: r.x, y: (r.y0 + r.y1) / 2, h: 0, rect: [-r.hw, r.hw, (r.y1 - r.y0) / 2], soft: true });
   }
-  SUM_OBST.push({ x: BED.x, y: BED.y, h: 0, rect: [-BED.rx, BED.rx, BED.ry] });
+  SUM_OBST.push({ x: BED.x, y: BED.y, h: 0, rect: [-BED.rx, BED.rx, BED.ry], soft: true });      // soft: pehmeä este, ei kolahdusta
   // kasvihuone: takarivissä kurkut, eturivissä matalammat tomaatit
   for (const [y, set, sc] of [[GHOUSE.y0 + 1.75, CUCUMB, 1], [GHOUSE.ym + 1.25, TOMATO, 1]]) for (let i = 0; i < 8; i++) {
     const w = (GHOUSE.x1 - GHOUSE.x0 - 1) / 4, x = GHOUSE.x0 + 0.5 + (i >> 1) * w + (w - 0.25) * (i & 1 ? 0.76 : 0.24); BLOOMS.push({ x, y, z: 0.7, spr: set[i & 1], sc, k: GHOUSE.k + 0.01 + (x + y - GHOUSE.x0 - GHOUSE.y0) * 0.005 });
@@ -292,6 +292,7 @@ function setSeason(su) {
   }
   season = nw; summer = su; AH.on = false; AH.bar = 0;
   for (const o of SUM_OBST) { const i = SNOW_OBST.indexOf(o); if (su && i < 0) SNOW_OBST.push(o); else if (!su && i >= 0) SNOW_OBST.splice(i, 1); }
+  if (su && !trimO) trimMap();                                 // estekartta valmiiksi latauksessa, ettei ensimmäinen leikkuu tökkää
   snowMachines.length = 0; snowMachines.push(...(su ? [tractor, reino, murray] : [tractor, david, quad]));
   MBTNS.forEach((b, i) => { const [h, st, l] = (su ? MBS : MBW)[i]; b.innerHTML = h; b.setAttribute('style', st); b.setAttribute('aria-label', l); });
   flakes.length = 0; smoke.length = 0; dustP.length = 0; FOXPR.length = STAGPR.length = 0;
@@ -323,13 +324,14 @@ function summerStep(dt) {
   for (const m of [reino, murray]) { m.handT = Math.max(0, (m.handT || 0) - dt); m.arm = approach(m.arm || 0, m.handT > 0 ? 1 : 0, 6 * dt); }      // oikea käsi käy vivulla / töötin napilla
   R.lift = approach(R.lift, R.deck ? 0 : 1, 2.6 * dt); toolSnd('Rd', 'levy', R.lift !== l0, 0.35);
   const a = R.h + R.steer, c = Math.cos(a), s = Math.sin(a), at = (u, v) => [R.x + u * c - v * s, R.y + u * s + v * c];
+  let mown = false;
   if (R.lift < 0.3 && active === R) {
     R.cut += Math.abs(R.speed) * dt;
     if (R.cut >= 0.08) {
       R.cut = 0; let n = 0; for (const v of [-0.85, -0.3, 0.3, 0.85]) if (grassAt(...at(RD_U1 - 0.05, v)) || grassAt(...at(RD_U0 + 0.05, v))) n++;
       const turned = !n && [-0.7, 0, 0.7].some(v => mowTurned(...at(RD_U0 + 0.5, v), c, s));      // vanhan jäljen yli eri suuntaan: vain sävy vaihtuu
       if (n || turned) {
-        snowCut(R.x, R.y, a, RD_U0, RD_U1, -RD_HW, RD_HW, 0);
+        snowCut(R.x, R.y, a, RD_U0, RD_U1, -RD_HW, RD_HW, 0); mown = n > 0;
         for (let i = 0; i < n && flakes.length < 300; i++) {     // silppua lentää pöydän sivulta
           const [x, y] = at(1.2 + Math.random() * 0.6, -1.08), sp = 0.8 + Math.random() * 1.3;
           flakes.push({ x, y, z: 0.2, vx: s * sp + (Math.random() - 0.5) * 0.7, vy: -c * sp + (Math.random() - 0.5) * 0.7, vz: 1.0 + Math.random() * 1.1, d: true, g: true, c: Math.random() < 0.5 });
@@ -338,6 +340,7 @@ function summerStep(dt) {
       }
     }
   }
+  trimStep(dt, mown, at, c, s);
   R.smk += (Math.abs(R.speed) > 0.1 ? 3 : active === R ? 1 : 0) * dt;
   if (R.smk >= 1) { R.smk = 0; const rc = Math.cos(R.h), rs = Math.sin(R.h); if (smoke.length < 160) smoke.push({ x: R.x - 1.4 * rc - 0.2 * rs, y: R.y - 1.4 * rs + 0.2 * rc, z: 0.4, vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.25, vz: 0.35 + Math.random() * 0.2, age: 0, life: 0.8 + Math.random() * 0.4, sz: 2, a: 0.35 }); }
   murrayStep(dt); soilStep(dt); swiftStep(dt); insectStep(dt);

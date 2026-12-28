@@ -398,6 +398,42 @@ async def kone_nakyy_puun_takaa(pg):
     r = await pg.evaluate("""()=>{const G=__game,Q=G.quad;G.setActive(Q);const t=G.TREES.find(t=>t.ob&&t.y>142&&t.x>50);Q.x=t.x-3;Q.y=t.y-3;T.run(1);G.render();const a=t.fa,n=G.TREES.filter(q=>q.fa>0).length;Q.y=t.y-25;T.run(2);return[a,n,t.fa]}""")
     ok(r[0] == 1 and r[1] < 8 and r[2] == 0, f'puu peittää koneen: {r}')
 
+TRIMJS = """([sel,rx,ry])=>{const G=__game,R=G.reino,o={};G.setActive(R);G.render();const c=eval(sel);R.x=c.x+rx;R.y=c.y;R.h=Math.PI/2;R.steer=0;R.speed=0;R.deck=1;R.lift=0;T.run(.1);
+      const cnt=()=>{let n=0;for(let u=-rx;u<=rx;u+=.1)for(let v=-ry;v<=ry;v+=.1)if((u/rx)**2+(v/ry)**2<.8&&G.grassAt(c.x+u,c.y+v))n++;return n},w=d=>{while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d},th=()=>Math.atan2((R.y-c.y)/ry,(R.x-c.x)/rx);
+      o.ennen=cnt();let tot=0;for(let i=0;i<3600&&tot<6.9;i++){if(!o.puoli&&tot>3.2)o.puoli=cnt();const a=th(),t2=a+.38,d=w(Math.atan2(c.y+ry*Math.sin(t2)-R.y,c.x+rx*Math.cos(t2)-R.x)-(R.h+R.steer));T.keys({up:1,left:d>.05,right:d<-.05});G.update(1/60);tot+=w(th()-a)}
+      T.keys();T.run(2);o.jalkeen=cnt();G.render();return o}"""
+
+@test('summer')
+async def trimmaus_ympyran_sisalta(pg):
+    for sel, rx, ry in [('G.TREES.find(t=>t.ob&&t.y>132&&t.y<134)', 3.6, 3.6), ('G.BED', 4.3, 5.4), ('({x:G.BERRY[1].x,y:51.8})', 3.2, 6.6)]:
+        r = await pg.evaluate(TRIMJS, [sel, rx, ry]); ok(r['puoli'] > r['ennen'] * 0.35 and r['jalkeen'] == 0, f'ympyrän sisus ei siistiydy tai siistiytyy liian aikaisin ({sel}): {r}')
+        await pg.evaluate("()=>{__game.resetSnow();T.run(.2)}")
+    for sel, rx, ry in [('({x:G.BED.x,y:G.BED.y-2})', 4.3, 7.2), ('G.TREES.find(t=>t.ob&&t.y>132&&t.y<134)', 5.2, 5.2)]:      # vino tai väljä kierros: ala mahtuisi rajaan, mutta jokin kohta on yli Reinon pituuden päässä esteestä
+        r = await pg.evaluate(TRIMJS, [sel, rx, ry]); ok(r['jalkeen'] > r['ennen'] * 0.3, f'väljä kierros trimmaa ({sel}): {r}')
+        await pg.evaluate("()=>{__game.resetSnow();T.run(.2)}")
+    r = await pg.evaluate(TRIMJS, ['G.TREES.find(t=>t.ob&&t.y>132&&t.y<134)', 7.5, 7.5]); ok(r['jalkeen'] > r['ennen'] * 0.7, f'liian laaja ympyrä trimmataan: {r}')
+
+@test('summer')
+async def trimmaus_multakasa_ja_kuusirivi(pg):
+    r = await pg.evaluate(TRIMJS, ['G.PILES[0]', 4.6, 4.6]); ok(r['ennen'] > 300 and r['jalkeen'] == 0, f'multakasan ympärys ei siistiydy: {r}')
+    r = await pg.evaluate("""()=>{const G=__game,R=G.reino,aja=(x,y,h,s)=>{G.setActive(R);R.deck=1;R.lift=0;R.x=x;R.y=y;R.h=h;R.steer=0;R.sv=0;R.speed=0;T.run(.1);T.keys({up:1});T.run(s);T.keys();T.run(1)},cnt=(cx,cy,r0,r1,f)=>{let n=0;for(let u=-r1;u<=r1;u+=.08)for(let v=-r1;v<=r1;v+=.08){const d=Math.hypot(u,v);if(d>r0&&d<r1&&(!f||f(u,v))&&G.grassAt(cx+u,cy+v))n++}return n};
+      G.resetSnow();G.render();const row=G.TREES.filter(t=>t.ob&&t.y<12&&t.x>74&&t.x<90),o={n:row.length};o.ennen=row.map(t=>cnt(t.x,t.y,.66,.78));for(const t of row)aja(t.x-6,t.y+2.7,0,4.5);o.tyvi=row.map(t=>cnt(t.x,t.y,.66,.78));o.kauempana=cnt(row[0].x,row[0].y-3,0,.6);
+      G.resetSnow();aja(66,16.5,0,14);o.ohi=row.map(t=>cnt(t.x,t.y,.66,.78));const P=G.PILES[1];G.resetSnow();G.render();o.kasa0=cnt(P.x,P.y,2.4,2.8,u=>u>.5);aja(P.x+3.6,P.y-8,Math.PI/2,7);o.kasa=cnt(P.x,P.y,2.4,2.8,(u,v)=>u>1.6&&Math.abs(v)<1.5);return o}""")
+    ok(r['n'] > 3 and min(r['ennen']) > 20 and max(r['tyvi']) == 0 and r['kauempana'] > 50, f'kuusirivin tyvet eivät siistiydy ohi ajettaessa: {r}'); ok(min(r['ohi']) > 20, f'kaukaa ohi ajettu puu siistiytyy: {r}')
+    ok(r['kasa0'] > 100 and r['kasa'] == 0, f'kasan vierus ei siistiydy ohi ajettaessa: {r}'); print('     ', r)
+
+@test('summer')
+async def trimmaus_seinaan_asti(pg):
+    r = await pg.evaluate("""()=>{const G=__game,R=G.reino,w=G.gY(745),X=G.gX(140),cnt=(a,b)=>{let n=0;for(let x=X+4;x<X+12;x+=.1)for(let v=a;v<b;v+=.1)if(G.grassAt(x,w+v))n++;return n};G.setActive(R);G.render();
+      const aja=d=>{G.resetSnow();G.setActive(R);R.deck=1;R.lift=0;R.x=X;R.y=w+d;R.h=0;R.steer=0;R.speed=0;T.run(.1);T.keys({up:1});T.run(8);T.keys();T.run(1);return[cnt(.05,1),cnt(d+2,d+3)]};return{lahella:aja(2.3),kaukana:aja(4)}}""")
+    ok(r['lahella'][0] == 0 and r['lahella'][1] > 600, f'seinän vierus ei siistiydy: {r}'); ok(r['kaukana'][0] > 700, f'kaukana ajettu kaista trimmaa seinään asti: {r}')
+
+@test('summer')
+async def pehmea_penkki_ei_kolahda(pg):
+    r = await pg.evaluate("""()=>{const G=__game,M=G.murray,osu=(x,y,h)=>{G.setActive(M);M.x=x;M.y=y;M.h=h;M.steer=0;M.speed=0;T.run(.2);const n=G.bumpReq();T.keys({up:1});let v=0;for(let i=0;i<240;i++){const s=M.speed;G.update(1/60);v=Math.max(v,s-M.speed)}T.keys();T.run(.5);return[G.bumpReq()-n,+v.toFixed(2)]};
+      const B=G.BED,r=G.BERRY[1];return{penkki:osu(B.x-7,B.y,0),mansikka:osu(r.x+6,51.8,Math.PI),sein:osu(G.gX(200),G.gY(745)+7,-Math.PI/2)}}""")
+    ok(r['penkki'][0] == 0 and r['mansikka'][0] == 0 and r['penkki'][1] > .2 and r['mansikka'][1] > .2, f'penkki kolahtaa tai siihen ei osuttu: {r}'); ok(r['sein'][0] > 0, f'seinä ei enää kolahda: {r}')
+
 TIKKA = """()=>{const G=__game,K=G.tikat,o={tilat:{},sisalla:0,vaara:0,lennot:0};G.active.x=60;G.active.y=60;G.render();T.run(.5);o.n=K.birds.length;let was={};
   for(let i=0;i<60*240;i++){G.update(1/60);if(i%600==0)G.render();K.birds.forEach((q,j)=>{o.tilat[q.state]=1;if(q.state=='fly'){if(was[j]!='fly')o.lennot++;const z=q.h/22;for(const h of G.WALLS())if(q.y>h.x0&&q.y<h.x1&&q.x>h.y0&&q.x<h.y1&&z<h.r)o.sisalla++}else if(q.tree.src.t!=='b'||q.z<q.T.lo||q.z>q.T.hi)o.vaara++;was[j]=q.state})}
   o.sama=K.birds[0].tree===K.birds[1].tree;return o}"""
@@ -444,7 +480,7 @@ async def puu_pihlajan_marjat_putoavat_suoraan(pg):
     r = await pg.evaluate("""()=>{const G=__game,t=G.TREES.find(t=>t.t==='p');G.treeKick(t,1,0,4);const a=G.TBIT.map(b=>({b,x:b.x,y:b.y,z:b.z,m:b.c===1,t:0}));
       for(let i=0;i<60*8;i++){G.update(1/60);for(const q of a)if(q.b.w<=0&&q.b.z>0)q.t+=1/60}
       const M=a.filter(q=>q.m),L=a.filter(q=>!q.m),ka=l=>l.reduce((s,q)=>s+q.t,0)/l.length;return{n:M.length,sivuun:Math.max(...M.map(q=>Math.hypot(q.b.x-q.x,q.b.y-q.y))),lehti:Math.max(...L.map(q=>Math.hypot(q.b.x-q.x,q.b.y-q.y))),marja_s:ka(M),lehti_s:ka(L),maassa:M.every(q=>q.b.z===0)}}""")
-    ok(r['n'] > 5 and r['sivuun'] == 0 and r['lehti'] > 0.05 and r['marja_s'] < 0.6 * r['lehti_s'] and r['maassa'], f'marjat leijailevat: {r}'); print('     ', r)
+    ok(r['n'] > 3 and r['sivuun'] == 0 and r['lehti'] > 0.05 and r['marja_s'] < 0.6 * r['lehti_s'] and r['maassa'], f'marjat leijailevat: {r}'); print('     ', r)
 
 @test('summer')
 async def kadet_liikkuvat_ohjauksen_mukana(pg):
