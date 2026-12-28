@@ -55,9 +55,10 @@ function buildQuad(parts) {
   for (const sg of [1, -1]) {
     box(-0.3, 0.24, ...sv(0.13, 0.33, sg), 0.86, 1.04, C.PANT, 0.22);                          // reidet
     box(0.1, 0.27, ...sv(0.24, 0.4, sg), 0.34, 0.92, C.PANT, 0.2); box(0.08, 0.36, ...sv(0.24, 0.41, sg), 0.3, 0.42, COL.DK2, 0.2);   // sääret ja kengät
-    beam([-0.2, sg * 0.32, 1.5], [0.12, sg * 0.36, 1.26], 0.075, 0.08, C.JACK); beam([0.08, sg * 0.36, 1.27], [0.4, sg * 0.36, 1.24], 0.065, 0.07, C.JACK);   // kädet
+    const [hu, hv] = barHand(Q, sg), eu = 0.1 + (hu - 0.38) * 0.5, ev = sg * 0.36;             // kädet ohjaustangon kahvoilla, kyynärpää seuraa puoliksi
+    beam([-0.2, sg * 0.32, 1.5], [eu + 0.02, ev, 1.26], 0.075, 0.08, C.JACK); beam([eu - 0.02, (ev + hv) / 2, 1.27], [hu + 0.02, (ev + hv) / 2, 1.24], 0.065, 0.07, C.JACK);
     for (let i = parts.length - 2; i < parts.length; i++) parts[i].k += 0.3;
-    box(0.33, 0.43, ...sv(0.3, 0.42, sg), 1.2, 1.31, C.SKIN, 0.32);
+    box(hu - 0.05, hu + 0.05, hv - 0.06, hv + 0.06, 1.2, 1.31, C.SKIN, 0.32);
   }
   box(-0.42, -0.1, -0.25, 0.25, 0.94, 1.2, C.JACK, 0.24); box(-0.42, -0.1, -0.25, 0.25, 1.2, 1.25, COL.SIL, 0.25); box(-0.42, -0.1, -0.25, 0.25, 1.25, 1.56, C.JACK, 0.27);   // takki ja heijastinnauha
   box(-0.38, -0.12, -0.13, 0.13, 1.56, 1.63, C.YEL, 0.3);             // keltainen kaulus

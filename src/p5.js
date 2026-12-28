@@ -32,6 +32,15 @@ function beaconState(m) {
 }
 
 /* drawing kit bound to one machine's pose (u forward, v left, w up) */
+// kädet kulkevat ohjauksen mukana (Esko 28.12.). sg: 1 = vasen, -1 = oikea käsi; vasemmalle käännettäessä oikea käsi menee eteen
+function wheelHand(m, sg) {                                 // ratti: toinen käsi nousee ylös, toinen tulee taakse kohti kuljettajaa; [siirtymä eteen, siirtymä ylös]
+  const s = -sg * Math.max(-1, Math.min(1, m.steer / (m.softSteer || m.maxSteer)));
+  return s > 0 ? [0.02 * s, 0.15 * s] : [0.14 * s, 0.03 * s];
+}
+function barHand(m, sg) {                                   // mönkijän ohjaustanko: käsi pysyy kahvalla; [u, v]
+  const a = m.steer * 0.8, c = Math.cos(a), s = Math.sin(a), v = sg * 0.36;
+  return [0.42 - 0.04 * c - v * s, v * c - 0.04 * s];
+}
 function kit(m, parts, off = 0) {
   const c = Math.cos(m.h), s = Math.sin(m.h);
   const W = (u, v, w) => [m.x + u * c - v * s, m.y + u * s + v * c, w];

@@ -367,10 +367,11 @@ function buildReino(parts) {
     box(-0.22, 0.36, ...sv(0.07, 0.25, sg), 0.78, 0.95, C.PANT, k0 - 0.04);
     box(0.24, 0.41, ...sv(0.08, 0.25, sg), 0.46, 0.94, C.PANT, k0); box(0.24, 0.56, ...sv(0.08, 0.25, sg), 0.41, 0.5, C.SHOE, k0);
     const i0 = parts.length;
-    const t = sg < 0 ? smooth01(M.arm || 0) : 0, mx = (a, b) => a + (b - a) * t, eu = mx(0.1, -0.12), ev = sg * mx(0.32, 0.4), ez = mx(1.105, 1.06), hu = mx(0.45, lu), hv = sg * mx(0.175, 0.42), hz = mx(1.15, 0.93);      // t = 1: käsi vivulla
+    const t = sg < 0 ? smooth01(M.arm || 0) : 0, mx = (a, b) => a + (b - a) * t, ev = sg * mx(0.32, 0.4), hv = sg * mx(0.175, 0.42); let eu = mx(0.1, -0.12), ez = mx(1.105, 1.06), hu = mx(0.45, lu), hz = mx(1.15, 0.93);      // t = 1: käsi vivulla
+    const [du, dz] = wheelHand(M, sg).map(q => q * (1 - t)); eu += du * 0.5; ez += dz * 0.5; hu += du; hz += dz;
     beam([-0.18, sg * mx(0.3, 0.34), 1.36], [eu + 0.02, ev, ez], 0.07, 0.08, C.PLAID); beam([eu - 0.02, ev, ez], [hu - 0.03, ev, hz - 0.01], 0.06, 0.07, C.PLAID);
     for (let i = i0; i < parts.length; i++) parts[i].k += k0 + 0.1 + (i - i0) * 0.004;
-    box(hu - 0.05, hu + 0.05, hv - 0.055, hv + 0.055, hz - 0.05, hz + 0.05, C.SKIN, k0 + 0.14);
+    box(hu - 0.05, hu + 0.05, hv - 0.055, hv + 0.055, hz - 0.05, hz + 0.05, C.SKIN, k0 + 0.14 + Math.max(0, -du) * 1.6);
   }
   box(-0.32, -0.04, -0.24, 0.24, 0.9, 1.44, C.PLAID, k0);
   { const kt = parts[parts.length - 1].k, S = RSC, U0 = -0.325, U1 = -0.035, V = 0.245, lo = 0.92, hi = 1.43;     // flanellin ruudut: raidat vain katsojaan päin oleviin sivuihin
@@ -513,10 +514,11 @@ function buildMurray(parts) {
   for (const sg of [1, -1]) {
     box(-0.5, 0.12, ...sv(0.08, 0.27, sg), 0.9, 1.08, C.PANT, k0 - 0.04); box(0.0, 0.19, ...sv(0.14, 0.33, sg), 0.5, 1.06, C.PANT, k0); box(0.0, 0.34, ...sv(0.14, 0.33, sg), 0.4, 0.51, C.SHOE, k0);
     const i0 = parts.length;
-    const t = sg < 0 ? smooth01(M.arm || 0) : 0, mx = (a, b) => a + (b - a) * t, eu = mx(-0.16, -0.06), ez = mx(1.205, 1.1), hu = mx(0.185, 0.4), hz = mx(1.185, 1.03);      // t = 1: käsi ratin alla töötin napilla
+    const t = sg < 0 ? smooth01(M.arm || 0) : 0, mx = (a, b) => a + (b - a) * t; let eu = mx(-0.16, -0.06), ez = mx(1.205, 1.1), hu = mx(0.185, 0.4), hz = mx(1.185, 1.03);      // t = 1: käsi ratin alla töötin napilla
+    const [du, dz] = wheelHand(M, sg).map(q => q * (1 - t)); eu += du * 0.5; ez += dz * 0.5; hu += du; hz += dz;
     beam([-0.42, sg * 0.31, 1.5], [eu + 0.02, sg * 0.34, ez], 0.08, 0.09, C.HOOD); beam([eu - 0.02, sg * 0.34, ez], [hu - 0.045, sg * 0.3, hz - 0.015], 0.07, 0.08, C.HOOD);
     for (let i = i0; i < parts.length; i++) parts[i].k += k0 + 0.1;
-    box(hu - 0.055, hu + 0.055, ...sv(0.13, 0.25, sg), hz - 0.055, hz + 0.055, C.SKIN, k0 + 0.14);
+    box(hu - 0.055, hu + 0.055, ...sv(0.13, 0.25, sg), hz - 0.055, hz + 0.055, C.SKIN, k0 + 0.14 + Math.max(0, -du) * 1.6);
   }
   box(-0.6, -0.28, -0.26, 0.26, 1.04, 1.58, C.HOOD, k0); box(-0.605, -0.275, -0.265, 0.265, 1.02, 1.08, C.HOOD2, k0 + 0.1);   // huppari ja resori
   box(-0.66, -0.5, -0.2, 0.2, 1.46, 1.64, C.HOOD2, k0 + 0.04);             // huppu niskassa

@@ -446,6 +446,14 @@ async def puu_pihlajan_marjat_putoavat_suoraan(pg):
       const M=a.filter(q=>q.m),L=a.filter(q=>!q.m),ka=l=>l.reduce((s,q)=>s+q.t,0)/l.length;return{n:M.length,sivuun:Math.max(...M.map(q=>Math.hypot(q.b.x-q.x,q.b.y-q.y))),lehti:Math.max(...L.map(q=>Math.hypot(q.b.x-q.x,q.b.y-q.y))),marja_s:ka(M),lehti_s:ka(L),maassa:M.every(q=>q.b.z===0)}}""")
     ok(r['n'] > 5 and r['sivuun'] == 0 and r['lehti'] > 0.05 and r['marja_s'] < 0.6 * r['lehti_s'] and r['maassa'], f'marjat leijailevat: {r}'); print('     ', r)
 
+@test('summer')
+async def kadet_liikkuvat_ohjauksen_mukana(pg):
+    r = await pg.evaluate("""()=>{const G=__game,o={};for(const n of ['reino','murray']){const M=G[n],s=M.steer;o[n]=[0,.3,-.3].map(a=>{M.steer=a;return[G.wheelHand(M,1),G.wheelHand(M,-1)]});M.steer=s}
+      const Q=G.quad,s=Q.steer;o.quad=[0,.4,-.4].map(a=>{Q.steer=a;return[G.barHand(Q,1),G.barHand(Q,-1)]});Q.steer=s;return o}""")
+    for n in ('reino', 'murray'):
+        (l0, r0), (l1, r1), (l2, r2) = r[n]; ok(max(map(abs, l0 + r0)) < 1e-9 and r1[1] > .03 and l1[0] < -.03 and l2[1] > .03 and r2[0] < -.03, f'{n}: kädet eivät seuraa rattia: {r[n]}')
+    (l0, r0), (l1, r1), (l2, r2) = r['quad']; ok(r1[0] > r0[0] + .05 and l1[0] < l0[0] - .05 and l2[0] > l0[0] + .05 and r2[0] < r0[0] - .05, f'mönkijän kädet eivät seuraa tankoa: {r}')
+
 def build_matches():
     """v2/index.html on rakennettu nykyisistä lähteistä (päivämäärää ei verrata)"""
     norm = lambda s: re.sub(r' · \d\d\.\d\d\.\d{4}', '', s)
