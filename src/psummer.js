@@ -2,7 +2,7 @@
    scene on 'snow' ja `summer` = true. Lumikerroksen (topC/sideC, snowCut) tilalla on pitkä ruoho, jonka Reino leikkaa lyhyeksi.
    Penkkojen (banksC, addBank) tilalla on irtomulta. Koneet: Fiat (kauha, ei linkoa eikä levyä), Reino ja Murray. David Brown ja halkosäkit vain talvella.
    Vain talven tai kesän osat merkitään `on: 'w' | 's'`, kesäväri `sc` (p6m.js: pw, only). */
-const SUMMER_BG = '#869841', SOILC = [72, 56, 43];
+const SUMMER_BG = '#85703f', SOILC = [72, 56, 43];
 const SOILB = pix(['..wWs..', '.WswWw.', 'wsWwsWs', 'WwsWwsw', '.swsws.'], { w: '#4c3a2c', W: '#66523f', s: '#2a1f17' });
 
 /* ---- multa: kasa Hallin vieressä, kaksi kohdetta ---- */
@@ -54,6 +54,13 @@ function zoneAt(x, y) {                                        // 0 joki, 1 rake
   if (inPoly(SAND, wx, wy)) return 3;
   return inPoly(YARD_N, wx, wy) || inPoly(YARD_S, wx, wy) ? 5 : 6;
 }
+// pelto: ruskea multa näkyy heinän välistä, joten se erottuu selvästi pihanurmesta (Esko 28.12.); leikattuna multaa ja vaaleaa sänkeä
+const fieldSoil = (n, p) => n < 0.34 ? [104 + p, 78 + p, 52] : n > 0.8 ? [178 + p, 158 + p, 98] : [130 + p, 101 + p, 67];
+function hayPix(x, y, px, py, bl) {
+  const soil = 0.3 + 0.34 * vnoise(x * 0.45, y * 0.45, 3), k = hh(px + 5, py + 13);
+  if (bl < soil) return k < 0.5 ? [110, 85, 55] : [122, 95, 62];
+  const u = (bl - soil) / (1 - soil); return u < 0.35 ? [128, 114, 58] : u > 0.85 ? [168, 154, 84] : [146, 133, 68];
+}
 function summerGround(x, y, n, z = zoneAt(x, y)) {
   if (z === 0) { const d = x - riverEdge(y); return d < 0.25 ? [150, 138, 100] : d < 0.7 ? n > 0.7 ? [104, 156, 160] : [92, 144, 152] : n > 0.92 ? [70, 132, 158] : n < 0.1 ? [48, 104, 134] : [56, 116, 146]; }
   if (z === 1) return FLOOR;
@@ -62,7 +69,7 @@ function summerGround(x, y, n, z = zoneAt(x, y)) {
   if (z === 4) return n < 0.3 ? [56, 43, 33] : n > 0.86 ? [98, 80, 62] : SOILC;
   const p = hh(Math.floor(x * 1.3) + 9, Math.floor(y * 1.3) + 4) * 8 - 4;                      // leikattu nurmi: vaalea ja tasainen
   if (z === 5) return n < 0.12 ? [138 + p, 178 + p, 84] : n > 0.9 ? [160 + p, 200 + p, 104] : [149 + p, 190 + p, 93];
-  return n < 0.12 ? [172 + p, 180 + p, 104] : n > 0.9 ? [194 + p, 200 + p, 126] : [183 + p, 191 + p, 114];
+  return fieldSoil(n, p);
 }
 function bakeGrass(under) {                                    // pitkä ruoho samaan kerrokseen kuin lumi: snowCut (tila 0) leikkaa, tila 1 painaa renkaanjäljen
   const T = snowTop.data, S = snowSide.data, G = under ? under.data : null; let o = 0;
@@ -74,10 +81,10 @@ function bakeGrass(under) {                                    // pitkä ruoho s
     else {
       const bl = hh(px + 31, Math.floor(py / 2) + 7), pt = hh(Math.floor(x * 0.9) + 55, Math.floor(y * 0.9) + 7) * 10 - 5, f = hh(px * 3 + 1, py * 5 + 2);      // korret pystysuuntaisina (kaksi pikseliä)
       let c = bl < 0.3 ? [70, 119, 43] : bl > 0.8 ? [96, 147, 55] : [81, 131, 47];
-      if (z === 6) c = bl < 0.3 ? [116, 136, 55] : bl > 0.8 ? [148, 163, 73] : [131, 150, 63];
+      if (z === 6) c = hayPix(x, y, px, py, bl);
       if (f > 0.9965) c = [246, 244, 232]; else if (f > 0.9935) c = [242, 206, 60]; else if (z === 6 && f > 0.992) c = [150, 110, 190];      // päivänkakkaroita ja voikukkia
       T[o] = c[0] + pt; T[o + 1] = c[1] + pt; T[o + 2] = c[2]; T[o + 3] = 255;
-      const k = 0.85 + 0.3 * bl; S[o] = (z === 6 ? 84 : 44) * k; S[o + 1] = (z === 6 ? 98 : 80) * k; S[o + 2] = 32 * k; S[o + 3] = 255;
+      const k = 0.85 + 0.3 * bl; S[o] = (z === 6 ? 86 : 44) * k; S[o + 1] = (z === 6 ? 64 : 80) * k; S[o + 2] = 32 * k; S[o + 3] = 255;
     }
     if (G) { const c = summerGround(x, y, n, z); G[o] = c[0]; G[o + 1] = c[1]; G[o + 2] = c[2]; G[o + 3] = 255; }
   }
@@ -117,9 +124,9 @@ function mowPaint(x0, y0, x1, y1) {
     const a = (px + 0.5 - SOX) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), x = (b - a) / 2, y = (a + b) / 2, i = k * 4;
     const n = hh(px + 3, py + 41), f = hh(px * 3 + 1, py * 5 + 2), pt = hh(Math.floor(x * 1.3) + 9, Math.floor(y * 1.3) + 4) * 6 - 3;
     const field = f > 0.99 ? zoneAt(x, y) === 6 : T[i] - T[i + 1] > -30;                                  // pelto on kellertävämpää kuin pihanurmi
-    let c = field ? [168, 180, 98] : [135, 179, 80], d = pt + (n < 0.24 ? -6 : n > 0.8 ? 6 : 0) + ((m & 31) / 15.5 - 1) * MOW.DIR;      // sänki: kolme lähisävyä
-    if (f > 0.9935) { if (n > 0.8) c = field ? [184, 190, 124] : [160, 192, 108]; }      // kukasta jää haalea silppu
-    else if (m & 32) c = field ? [182, 188, 104] : [152, 188, 84];
+    let c = field ? fieldSoil(n, 0) : [135, 179, 80], d = pt + (n < 0.24 ? -6 : n > 0.8 ? 6 : 0) + ((m & 31) / 15.5 - 1) * MOW.DIR;      // sänki: kolme lähisävyä
+    if (f > 0.9935) { if (n > 0.8) c = field ? [186, 170, 112] : [160, 192, 108]; }      // kukasta jää haalea silppu
+    else if (m & 32) c = field ? n < 0.4 ? [150, 124, 78] : [184, 164, 100] : [152, 188, 84];
     if (m & 64) d -= MOW.TRACK;
     const up = q => py >= q && T[(k - q * SCW) * 4 + 3] > 0, sh = up(1) || up(2) || up(3) ? MOW.SHADE[0] : up(4) ? MOW.SHADE[1] : null;
     G[i] = (c[0] + d) * (sh ? sh[0] : 1); G[i + 1] = (c[1] + d) * (sh ? sh[1] : 1); G[i + 2] = (c[2] + d * 0.6) * (sh ? sh[2] : 1);

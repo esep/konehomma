@@ -25,7 +25,7 @@ function mikRoad(wx, wy) {
   return (ROADG[o] * (1 - tx) + ROADG[o + 1] * tx) * (1 - ty) + (ROADG[o + ROAD.w] * (1 - tx) + ROADG[o + ROAD.w + 1] * tx) * ty;
 }
 const inPoly = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
-const SAND = [[742, -171], [776, -181], [820, -123], [773, -66], [719, -12], [657, 39], [667, 18], [680, -8], [693, -42], [688, -84], [680, -89], [738, -119]];   // the sand between the Halli and the road
+const SAND = [[742, -171], [776, -181], [820, -123], [773, -66], [719, -12], [700, 9], [686, 21], [657, 39], [667, 18], [680, -8], [693, -42], [688, -84], [680, -89], [738, -119]];   // the sand between the Halli and the road
 const YARD_N = [[464, 51], [508, -90], [597, -95], [616, -209], [749, -220], [840, -100], [840, 60], [464, 60]];
 const YARD_S = [[402, 70], [466, 77], [720, 16], [833, 19], [818, 326], [561, 359], [552, 453], [394, 423]];      // länsireuna kahden koivun takana (Esko 27.12.)
 
@@ -412,7 +412,7 @@ for (const o of SNOW_OBST) if (o.rot) { o.h = Math.PI / 2; delete o.rot; }
     pw([[fx, fy, 8.3], [fx, fy + 1.8, 8.3], [fx, fy + 1.8, 7.0], [fx, fy, 7.0]], sh(MC.WHT, FACE.E)),
     pw([[fx, fy + 0.5, 8.3], [fx, fy + 0.76, 8.3], [fx, fy + 0.76, 7.0], [fx, fy + 0.5, 7.0]], sh([44, 84, 170], FACE.E)),
     pw([[fx, fy, 7.78], [fx, fy + 1.8, 7.78], [fx, fy + 1.8, 7.52], [fx, fy, 7.52]], sh([44, 84, 170], FACE.E))] });
-  SNOW_OBST.push({ x: fx, y: fy, h: 0, rect: [-0.2, 0.2, 0.2] });
+  SNOW_OBST.push({ x: fx, y: fy, h: 0, thin: true, rect: [-0.2, 0.2, 0.2] });
   SHAD.push({ u: [fx - 0.17, fy - 0.17, fx + 0.17, fy + 0.17], h: 8.4, ao: false });                       // lipputangon varjo: sama valon suunta kuin rakennuksilla (dx -0.16·z, dy 0.45·z)
   SHAD.push({ poly: [[fx, fy, 8.3], [fx, fy + 1.8, 8.3], [fx, fy + 1.8, 7.0], [fx, fy, 7.0]] });       // ja lipun varjo
   // wooden terrace on the east side of the Talo
@@ -564,7 +564,7 @@ function drawStoneShadows() { for (const S of STONES) { if (S.only === 'c' || S.
 const TREES = [];
 {
   const R = rng(11), add = (X, Y, t, obst) => {
-    const sc = 0.8 + R() * 0.45; const T = { x: X, y: Y, t, s: sc }; TREES.push(T); if (obst) SNOW_OBST.push(T.ob = { x: X, y: Y, h: 0, rect: [-0.45, 0.45, 0.45] });
+    const sc = 0.8 + R() * 0.45; const T = { x: X, y: Y, t, s: sc }; TREES.push(T); if (obst) SNOW_OBST.push(T.ob = { x: X, y: Y, h: 0, thin: true, rect: [-0.45, 0.45, 0.45] });
     if (t !== 's') { const H = 9 * sc; SHAD.push({ poly: [[X - 0.3, Y, 0], [X + 0.3, Y, 0], [X + 0.18, Y, H * 0.62], [X - 0.18, Y, H * 0.62]], al: 1 }); SHAD.push({ x: X, y: Y, rings: [[H * 0.5, 0.9 * sc], [H * 0.78, 1.5 * sc], [H, 0.8 * sc]], ao: false, al: 0.6 }); }
     else { const H = 9.4 * 1.05 * sc, k = 1.05 * sc; SHAD.push({ x: X, y: Y, rings: [[0, 1.9 * k], [H * 0.3, 1.35 * k], [H * 0.62, 0.7 * k]], tip: H, ao: false }); }
   };

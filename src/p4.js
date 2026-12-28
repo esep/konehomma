@@ -371,7 +371,7 @@ function pushStep(F) {
     b.x = m.x + lu * mc - lv * ms; b.y = m.y + lu * ms + lv * mc; b.st = 'fall'; b.vx = b.vy = b.vz = 0;
   };
   const tc = Math.cos(truck.h), ts = Math.sin(truck.h);
-  const bodies = [truck, exc, CR, { x: L.x, y: L.y, h: L.h, rect: [-1.7, 0.0, 0.88] }];
+  const bodies = [truck, exc, CR, { x: L.x, y: L.y, h: L.h, rect: [-1.7, 0.0, 0.88] }], turn = bodies.map(m => [m, Math.cos(m.h), Math.sin(m.h), reach(m) + 0.1]);
   for (const b of balls) {
     if (b.st !== 'rest' && b.st !== 'fall') continue;
     if (b.z < 1.25) {
@@ -388,8 +388,9 @@ function pushStep(F) {
       const dx = b.x - truck.x, dy = b.y - truck.y, lu = dx * tc + dy * ts, lv = -dx * ts + dy * tc;
       if (lu > 1.1 && lu < 2.2 && Math.abs(lv) < 0.95) { push(truck, b, 1.1, 2.2, 0.95, lu, lv); continue; }
     }
-    if (b.z < 0.95) for (const m of bodies) {
-      const mc = Math.cos(m.h), ms = Math.sin(m.h), dx = b.x - m.x, dy = b.y - m.y, lu = dx * mc + dy * ms, lv = -dx * ms + dy * mc;
+    if (b.z < 0.95) for (const [m, mc, ms, far] of turn) {
+      const dx = b.x - m.x, dy = b.y - m.y; if (dx > far || dx < -far || dy > far || dy < -far) continue;
+      const lu = dx * mc + dy * ms, lv = -dx * ms + dy * mc;
       const [u0, u1, vm] = m.rect;
       if (lu > u0 - 0.05 && lu < u1 + 0.05 && Math.abs(lv) < vm + 0.05) { push(m, b, u0 - 0.05, u1 + 0.05, vm + 0.05, lu, lv); break; }
     }
@@ -480,7 +481,7 @@ function ballsStep(dt) {
       const h = sup(b, b.z + 0.1);
       if (b.z <= h) { const imp = -b.vz; settle(b); b.st = 'rest'; gridAdd(b); b.vx = b.vy = b.vz = 0; if (imp > 1.2) rockSnd('small', Math.min(1, 0.3 + imp / 6)); }
     } else if (b.st === 'rest') {
-      if (sup(b, b.z - 0.02) < b.z - 0.03) { b.st = 'fall'; b.vz = 0; }
+      if (!supported(b)) { b.st = 'fall'; b.vz = 0; }
     }
   }
 }

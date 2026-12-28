@@ -168,7 +168,9 @@ function corners(m) {
   const c = Math.cos(m.h), s = Math.sin(m.h), [u0, u1, vm] = m.rect;
   return [[u0, -vm], [u1, -vm], [u1, vm], [u0, vm]].map(([u, v]) => [m.x + u * c - v * s, m.y + u * s + v * c]);
 }
+const reach = m => Math.max(-m.rect[0], m.rect[0], m.rect[1]) + m.rect[2];      // yläraja etäisyydelle keskipisteestä kulmaan
 function overlap(a, b) {
+  const dx = a.x - b.x, dy = a.y - b.y, far = reach(a) + reach(b); if (dx * dx + dy * dy > far * far) return false;      // kaukana toisistaan: tarkkaa laskua ei tarvita
   const A = corners(a), B = corners(b);
   for (const Pp of [A, B]) for (let i = 0; i < 2; i++) {
     const ax = -(Pp[i + 1][1] - Pp[i][1]), ay = Pp[i + 1][0] - Pp[i][0];
@@ -183,7 +185,7 @@ function overlap(a, b) {
 /* Tietyön törmäykset: kone liukuu esteen reunaa pitkin; jos se on tukossa eteen ja taakse, sille avataan tie */
 function yardCollide(m, prev, dt) {
   const hit = (x, y, h, steer) => { const q = { x, y, h, steer, rect: m.rect, art: m.art }; for (const o of [CR, ...machines, ...HOLES]) if (o !== m && !o.done && !(m.ghost > 0 && o !== CR) && hits(q, o)) return o; return null; };
-  if (m.ghost > 0) { m.ghost -= dt; if (m.ghost <= 0) { m.ghost = 0; if (hit(m.x, m.y, m.h, m.steer)) m.ghost = 0.1; } }     // läpiajo loppuu vasta kun kone on irti
+  if (m.ghost > 0) { ghostStep(m, dt); if (m.ghost <= 0) { m.ghost = 0; if (hit(m.x, m.y, m.h, m.steer)) m.ghost = 0.1; } }     // läpiajo loppuu vasta kun kone on irti
   const o = hit(m.x, m.y, m.h, m.steer); if (!o) return;
   const [px, py, ph, ps] = prev, { x, y, h, steer } = m, loud = m === active && !HOLES.includes(o);          // montun reuna ei kolahda
   for (const t of [[x, py, h, steer], [px, y, h, steer], [x, py, ph, ps], [px, y, ph, ps]]) if (!hit(...t) && Math.hypot(t[0] - px, t[1] - py) > Math.abs(m.speed) * dt * 0.25) {
@@ -192,11 +194,12 @@ function yardCollide(m, prev, dt) {
   [m.x, m.y, m.h, m.steer] = prev; m.sv = 0; if (loud) bump(Math.abs(m.speed)); m.speed = 0; trapped(m);
 }
 
-function trapped(m) {                          // tukossa sekä eteen että taakse samassa paikassa: kone pääsee hetken esteen läpi
+function ghostStep(m, dt) { m.ghost -= dt; if (Math.hypot(m.x - m.gx, m.y - m.gy) > 1.5) m.ghost = Math.min(m.ghost, 0.1); }
+function trapped(m) {                          // tukossa sekä eteen että taakse samassa paikassa: kone pääsee hetken esteen läpi (toiset koneet, työkalut, puut ja tolpat, ei seinät)
   if (m !== active || keys.up === keys.down) return;
   const ot = keys.up ? m.trapB : m.trapF; m[keys.up ? 'trapF' : 'trapB'] = { t: time, x: m.x, y: m.y };
   if (!ot || time - ot.t > 5 || Math.hypot(ot.x - m.x, ot.y - m.y) > 0.7) return;
-  m.trapF = m.trapB = null; m.ghost = 1.2;
+  m.trapF = m.trapB = null; m.ghost = 6; m.gx = m.x; m.gy = m.y;             // voimassa kunnes kone on oikeasti päässyt irti (ghostStep), oli suunta kumpi tahansa
 }
 
 const fiatFast = m => m === tractor && m.rr !== 'blower';     // Fiat on nopeampi ilman linkoa (kesällä aina)
@@ -264,8 +267,8 @@ function drive(m, dt, on) {
   if (Math.hypot(m.x - prev[0], m.y - prev[1]) < Math.abs(m.speed) * dt * 0.6 && (m.x === lo || m.x === hi || m.y === loy || m.y === hiy)) { m.speed *= 0.85; trapped(m); }   // kartan reuna: vauhti ei kasva reunaa vasten, peruutus lähtee heti
   if (snow) {                                              // buildings: a slight touch only slows the tractor, and it slides along the wall
     const shr = q => q === quad || q === reino || q === murray ? q.rect : [q.rect[0] + 0.3, q.rect[1] - 0.3, q.rect[2] - 0.25], sm = shr(m), gh = m.ghost > 0;
-    if (gh) m.ghost = Math.max(0, m.ghost - dt);
-    const blocked = (x, y, h, st) => { const q = { x, y, h, steer: st, art: m.art, rect: sm }; if (summer && soilBlocks(q, m)) return true; for (const o of SNOW_OBST) { if (gh && (o === BLW_OBST || o === TRL_OBST)) continue; if ((o === BLW_OBST || o === TRL_OBST && (!TL.trailer.own || TL.trailer.own === m))) continue; if (hits(o === TRL_OBST && m === tractor && m.fr === 'bucket' && m.bl > 1.0 ? { x, y, h, rect: [sm[0], 1.45, sm[2]] } : q, o)) return true; } if (!gh && trailerBlocked(m, x, y, h, prev)) return true; if (gh) return false; for (const o of snowMachines) if (o !== m && hits(q, { x: o.x, y: o.y, h: o.h, steer: o.steer, art: o.art, rect: shr(o) })) return true;   // koneet eivät aja toistensa läpi
+    if (gh) { ghostStep(m, dt); m.ghost = Math.max(0, m.ghost); }
+    const blocked = (x, y, h, st) => { const q = { x, y, h, steer: st, art: m.art, rect: sm }; if (summer && soilBlocks(q, m)) return true; for (const o of SNOW_OBST) { if (gh && (o === BLW_OBST || o === TRL_OBST || o.thin)) continue; if ((o === BLW_OBST || o === TRL_OBST && (!TL.trailer.own || TL.trailer.own === m))) continue; if (hits(o === TRL_OBST && m === tractor && m.fr === 'bucket' && m.bl > 1.0 ? { x, y, h, rect: [sm[0], 1.45, sm[2]] } : q, o)) return true; } if (!gh && trailerBlocked(m, x, y, h, prev)) return true; if (gh) return false; for (const o of snowMachines) if (o !== m && hits(q, { x: o.x, y: o.y, h: o.h, steer: o.steer, art: o.art, rect: shr(o) })) return true;   // koneet eivät aja toistensa läpi
       for (const b of BAGS) if (!b.held && b.z < 0.3) { const o = { x: b.x, y: b.y, h: 0, rect: [-0.5, 0.5, 0.5] }; if (hits(q, o) && !hits({ x: prev[0], y: prev[1], h: prev[2], steer: prev[3], art: m.art, rect: sm }, o)) return true; }   // wood bags on the ground are in the way (unless we already overlap one)
       if (m === david && armHits(x, y, h, m.swing) && !armHits(prev[0], prev[1], prev[2], m.swing)) return true;   // nosturi osuu seinään
       return false; };
@@ -312,6 +315,17 @@ function gridAdd(b) {
   let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(b);
 }
 function gridBuild() { grid.clear(); for (const b of balls) if (b.st === 'rest') gridAdd(b); }
+function supported(b) {                                     // kivi lepää jonkin päällä (sama ehto kuin sup(b, b.z - 0.02) >= b.z - 0.03, mutta lopettaa heti kun tuki löytyy)
+  const need = b.z - 0.03, maxZ = b.z - 0.02; if (BR + gz(b.x, b.y) >= need) return true;
+  const ix = Math.floor(b.x / GC), iy = Math.floor(b.y / GC);
+  for (let gx = ix - 1; gx <= ix + 1; gx++) for (let gy = iy - 1; gy <= iy + 1; gy++) {
+    const cell = grid.get(gkey(gx, gy)); if (cell) for (const o of cell) {
+      if (o === b || o.st !== 'rest' || o.z >= maxZ) continue;
+      const dx = b.x - o.x, dy = b.y - o.y, d2 = dx * dx + dy * dy; if (d2 < D2 && o.z + Math.sqrt(D2 - d2) >= need) return true;
+    }
+  }
+  return false;
+}
 function sup(b, maxZ) {
   let h = BR + gz(b.x, b.y); SJ = null;
   const ix = Math.floor(b.x / GC), iy = Math.floor(b.y / GC);

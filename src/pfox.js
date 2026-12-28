@@ -18,6 +18,7 @@ function foxFree(x, y) {
   if (summer && (soilNear(x, y) || x > riverEdge(y) - 0.7)) return false;             // kesällä joki on sulaa: eläimet kulkevat rantaa pitkin
   for (const f of footU) if (x > f[0] - 0.9 && x < f[2] + 0.9 && y > f[1] - 0.9 && y < f[3] + 0.9) return false;
   for (const o of SNOW_OBST) {                              // seinät, puut ja kivet: suorakaide kääntyneenä suuntaan o.h (kuten traktorin törmäys)
+    const far = Math.max(-o.rect[0], o.rect[1]) + o.rect[2] + 1.3; if (x - o.x > far || o.x - x > far || y - o.y > far || o.y - y > far) continue;
     const c = Math.cos(o.h || 0), s = Math.sin(o.h || 0), u = (x - o.x) * c + (y - o.y) * s, v = -(x - o.x) * s + (y - o.y) * c;
     if (u > o.rect[0] - 0.6 && u < o.rect[1] + 0.6 && Math.abs(v) < o.rect[2] + 0.6) return false;
   }

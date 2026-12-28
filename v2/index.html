@@ -160,7 +160,7 @@ body.touch #musbtn.on{background:#5fd068;transform:translateY(4px);box-shadow:in
   </div>
   <div class="routebar" id="routebar" role="img" aria-label="Reittiä jäljellä"><i id="routefill"></i></div>
   <div class="hint" id="hint"></div>
-  <div class="ver">v2.92 · 28.12.2026</div>
+  <div class="ver">v2.93 · 28.12.2026</div>
   <button class="reset fsb" id="fsbtn" aria-label="Koko näyttö" hidden><svg viewBox="0 0 10 10"><path id="fsicon" d="M1 1H4V2.2H2.2V4H1ZM6 1H9V4H7.8V2.2H6ZM1 6H2.2V7.8H4V9H1ZM7.8 6H9V9H6V7.8H7.8Z"/></svg></button>
   <div class="ptime" id="ptime" hidden>Peliaika 00:00</div>
   <button class="reset" id="musbtn" aria-label="Musiikki" aria-pressed="false"><svg viewBox="0 0 10 10"><path d="M3 1L9 0V7A1.6 1.4 0 1 1 7.8 5.7V2.6L4.2 3.2V8.2A1.6 1.4 0 1 1 3 6.9Z"/></svg><i class="mk">M</i></button>
@@ -741,7 +741,8 @@ const ground = document.createElement('canvas'); ground.width = GW; ground.heigh
 /* ---------- holes to fill with gravel ---------- */
 const HOLES = [];
 function holeDepth(H, x, y) {
-  const d = Math.hypot(x - H.x, y - H.y);
+  const dx = x - H.x, dy = y - H.y, d2 = dx * dx + dy * dy; if (d2 >= H.r * H.r) return 0;
+  const d = Math.sqrt(d2);
   return d < H.r ? -H.d * Math.min(1, (1 - d / H.r) * 3.2) : 0;
 }
 function makeHole(x, y, r, d, cap, road) {
@@ -1107,7 +1108,9 @@ function corners(m) {
   const c = Math.cos(m.h), s = Math.sin(m.h), [u0, u1, vm] = m.rect;
   return [[u0, -vm], [u1, -vm], [u1, vm], [u0, vm]].map(([u, v]) => [m.x + u * c - v * s, m.y + u * s + v * c]);
 }
+const reach = m => Math.max(-m.rect[0], m.rect[0], m.rect[1]) + m.rect[2];      // yläraja etäisyydelle keskipisteestä kulmaan
 function overlap(a, b) {
+  const dx = a.x - b.x, dy = a.y - b.y, far = reach(a) + reach(b); if (dx * dx + dy * dy > far * far) return false;      // kaukana toisistaan: tarkkaa laskua ei tarvita
   const A = corners(a), B = corners(b);
   for (const Pp of [A, B]) for (let i = 0; i < 2; i++) {
     const ax = -(Pp[i + 1][1] - Pp[i][1]), ay = Pp[i + 1][0] - Pp[i][0];
@@ -1122,7 +1125,7 @@ function overlap(a, b) {
 /* Tietyön törmäykset: kone liukuu esteen reunaa pitkin; jos se on tukossa eteen ja taakse, sille avataan tie */
 function yardCollide(m, prev, dt) {
   const hit = (x, y, h, steer) => { const q = { x, y, h, steer, rect: m.rect, art: m.art }; for (const o of [CR, ...machines, ...HOLES]) if (o !== m && !o.done && !(m.ghost > 0 && o !== CR) && hits(q, o)) return o; return null; };
-  if (m.ghost > 0) { m.ghost -= dt; if (m.ghost <= 0) { m.ghost = 0; if (hit(m.x, m.y, m.h, m.steer)) m.ghost = 0.1; } }     // läpiajo loppuu vasta kun kone on irti
+  if (m.ghost > 0) { ghostStep(m, dt); if (m.ghost <= 0) { m.ghost = 0; if (hit(m.x, m.y, m.h, m.steer)) m.ghost = 0.1; } }     // läpiajo loppuu vasta kun kone on irti
   const o = hit(m.x, m.y, m.h, m.steer); if (!o) return;
   const [px, py, ph, ps] = prev, { x, y, h, steer } = m, loud = m === active && !HOLES.includes(o);          // montun reuna ei kolahda
   for (const t of [[x, py, h, steer], [px, y, h, steer], [x, py, ph, ps], [px, y, ph, ps]]) if (!hit(...t) && Math.hypot(t[0] - px, t[1] - py) > Math.abs(m.speed) * dt * 0.25) {
@@ -1131,11 +1134,12 @@ function yardCollide(m, prev, dt) {
   [m.x, m.y, m.h, m.steer] = prev; m.sv = 0; if (loud) bump(Math.abs(m.speed)); m.speed = 0; trapped(m);
 }
 
-function trapped(m) {                          // tukossa sekä eteen että taakse samassa paikassa: kone pääsee hetken esteen läpi
+function ghostStep(m, dt) { m.ghost -= dt; if (Math.hypot(m.x - m.gx, m.y - m.gy) > 1.5) m.ghost = Math.min(m.ghost, 0.1); }
+function trapped(m) {                          // tukossa sekä eteen että taakse samassa paikassa: kone pääsee hetken esteen läpi (toiset koneet, työkalut, puut ja tolpat, ei seinät)
   if (m !== active || keys.up === keys.down) return;
   const ot = keys.up ? m.trapB : m.trapF; m[keys.up ? 'trapF' : 'trapB'] = { t: time, x: m.x, y: m.y };
   if (!ot || time - ot.t > 5 || Math.hypot(ot.x - m.x, ot.y - m.y) > 0.7) return;
-  m.trapF = m.trapB = null; m.ghost = 1.2;
+  m.trapF = m.trapB = null; m.ghost = 6; m.gx = m.x; m.gy = m.y;             // voimassa kunnes kone on oikeasti päässyt irti (ghostStep), oli suunta kumpi tahansa
 }
 
 const fiatFast = m => m === tractor && m.rr !== 'blower';     // Fiat on nopeampi ilman linkoa (kesällä aina)
@@ -1203,8 +1207,8 @@ function drive(m, dt, on) {
   if (Math.hypot(m.x - prev[0], m.y - prev[1]) < Math.abs(m.speed) * dt * 0.6 && (m.x === lo || m.x === hi || m.y === loy || m.y === hiy)) { m.speed *= 0.85; trapped(m); }   // kartan reuna: vauhti ei kasva reunaa vasten, peruutus lähtee heti
   if (snow) {                                              // buildings: a slight touch only slows the tractor, and it slides along the wall
     const shr = q => q === quad || q === reino || q === murray ? q.rect : [q.rect[0] + 0.3, q.rect[1] - 0.3, q.rect[2] - 0.25], sm = shr(m), gh = m.ghost > 0;
-    if (gh) m.ghost = Math.max(0, m.ghost - dt);
-    const blocked = (x, y, h, st) => { const q = { x, y, h, steer: st, art: m.art, rect: sm }; if (summer && soilBlocks(q, m)) return true; for (const o of SNOW_OBST) { if (gh && (o === BLW_OBST || o === TRL_OBST)) continue; if ((o === BLW_OBST || o === TRL_OBST && (!TL.trailer.own || TL.trailer.own === m))) continue; if (hits(o === TRL_OBST && m === tractor && m.fr === 'bucket' && m.bl > 1.0 ? { x, y, h, rect: [sm[0], 1.45, sm[2]] } : q, o)) return true; } if (!gh && trailerBlocked(m, x, y, h, prev)) return true; if (gh) return false; for (const o of snowMachines) if (o !== m && hits(q, { x: o.x, y: o.y, h: o.h, steer: o.steer, art: o.art, rect: shr(o) })) return true;   // koneet eivät aja toistensa läpi
+    if (gh) { ghostStep(m, dt); m.ghost = Math.max(0, m.ghost); }
+    const blocked = (x, y, h, st) => { const q = { x, y, h, steer: st, art: m.art, rect: sm }; if (summer && soilBlocks(q, m)) return true; for (const o of SNOW_OBST) { if (gh && (o === BLW_OBST || o === TRL_OBST || o.thin)) continue; if ((o === BLW_OBST || o === TRL_OBST && (!TL.trailer.own || TL.trailer.own === m))) continue; if (hits(o === TRL_OBST && m === tractor && m.fr === 'bucket' && m.bl > 1.0 ? { x, y, h, rect: [sm[0], 1.45, sm[2]] } : q, o)) return true; } if (!gh && trailerBlocked(m, x, y, h, prev)) return true; if (gh) return false; for (const o of snowMachines) if (o !== m && hits(q, { x: o.x, y: o.y, h: o.h, steer: o.steer, art: o.art, rect: shr(o) })) return true;   // koneet eivät aja toistensa läpi
       for (const b of BAGS) if (!b.held && b.z < 0.3) { const o = { x: b.x, y: b.y, h: 0, rect: [-0.5, 0.5, 0.5] }; if (hits(q, o) && !hits({ x: prev[0], y: prev[1], h: prev[2], steer: prev[3], art: m.art, rect: sm }, o)) return true; }   // wood bags on the ground are in the way (unless we already overlap one)
       if (m === david && armHits(x, y, h, m.swing) && !armHits(prev[0], prev[1], prev[2], m.swing)) return true;   // nosturi osuu seinään
       return false; };
@@ -1251,6 +1255,17 @@ function gridAdd(b) {
   let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(b);
 }
 function gridBuild() { grid.clear(); for (const b of balls) if (b.st === 'rest') gridAdd(b); }
+function supported(b) {                                     // kivi lepää jonkin päällä (sama ehto kuin sup(b, b.z - 0.02) >= b.z - 0.03, mutta lopettaa heti kun tuki löytyy)
+  const need = b.z - 0.03, maxZ = b.z - 0.02; if (BR + gz(b.x, b.y) >= need) return true;
+  const ix = Math.floor(b.x / GC), iy = Math.floor(b.y / GC);
+  for (let gx = ix - 1; gx <= ix + 1; gx++) for (let gy = iy - 1; gy <= iy + 1; gy++) {
+    const cell = grid.get(gkey(gx, gy)); if (cell) for (const o of cell) {
+      if (o === b || o.st !== 'rest' || o.z >= maxZ) continue;
+      const dx = b.x - o.x, dy = b.y - o.y, d2 = dx * dx + dy * dy; if (d2 < D2 && o.z + Math.sqrt(D2 - d2) >= need) return true;
+    }
+  }
+  return false;
+}
 function sup(b, maxZ) {
   let h = BR + gz(b.x, b.y); SJ = null;
   const ix = Math.floor(b.x / GC), iy = Math.floor(b.y / GC);
@@ -1738,7 +1753,7 @@ function pushStep(F) {
     b.x = m.x + lu * mc - lv * ms; b.y = m.y + lu * ms + lv * mc; b.st = 'fall'; b.vx = b.vy = b.vz = 0;
   };
   const tc = Math.cos(truck.h), ts = Math.sin(truck.h);
-  const bodies = [truck, exc, CR, { x: L.x, y: L.y, h: L.h, rect: [-1.7, 0.0, 0.88] }];
+  const bodies = [truck, exc, CR, { x: L.x, y: L.y, h: L.h, rect: [-1.7, 0.0, 0.88] }], turn = bodies.map(m => [m, Math.cos(m.h), Math.sin(m.h), reach(m) + 0.1]);
   for (const b of balls) {
     if (b.st !== 'rest' && b.st !== 'fall') continue;
     if (b.z < 1.25) {
@@ -1755,8 +1770,9 @@ function pushStep(F) {
       const dx = b.x - truck.x, dy = b.y - truck.y, lu = dx * tc + dy * ts, lv = -dx * ts + dy * tc;
       if (lu > 1.1 && lu < 2.2 && Math.abs(lv) < 0.95) { push(truck, b, 1.1, 2.2, 0.95, lu, lv); continue; }
     }
-    if (b.z < 0.95) for (const m of bodies) {
-      const mc = Math.cos(m.h), ms = Math.sin(m.h), dx = b.x - m.x, dy = b.y - m.y, lu = dx * mc + dy * ms, lv = -dx * ms + dy * mc;
+    if (b.z < 0.95) for (const [m, mc, ms, far] of turn) {
+      const dx = b.x - m.x, dy = b.y - m.y; if (dx > far || dx < -far || dy > far || dy < -far) continue;
+      const lu = dx * mc + dy * ms, lv = -dx * ms + dy * mc;
       const [u0, u1, vm] = m.rect;
       if (lu > u0 - 0.05 && lu < u1 + 0.05 && Math.abs(lv) < vm + 0.05) { push(m, b, u0 - 0.05, u1 + 0.05, vm + 0.05, lu, lv); break; }
     }
@@ -1847,7 +1863,7 @@ function ballsStep(dt) {
       const h = sup(b, b.z + 0.1);
       if (b.z <= h) { const imp = -b.vz; settle(b); b.st = 'rest'; gridAdd(b); b.vx = b.vy = b.vz = 0; if (imp > 1.2) rockSnd('small', Math.min(1, 0.3 + imp / 6)); }
     } else if (b.st === 'rest') {
-      if (sup(b, b.z - 0.02) < b.z - 0.03) { b.st = 'fall'; b.vz = 0; }
+      if (!supported(b)) { b.st = 'fall'; b.vz = 0; }
     }
   }
 }
@@ -2437,7 +2453,7 @@ function mikRoad(wx, wy) {
   return (ROADG[o] * (1 - tx) + ROADG[o + 1] * tx) * (1 - ty) + (ROADG[o + ROAD.w] * (1 - tx) + ROADG[o + ROAD.w + 1] * tx) * ty;
 }
 const inPoly = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
-const SAND = [[742, -171], [776, -181], [820, -123], [773, -66], [719, -12], [657, 39], [667, 18], [680, -8], [693, -42], [688, -84], [680, -89], [738, -119]];   // the sand between the Halli and the road
+const SAND = [[742, -171], [776, -181], [820, -123], [773, -66], [719, -12], [700, 9], [686, 21], [657, 39], [667, 18], [680, -8], [693, -42], [688, -84], [680, -89], [738, -119]];   // the sand between the Halli and the road
 const YARD_N = [[464, 51], [508, -90], [597, -95], [616, -209], [749, -220], [840, -100], [840, 60], [464, 60]];
 const YARD_S = [[402, 70], [466, 77], [720, 16], [833, 19], [818, 326], [561, 359], [552, 453], [394, 423]];      // länsireuna kahden koivun takana (Esko 27.12.)
 
@@ -2824,7 +2840,7 @@ for (const o of SNOW_OBST) if (o.rot) { o.h = Math.PI / 2; delete o.rot; }
     pw([[fx, fy, 8.3], [fx, fy + 1.8, 8.3], [fx, fy + 1.8, 7.0], [fx, fy, 7.0]], sh(MC.WHT, FACE.E)),
     pw([[fx, fy + 0.5, 8.3], [fx, fy + 0.76, 8.3], [fx, fy + 0.76, 7.0], [fx, fy + 0.5, 7.0]], sh([44, 84, 170], FACE.E)),
     pw([[fx, fy, 7.78], [fx, fy + 1.8, 7.78], [fx, fy + 1.8, 7.52], [fx, fy, 7.52]], sh([44, 84, 170], FACE.E))] });
-  SNOW_OBST.push({ x: fx, y: fy, h: 0, rect: [-0.2, 0.2, 0.2] });
+  SNOW_OBST.push({ x: fx, y: fy, h: 0, thin: true, rect: [-0.2, 0.2, 0.2] });
   SHAD.push({ u: [fx - 0.17, fy - 0.17, fx + 0.17, fy + 0.17], h: 8.4, ao: false });                       // lipputangon varjo: sama valon suunta kuin rakennuksilla (dx -0.16·z, dy 0.45·z)
   SHAD.push({ poly: [[fx, fy, 8.3], [fx, fy + 1.8, 8.3], [fx, fy + 1.8, 7.0], [fx, fy, 7.0]] });       // ja lipun varjo
   // wooden terrace on the east side of the Talo
@@ -2976,7 +2992,7 @@ function drawStoneShadows() { for (const S of STONES) { if (S.only === 'c' || S.
 const TREES = [];
 {
   const R = rng(11), add = (X, Y, t, obst) => {
-    const sc = 0.8 + R() * 0.45; const T = { x: X, y: Y, t, s: sc }; TREES.push(T); if (obst) SNOW_OBST.push(T.ob = { x: X, y: Y, h: 0, rect: [-0.45, 0.45, 0.45] });
+    const sc = 0.8 + R() * 0.45; const T = { x: X, y: Y, t, s: sc }; TREES.push(T); if (obst) SNOW_OBST.push(T.ob = { x: X, y: Y, h: 0, thin: true, rect: [-0.45, 0.45, 0.45] });
     if (t !== 's') { const H = 9 * sc; SHAD.push({ poly: [[X - 0.3, Y, 0], [X + 0.3, Y, 0], [X + 0.18, Y, H * 0.62], [X - 0.18, Y, H * 0.62]], al: 1 }); SHAD.push({ x: X, y: Y, rings: [[H * 0.5, 0.9 * sc], [H * 0.78, 1.5 * sc], [H, 0.8 * sc]], ao: false, al: 0.6 }); }
     else { const H = 9.4 * 1.05 * sc, k = 1.05 * sc; SHAD.push({ x: X, y: Y, rings: [[0, 1.9 * k], [H * 0.3, 1.35 * k], [H * 0.62, 0.7 * k]], tip: H, ao: false }); }
   };
@@ -3970,6 +3986,7 @@ function pushLoose(T, prev, dt) {
   for (const [o, ob] of [[TL.blower, BLW_OBST], [TL.trailer, TRL_OBST]]) {
     if (o.on) continue;
     const m = mtvRects(now, ob); if (!m) { o.pass = null; continue; }
+    if (T.ghost > 0) { o.pass = T; continue; }                  // tukosta vapautuva kone ajaa maassa olevan työkalun yli
     if (o.pass === T) continue;                                 // kiilautunut: ajetaan yli kunnes ollaan irti
     const len = Math.hypot(m[0], m[1]), k = Math.min(1, allow / len), mx = m[0] * k, my = m[1] * k;
     let ok = false;
@@ -4504,7 +4521,7 @@ function buildQuad(parts) {
    scene on 'snow' ja `summer` = true. Lumikerroksen (topC/sideC, snowCut) tilalla on pitkä ruoho, jonka Reino leikkaa lyhyeksi.
    Penkkojen (banksC, addBank) tilalla on irtomulta. Koneet: Fiat (kauha, ei linkoa eikä levyä), Reino ja Murray. David Brown ja halkosäkit vain talvella.
    Vain talven tai kesän osat merkitään `on: 'w' | 's'`, kesäväri `sc` (p6m.js: pw, only). */
-const SUMMER_BG = '#869841', SOILC = [72, 56, 43];
+const SUMMER_BG = '#85703f', SOILC = [72, 56, 43];
 const SOILB = pix(['..wWs..', '.WswWw.', 'wsWwsWs', 'WwsWwsw', '.swsws.'], { w: '#4c3a2c', W: '#66523f', s: '#2a1f17' });
 
 /* ---- multa: kasa Hallin vieressä, kaksi kohdetta ---- */
@@ -4556,6 +4573,13 @@ function zoneAt(x, y) {                                        // 0 joki, 1 rake
   if (inPoly(SAND, wx, wy)) return 3;
   return inPoly(YARD_N, wx, wy) || inPoly(YARD_S, wx, wy) ? 5 : 6;
 }
+// pelto: ruskea multa näkyy heinän välistä, joten se erottuu selvästi pihanurmesta (Esko 28.12.); leikattuna multaa ja vaaleaa sänkeä
+const fieldSoil = (n, p) => n < 0.34 ? [104 + p, 78 + p, 52] : n > 0.8 ? [178 + p, 158 + p, 98] : [130 + p, 101 + p, 67];
+function hayPix(x, y, px, py, bl) {
+  const soil = 0.3 + 0.34 * vnoise(x * 0.45, y * 0.45, 3), k = hh(px + 5, py + 13);
+  if (bl < soil) return k < 0.5 ? [110, 85, 55] : [122, 95, 62];
+  const u = (bl - soil) / (1 - soil); return u < 0.35 ? [128, 114, 58] : u > 0.85 ? [168, 154, 84] : [146, 133, 68];
+}
 function summerGround(x, y, n, z = zoneAt(x, y)) {
   if (z === 0) { const d = x - riverEdge(y); return d < 0.25 ? [150, 138, 100] : d < 0.7 ? n > 0.7 ? [104, 156, 160] : [92, 144, 152] : n > 0.92 ? [70, 132, 158] : n < 0.1 ? [48, 104, 134] : [56, 116, 146]; }
   if (z === 1) return FLOOR;
@@ -4564,7 +4588,7 @@ function summerGround(x, y, n, z = zoneAt(x, y)) {
   if (z === 4) return n < 0.3 ? [56, 43, 33] : n > 0.86 ? [98, 80, 62] : SOILC;
   const p = hh(Math.floor(x * 1.3) + 9, Math.floor(y * 1.3) + 4) * 8 - 4;                      // leikattu nurmi: vaalea ja tasainen
   if (z === 5) return n < 0.12 ? [138 + p, 178 + p, 84] : n > 0.9 ? [160 + p, 200 + p, 104] : [149 + p, 190 + p, 93];
-  return n < 0.12 ? [172 + p, 180 + p, 104] : n > 0.9 ? [194 + p, 200 + p, 126] : [183 + p, 191 + p, 114];
+  return fieldSoil(n, p);
 }
 function bakeGrass(under) {                                    // pitkä ruoho samaan kerrokseen kuin lumi: snowCut (tila 0) leikkaa, tila 1 painaa renkaanjäljen
   const T = snowTop.data, S = snowSide.data, G = under ? under.data : null; let o = 0;
@@ -4576,10 +4600,10 @@ function bakeGrass(under) {                                    // pitkä ruoho s
     else {
       const bl = hh(px + 31, Math.floor(py / 2) + 7), pt = hh(Math.floor(x * 0.9) + 55, Math.floor(y * 0.9) + 7) * 10 - 5, f = hh(px * 3 + 1, py * 5 + 2);      // korret pystysuuntaisina (kaksi pikseliä)
       let c = bl < 0.3 ? [70, 119, 43] : bl > 0.8 ? [96, 147, 55] : [81, 131, 47];
-      if (z === 6) c = bl < 0.3 ? [116, 136, 55] : bl > 0.8 ? [148, 163, 73] : [131, 150, 63];
+      if (z === 6) c = hayPix(x, y, px, py, bl);
       if (f > 0.9965) c = [246, 244, 232]; else if (f > 0.9935) c = [242, 206, 60]; else if (z === 6 && f > 0.992) c = [150, 110, 190];      // päivänkakkaroita ja voikukkia
       T[o] = c[0] + pt; T[o + 1] = c[1] + pt; T[o + 2] = c[2]; T[o + 3] = 255;
-      const k = 0.85 + 0.3 * bl; S[o] = (z === 6 ? 84 : 44) * k; S[o + 1] = (z === 6 ? 98 : 80) * k; S[o + 2] = 32 * k; S[o + 3] = 255;
+      const k = 0.85 + 0.3 * bl; S[o] = (z === 6 ? 86 : 44) * k; S[o + 1] = (z === 6 ? 64 : 80) * k; S[o + 2] = 32 * k; S[o + 3] = 255;
     }
     if (G) { const c = summerGround(x, y, n, z); G[o] = c[0]; G[o + 1] = c[1]; G[o + 2] = c[2]; G[o + 3] = 255; }
   }
@@ -4619,9 +4643,9 @@ function mowPaint(x0, y0, x1, y1) {
     const a = (px + 0.5 - SOX) / (TW * SRS / 2), b = (py + 0.5) / (TH * SRS / 2), x = (b - a) / 2, y = (a + b) / 2, i = k * 4;
     const n = hh(px + 3, py + 41), f = hh(px * 3 + 1, py * 5 + 2), pt = hh(Math.floor(x * 1.3) + 9, Math.floor(y * 1.3) + 4) * 6 - 3;
     const field = f > 0.99 ? zoneAt(x, y) === 6 : T[i] - T[i + 1] > -30;                                  // pelto on kellertävämpää kuin pihanurmi
-    let c = field ? [168, 180, 98] : [135, 179, 80], d = pt + (n < 0.24 ? -6 : n > 0.8 ? 6 : 0) + ((m & 31) / 15.5 - 1) * MOW.DIR;      // sänki: kolme lähisävyä
-    if (f > 0.9935) { if (n > 0.8) c = field ? [184, 190, 124] : [160, 192, 108]; }      // kukasta jää haalea silppu
-    else if (m & 32) c = field ? [182, 188, 104] : [152, 188, 84];
+    let c = field ? fieldSoil(n, 0) : [135, 179, 80], d = pt + (n < 0.24 ? -6 : n > 0.8 ? 6 : 0) + ((m & 31) / 15.5 - 1) * MOW.DIR;      // sänki: kolme lähisävyä
+    if (f > 0.9935) { if (n > 0.8) c = field ? [186, 170, 112] : [160, 192, 108]; }      // kukasta jää haalea silppu
+    else if (m & 32) c = field ? n < 0.4 ? [150, 124, 78] : [184, 164, 100] : [152, 188, 84];
     if (m & 64) d -= MOW.TRACK;
     const up = q => py >= q && T[(k - q * SCW) * 4 + 3] > 0, sh = up(1) || up(2) || up(3) ? MOW.SHADE[0] : up(4) ? MOW.SHADE[1] : null;
     G[i] = (c[0] + d) * (sh ? sh[0] : 1); G[i + 1] = (c[1] + d) * (sh ? sh[1] : 1); G[i + 2] = (c[2] + d * 0.6) * (sh ? sh[2] : 1);
@@ -5676,6 +5700,7 @@ function foxFree(x, y) {
   if (summer && (soilNear(x, y) || x > riverEdge(y) - 0.7)) return false;             // kesällä joki on sulaa: eläimet kulkevat rantaa pitkin
   for (const f of footU) if (x > f[0] - 0.9 && x < f[2] + 0.9 && y > f[1] - 0.9 && y < f[3] + 0.9) return false;
   for (const o of SNOW_OBST) {                              // seinät, puut ja kivet: suorakaide kääntyneenä suuntaan o.h (kuten traktorin törmäys)
+    const far = Math.max(-o.rect[0], o.rect[1]) + o.rect[2] + 1.3; if (x - o.x > far || o.x - x > far || y - o.y > far || o.y - y > far) continue;
     const c = Math.cos(o.h || 0), s = Math.sin(o.h || 0), u = (x - o.x) * c + (y - o.y) * s, v = -(x - o.x) * s + (y - o.y) * c;
     if (u > o.rect[0] - 0.6 && u < o.rect[1] + 0.6 && Math.abs(v) < o.rect[2] + 0.6) return false;
   }
@@ -6814,7 +6839,7 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { wheelHand, barHand, zoneAt, BLOOMS, TOMATO, CUCUMB, tikat, TBIT, MSY, PY1, roadE, mikRoad, TSW, treeKick, treeBend, treeSways, summerTree, spruceFor, BARE_L, ROWAN, ROWAN_W, treeSpr, time: v => v === undefined ? time : (time = v), get ctx() { return ctx; }, winterShadows, SKC, snowCut, bankParts, behindHouse, inBld, insectFree, SPK, snowPacked, spk: () => spkN, snowDepth, snowAdd, WS, WMASK, WALLS: () => HB, snowSum: () => { let s = 0; for (let i = 0; i < snH.length; i++) s += snH[i]; return s; }, mow: (x, y) => { const [a, b] = gpr(x, y), k = Math.round(b) * SCW + Math.round(a); return [mowM[k], ...groundD.data.slice(k * 4, k * 4 + 3)]; }, MUS, musicToggle, engMuffle: () => engLP && [engLP.frequency.value, engDuck.gain.value], engine: () => curEng && { id: curEng.id, rate: curEng.rate, playing: curEng.now ? curEng.now.s.playbackRate.value : 0 }, SWIFTS, SWSND, murray, BANG, HORN, INSECTS, bumpReq: () => bumpReq, reino, CHIM, SOIL, BERRY, MULTA, PILES, get summer() { return summer; }, update, render, hits, reset, resetSnow, SF, BALL_MAX, audioState: () => AC && AC.state, get active() { return active; }, get started() { return started; }, get scene() { return scene; }, machines, dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, quad, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, get rocks() { return rocks; }, get balls() { return balls; }, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
+window.__game = { hayPix, drive, hits, SNOW_OBST, PX0, PX1, PY0, wheelHand, barHand, zoneAt, BLOOMS, TOMATO, CUCUMB, tikat, TBIT, MSY, PY1, roadE, mikRoad, TSW, treeKick, treeBend, treeSways, summerTree, spruceFor, BARE_L, ROWAN, ROWAN_W, treeSpr, time: v => v === undefined ? time : (time = v), get ctx() { return ctx; }, winterShadows, SKC, snowCut, bankParts, behindHouse, inBld, insectFree, SPK, snowPacked, spk: () => spkN, snowDepth, snowAdd, WS, WMASK, WALLS: () => HB, snowSum: () => { let s = 0; for (let i = 0; i < snH.length; i++) s += snH[i]; return s; }, mow: (x, y) => { const [a, b] = gpr(x, y), k = Math.round(b) * SCW + Math.round(a); return [mowM[k], ...groundD.data.slice(k * 4, k * 4 + 3)]; }, MUS, musicToggle, engMuffle: () => engLP && [engLP.frequency.value, engDuck.gain.value], engine: () => curEng && { id: curEng.id, rate: curEng.rate, playing: curEng.now ? curEng.now.s.playbackRate.value : 0 }, SWIFTS, SWSND, murray, BANG, HORN, INSECTS, bumpReq: () => bumpReq, reino, CHIM, SOIL, BERRY, MULTA, PILES, get summer() { return summer; }, update, render, hits, reset, resetSnow, SF, BALL_MAX, audioState: () => AC && AC.state, get active() { return active; }, get started() { return started; }, get scene() { return scene; }, machines, dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, quad, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, get rocks() { return rocks; }, get balls() { return balls; }, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
 })();
 
 </script></body></html>

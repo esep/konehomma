@@ -229,6 +229,7 @@ function pushLoose(T, prev, dt) {
   for (const [o, ob] of [[TL.blower, BLW_OBST], [TL.trailer, TRL_OBST]]) {
     if (o.on) continue;
     const m = mtvRects(now, ob); if (!m) { o.pass = null; continue; }
+    if (T.ghost > 0) { o.pass = T; continue; }                  // tukosta vapautuva kone ajaa maassa olevan työkalun yli
     if (o.pass === T) continue;                                 // kiilautunut: ajetaan yli kunnes ollaan irti
     const len = Math.hypot(m[0], m[1]), k = Math.min(1, allow / len), mx = m[0] * k, my = m[1] * k;
     let ok = false;

@@ -277,7 +277,7 @@ CHASE = """([kind,tow,ani])=>{const G=__game,M=G[kind],F=G[ani],O=G[ani==='FOX'?
  for(let n=0;n<15;n++){let p=free();[M.x,M.y]=free();M.speed=M.wsp=M.lx=M.ly=M.steer=0;for(let q=0;q<400;q++){const e=free(),d=Math.hypot(e[0]-M.x,e[1]-M.y);if(d>11&&d<18){p=e;break}}
   M.h=Math.atan2(p[1]-M.y,p[0]-M.x);if(tow){R.h=M.h;const H=G.hitchPt(M);R.x=H[0]-2*Math.cos(M.h);R.y=H[1]-2*Math.sin(M.h)}
   O.st='done';O.idle=0;O.nextAt=1e9;Object.assign(F,{st:ani==='FOX'?'path':'go',esc:0,fleeT:0,x:p[0],y:p[1],wp:[[p[0]+20,p[1],0]],wi:0,flee:false,t:0,pause:1,stuck:0});
-  for(let i=0;i<720;i++){let a=Math.atan2(F.y-M.y,F.x-M.x)-M.h;a=Math.atan2(Math.sin(a),Math.cos(a));T.keys(i%240>205&&Math.abs(M.speed)<.4?{down:1,left:a<0,right:a>0}:{up:1,left:a>.08,right:a<-.08});G.update(1/60);if(i%15==0)G.render();
+  for(let i=0;i<720;i++){let a=Math.atan2(F.y-M.y,F.x-M.x)-M.h;a=Math.atan2(Math.sin(a),Math.cos(a));T.keys(i%240>205&&Math.abs(M.speed)<.4?{down:1,left:a<0,right:a>0}:{up:1,left:a>.08,right:a<-.08});G.update(1/60);if(i%45==0)G.render();
    if(F.st==='done'||F.st==='wait')break;dist+=Math.abs(M.speed)/60;min=Math.min(min,gap(M,M.rect),tow?gap(R,[-1.15,1.15,.92]):9)}}
  T.keys();return{min,dist}}"""
 for ani, name, gap in (('FOX', 'kettuun', .7), ('STAG', 'hirveen', 1.45)):
@@ -298,7 +298,7 @@ RANDOM = """a=>{const [snow,seed,mins]=a,G=__game;T.rnd(seed);const R=Math.rando
   for(const m of ms)if(!isFinite(m.x+m.y+m.h))return{nan:m.kind};
   if(R()<.2){const m=G.active,x=m.x,y=m.y;let mx=0;for(let k=0;k<4&&mx<.4;k++)for(const o of [{up:1},{down:1},{up:1,left:1},{down:1,left:1},{up:1,right:1},{down:1,right:1}]){T.keys(o);for(let i=0;i<90;i++){G.update(1/60);mx=Math.max(mx,Math.hypot(m.x-x,m.y-y))}}if(mx<.4){stuck.push([m.kind,m.x,m.y,m.h,mx,ms.concat(G.CR,G.HOLES.filter(h=>!h.done)).filter(o=>o!==m&&Math.hypot(o.x-m.x,o.y-m.y)<5).map(o=>(o.kind||(o.cap?'hole':'CR'))+' '+o.x.toFixed(1)+','+o.y.toFixed(1)).join(' | ')]);if(stuck.length>2)return{stuck}}}}
  T.keys();G.render();return{stuck,holes:G.HOLES.length,balls:G.balls.length}}"""
-for lv, seeds in (('yard', (1, 2, 3, 4)), ('snow', (2, 3, 4, 15)), ('summer', (1, 2, 3, 4))):
+for lv, seeds in (('yard', (1, 2, 3, 4)), ('snow', (2, 3, 4, 15, 109, 116)), ('summer', (1, 2, 3, 4))):
     for seed in seeds:
         async def satunnaisajo(pg, lv=lv, seed=seed):
             r = await pg.evaluate(RANDOM, [lv != 'yard', seed, 8])
@@ -454,6 +454,25 @@ async def kadet_liikkuvat_ohjauksen_mukana(pg):
         (l0, r0), (l1, r1), (l2, r2) = r[n]; ok(max(map(abs, l0 + r0)) < 1e-9 and r1[1] > .03 and l1[0] < -.03 and l2[1] > .03 and r2[0] < -.03, f'{n}: kädet eivät seuraa rattia: {r[n]}')
     (l0, r0), (l1, r1), (l2, r2) = r['quad']; ok(r1[0] > r0[0] + .05 and l1[0] < l0[0] - .05 and l2[0] > l0[0] + .05 and r2[0] < r0[0] - .05, f'mönkijän kädet eivät seuraa tankoa: {r}')
 
+POCKET = """kind=>{const G=__game,M=G[kind];G.setActive(M);G.FOX.st=G.STAG.st='done';G.FOX.nextAt=G.STAG.nextAt=1e9;for(const q of G.snowMachines)if(q!==M){q.x=60;q.y=-300}if(G.tractor.rr)G.detachRear(G.tractor);G.TL.blower.x=G.TL.trailer.x=-300;for(const b of G.BAGS())b.x=-300;T.run(.1);
+ const sm=['quad','reino','murray'].includes(kind)?M.rect:[M.rect[0]+.3,M.rect[1]-.3,M.rect[2]-.25];const O=G.SNOW_OBST;let t=G.time(),n=0,cand=0;const bad=[];const dt=1/30;
+ const put=(x,y,h)=>{M.x=x;M.y=y;M.h=h;M.steer=M.speed=M.sv=0;M.wsp=M.lx=M.ly=0;M.ghost=0;M.trapF=M.trapB=null;if('swing'in M)M.swing=0};
+ const go=(o,s,x,y)=>{T.keys(o);for(let i=0;i<s/dt;i++){t+=dt;G.time(t);G.drive(M,dt,true);if(Math.hypot(M.x-x,M.y-y)>.4)return 1}return 0};
+ for(let x=G.PX0+.8;x<G.PX1;x+=1){for(let y=G.PY0+.8;y<G.PY1-.8;y+=1){if(x>G.PX0+4&&y>G.PY0+4&&y<G.PY1-4)continue;
+  for(let k=0;k<12;k++){const h=k*Math.PI/6+.07,q={x,y,h,steer:0,art:M.art,rect:sm};if(O.some(o=>o.x>-200&&G.hits(q,o)))continue;n++;put(x,y,h);if(go({up:1},1.2,x,y))continue;put(x,y,h);if(go({down:1},1.2,x,y))continue;cand++;put(x,y,h);let f=0;
+   for(let r=0;r<4&&!f;r++)for(const o of [{up:1},{down:1},{up:1,left:1},{down:1,left:1},{up:1,right:1},{down:1,right:1}])if(go(o,1.5,x,y)){f=1;break}if(!f)bad.push([+x.toFixed(2),+y.toFixed(2),+h.toFixed(2)])}}}
+ T.keys();return{n,cand,bad:bad.slice(0,20)}}"""      # kaikki mahdolliset asennot kartan reunoilla: reunapuun ja kartan rajan väliin ei saa jäädä jumiin
+for lv, kind in (('snow', 'david'), ('snow', 'tractor'), ('snow', 'quad'), ('summer', 'reino'), ('summer', 'murray')):
+    async def reunalta_paasee_irti(pg, kind=kind):
+        r = await pg.evaluate(POCKET, kind); ok(r['n'] > 3000 and not r['bad'], f'kone jää jumiin kartan reunalle: {r}')
+    reunalta_paasee_irti.__name__ = 'reunalta_paasee_irti_' + kind; TESTS.append((reunalta_paasee_irti, lv, True, {}))
+
+@test('summer')
+async def pelto_on_ruskea_eika_tien_varressa_ole_ruohosiivua(pg):
+    r = await pg.evaluate("""()=>{const G=__game,o={siivu:0};for(let a=684;a<=698;a+=.5)for(let b=6;b<=18;b+=.5)if(G.zoneAt(G.gX(b),G.gY(a))>=5&&G.zoneAt(G.gX(b-4),G.gY(a))<5&&G.zoneAt(G.gX(b+4),G.gY(a))<5)o.siivu++;
+      for(const [n,z] of [['pelto',6],['nurmi',5]]){let s=[0,0,0],k=0;for(let i=0;i<4000;i++){const c=G.hayPix(i*.1,i*.07,i,i*3,(i*.618)%1);if(z===6){s=s.map((v,j)=>v+c[j]);k++}}if(k)o[n]=s.map(v=>v/k)}return o}""")
+    ok(r['siivu'] == 0, f'ruohosiivu hiekan ja tien välissä: {r}'); ok(r['pelto'][0] > r['pelto'][1] + 8 > r['pelto'][2] + 40, f'pelto ei ole ruskea: {r}')
+
 @test('snow', frozen=False)
 async def itch_versiossa_ei_kesaa(pg):
     with open(PAGE, encoding='utf-8') as f: h = f.read()
@@ -503,7 +522,7 @@ async def main():
         b = await p.chromium.launch(executable_path=CHROME, args=ARGS)
         while queue: f, level, frozen, kw = queue.pop(0); await run_one(b, f, level, frozen)
         await b.close()
-    slow = lambda t: not re.search(r'satunnaisajo|ei_voi_ajaa|jumit|jokeen', t[0].__name__)      # pitkät ajot ensin
+    slow = lambda t: not re.search(r'satunnaisajo|ei_voi_ajaa|jumit|jokeen|reunalta', t[0].__name__)      # pitkät ajot ensin
     async with async_playwright() as p:
         frozen = sorted((t for t in todo if t[2]), key=slow); n = min(len(frozen), int(os.environ.get('TYOT') or os.cpu_count() or 1))
         await asyncio.gather(*(worker(p, frozen) for _ in range(n)))

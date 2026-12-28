@@ -135,7 +135,8 @@ const ground = document.createElement('canvas'); ground.width = GW; ground.heigh
 /* ---------- holes to fill with gravel ---------- */
 const HOLES = [];
 function holeDepth(H, x, y) {
-  const d = Math.hypot(x - H.x, y - H.y);
+  const dx = x - H.x, dy = y - H.y, d2 = dx * dx + dy * dy; if (d2 >= H.r * H.r) return 0;
+  const d = Math.sqrt(d2);
   return d < H.r ? -H.d * Math.min(1, (1 - d / H.r) * 3.2) : 0;
 }
 function makeHole(x, y, r, d, cap, road) {
