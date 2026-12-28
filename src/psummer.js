@@ -181,7 +181,30 @@ const BIRCH = [3, 14].map(seed => {
   layer(key => { for (const [x, y, c, q] of leaves) if (q === key) { g.fillStyle = ['#8fc862', '#4a8036', '#6aa548'][c]; g.fillRect(x, y, 2, 2); } });
   return done();
 });
-const summerTree = t => t.t === 'b' ? BIRCH[Math.abs(Math.floor(t.x * 3.1)) % 2] : SPRUCE_S[Math.abs(Math.floor(t.x * 13.7 + t.y * 7.3)) % 4];
+// pihlaja: harmaa haarova runko, pyöreä latvus parilehdykkäisistä lehdistä ja punaisia marjaterttuja
+const ROWAN = (() => {
+  const { g, cut, done } = rigRec(130, 200, 198, 24), R = rng(6); g.lineCap = 'round';
+  const br = (x0, y0, x1, y1, w) => { for (const [c, k, o] of [['#6d655e', 1, 0], ['#9a9189', 0.5, -0.22]]) { g.strokeStyle = c; g.lineWidth = Math.max(1.5, w * k); g.beginPath(); g.moveTo(x0 + w * o, y0); g.lineTo(x1 + w * o, y1); g.stroke(); } };
+  br(65, 194, 65, 128, 10); br(65, 130, 65, 70, 6); cut({ trunk: true });
+  const LIMB = [[65, 158, 36, 104, 6], [65, 152, 95, 100, 6], [65, 122, 44, 64, 4], [65, 118, 88, 62, 4]].map(([x0, y0, x1, y1, w]) => { br(x0, y0, x1, y1, w); return { i: cut({ x: x0, y: y0, side: Math.sign(x1 - x0), flex: 0.7 }), x: x1, y: y1 }; });
+  LIMB.push({ i: -1, x: 65, y: 46 });
+  const near = (x, y) => LIMB.reduce((b, q) => Math.hypot(q.x - x, q.y - y) < Math.hypot(b.x - x, b.y - y) ? q : b), TUFT = LIMB.flatMap(L => [-1, 1].map(side => ({ L, side, b: [], f: [], m: [] }))), tuft = (x, y) => { const L = near(x, y); return TUFT[LIMB.indexOf(L) * 2 + (x < L.x ? 0 : 1)]; };
+  const at = k => { const a = R() * 6.283, r = Math.pow(R(), 0.55) * k; return [65 + Math.cos(a) * r * 48, 80 + Math.sin(a) * r * 50]; };
+  for (let i = 0; i < 70; i++) { const [x, y] = at(0.92); tuft(x, y).b.push([x, y, 9 + R() * 6]); }
+  for (let i = 0; i < 330; i++) { const [x, y] = at(1.06); tuft(x, y).f.push([x, y, R()]); }
+  for (let i = 0, M = []; i < 400 && M.length < 17; i++) { const [x, y] = at(0.95); if (M.every(q => Math.hypot(q[0] - x, (q[1] - y) * 1.2) > 17)) { M.push([x, y]); tuft(x, y).m.push([x, y]); } }
+  const layer = f => TUFT.forEach((t, k) => { f(t); cut({ par: t.L.i, x: t.L.x, y: t.L.y, side: t.side, flex: 0.8, ph: (k * 0.618) % 1 }); });
+  layer(t => { g.fillStyle = '#2f6329'; for (const [x, y, r] of t.b) { g.beginPath(); g.ellipse(x, y + 2, r, r * 0.8, 0, 0, 6.283); g.fill(); } });
+  const frond = (x, y, u) => {                               // lehti: ruoti ja lehdykkäparit, kaartuu alaspäin ulkoreunaa kohti
+    const sd = x + (u * 97 % 1 - 0.5) * 44 < 65 ? -1 : 1, li = (65 - x) * 0.006 + (80 - y) * 0.009 + u * 0.7 - 0.2, c = li > 0.45 ? '#8cc05a' : li > 0.1 ? '#62a044' : '#437f36';
+    for (let k = 0; k < 5; k++) { const px = Math.round(x + sd * k * 2.2), py = Math.round(y + k * k * 0.3); g.fillStyle = c; g.fillRect(px, py - 2, 1, 2); g.fillRect(px, py + 1, 1, 2); g.fillStyle = '#2f6329'; g.fillRect(px, py, 2, 1); }
+    g.fillStyle = c; g.fillRect(Math.round(x + sd * 11), Math.round(y + 7), 2, 2);
+  };
+  layer(t => { t.f.sort((p, q) => q[1] - p[1]); for (const f of t.f) frond(...f); });
+  layer(t => { for (const [x, y] of t.m) rowanBerries(g, R, Math.round(x), Math.round(y)); });
+  return done();
+})();
+const summerTree = t => t.t === 'p' ? ROWAN : t.t === 'b' ? BIRCH[Math.abs(Math.floor(t.x * 3.1)) % 2] : SPRUCE_S[Math.abs(Math.floor(t.x * 13.7 + t.y * 7.3)) % 4];
 
 /* ---- kukat: laatikot terassin edessä ja kaiteessa, iso penkki Talon takana ---- */
 const FLOWER = [['#e8364a', '#ffd23f'], ['#ffd23f', '#e07b1c'], ['#ffffff', '#ffd23f'], ['#f47fc0', '#fff2a0'], ['#8a5be0', '#ffe27a'], ['#ff8a2e', '#7a3010']].map(([f, y]) => pix([

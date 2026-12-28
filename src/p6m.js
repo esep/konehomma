@@ -565,10 +565,11 @@ const TREES = [];
 {
   const R = rng(11), add = (X, Y, t, obst) => {
     const sc = 0.8 + R() * 0.45; const T = { x: X, y: Y, t, s: sc }; TREES.push(T); if (obst) SNOW_OBST.push(T.ob = { x: X, y: Y, h: 0, rect: [-0.45, 0.45, 0.45] });
-    if (t === 'b') { const H = 9 * sc; SHAD.push({ poly: [[X - 0.3, Y, 0], [X + 0.3, Y, 0], [X + 0.18, Y, H * 0.62], [X - 0.18, Y, H * 0.62]], al: 1 }); SHAD.push({ x: X, y: Y, rings: [[H * 0.5, 0.9 * sc], [H * 0.78, 1.5 * sc], [H, 0.8 * sc]], ao: false, al: 0.6 }); }
+    if (t !== 's') { const H = 9 * sc; SHAD.push({ poly: [[X - 0.3, Y, 0], [X + 0.3, Y, 0], [X + 0.18, Y, H * 0.62], [X - 0.18, Y, H * 0.62]], al: 1 }); SHAD.push({ x: X, y: Y, rings: [[H * 0.5, 0.9 * sc], [H * 0.78, 1.5 * sc], [H, 0.8 * sc]], ao: false, al: 0.6 }); }
     else { const H = 9.4 * 1.05 * sc, k = 1.05 * sc; SHAD.push({ x: X, y: Y, rings: [[0, 1.9 * k], [H * 0.3, 1.35 * k], [H * 0.62, 0.7 * k]], tip: H, ao: false }); }
   };
-  for (const [wx, wy, t] of [[485, 112, 'b'], [772, 190, 'b'], [806, 150, 'b'], ])
+  // Talon pohjoispuolella pihlaja (Esko 28.12.), Navetan itäpuolella koivut
+  for (const [wx, wy, t] of [[485, 112, 'p'], [772, 190, 'b'], [806, 150, 'b'], ])
     add(gX(wy), gY(wx), t, true);
   // kaksi koivua Talon takana lännessä (Eskon merkitsemät paikat 25.12.2026): eivät peitä kukkapenkkiä eikä ajoreittiä
   add(gX(153), gY(414), 'b', true); add(gX(182), gY(415), 'b', true);
@@ -654,19 +655,30 @@ const SPRUCE_V = (() => {                                // kuusi: ensin runko, 
 })();
 const SPRUCE_L = SPRUCE_V[0];
 const spruceFor = t => SPRUCE_V[(Math.abs(Math.floor(t.x * 13.7 + t.y * 7.3)) % 4)];
-const BARE_L = (() => {                                 // (kesäpuut: psummer.js)
-  const { g, cut, done } = rigRec(130, 200, 198, 20), R = rng(8);
+// pihlajanmarjaterttu: (x, y) = varren kiinnityskohta, marjat roikkuvat sen alla; talvella lumihattu
+function rowanBerries(g, R, x, y, snow) {
+  const row = [[-3, 3], [-5, 5], [-4, 4], [-2, 2]];
+  g.fillStyle = '#9c1a12'; row.forEach(([a, b], i) => g.fillRect(x + a, y + i * 2 + 1, b - a + 1, 2));
+  row.forEach(([a, b], i) => { for (let u = a + (i & 1); u < b; u += 2) { g.fillStyle = ['#e2351c', '#f0562a', '#cf2417'][(R() * 3) | 0]; g.fillRect(x + u, y + i * 2, 2, 2); if (R() < 0.3) { g.fillStyle = '#ffa070'; g.fillRect(x + u, y + i * 2, 1, 1); } } });
+  if (snow) { g.fillStyle = '#ffffff'; g.fillRect(x - 3, y - 2, 7, 2); g.fillRect(x - 5, y, 11, 1); g.fillStyle = '#c9d6ea'; g.fillRect(x - 4, y + 1, 9, 1); }
+}
+const leafy = t => t.t !== 's';                             // koivu 'b' tai pihlaja 'p'
+const bareTree = (seed, rowan) => {                       // paljas lehtipuu (kesäpuut: psummer.js); rowan = pihlaja: sileä harmaa runko ja lumihattuiset marjatertut oksien päissä
+  const { g, cut, done } = rigRec(130, 200, 198, 20), R = rng(seed);
   const br = (x, y, a, l, w, d, par) => {                 // par: oksa, johon tämä liittyy (undefined = runko itse)
     if (d < 0) return; const x2 = x + Math.cos(a) * l, y2 = y + Math.sin(a) * l;
-    g.strokeStyle = '#4a3f38'; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+    g.strokeStyle = rowan ? '#5d544e' : '#4a3f38'; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
     g.strokeStyle = 'rgba(244,247,255,0.8)'; g.lineWidth = Math.max(1.5, w * 0.4); g.beginPath(); g.moveTo(x - w * 0.2, y - 1); g.lineTo(x2 - w * 0.2, y2 - 1); g.stroke();
+    if (rowan && d < 1 && R() < 0.8) rowanBerries(g, R, Math.max(6, Math.min(123, Math.round(x2))), Math.round(y2) + 1, true);
     const me = par === undefined ? (cut({ trunk: true }), -1) : cut({ par, x, y, side: Math.cos(a), flex: [1.1, 0.9, 0.65, 0.4][d] });
     const n = d > 1 ? 2 : 1 + (R() < 0.6 ? 1 : 0);
     for (let i = 0; i < n; i++) br(x2, y2, a + (i ? 1 : -1) * (0.35 + R() * 0.35), l * (0.68 + R() * 0.12), Math.max(1.5, w * 0.68), d - 1, me);
   };
-  br(65, 198, -Math.PI / 2, 52, 9, 4); br(65, 150, -Math.PI / 2 - 0.8, 36, 5, 3, -1); br(65, 138, -Math.PI / 2 + 0.8, 36, 5, 3, -1);
+  if (rowan) { br(65, 198, -Math.PI / 2, 46, 9, 4); br(65, 160, -Math.PI / 2 - 0.5, 25, 6, 3, -1); br(65, 154, -Math.PI / 2 + 0.5, 25, 6, 3, -1); }
+  else { br(65, 198, -Math.PI / 2, 52, 9, 4); br(65, 150, -Math.PI / 2 - 0.8, 36, 5, 3, -1); br(65, 138, -Math.PI / 2 + 0.8, 36, 5, 3, -1); }
   return done();
-})();
+};
+const BARE_L = bareTree(8), ROWAN_W = bareTree(5, true);
 
 /* ---- the ground under the snow ---- */
 const SANDC = [176, 150, 108], SAND2 = [160, 136, 98], FLOOR = [96, 92, 88], GRASS = [82, 104, 62], GRASS2 = [70, 92, 52], FIELD = [118, 106, 74], FIELD2 = [102, 92, 64], GRAVEL = [124, 110, 92], GRAV2 = [136, 121, 100], GRAV3 = [112, 100, 86];

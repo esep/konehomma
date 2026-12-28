@@ -50,12 +50,12 @@ function treeSways(t) {
 
 /* ----- osumasta varisee: talvella lunta oksilta, kesällä vihreää silppua (lehtiä tai neulasia) ----- */
 const TBIT = [], TBC = { MAX: 600, SNOW: 170, BARE: 80, LEAF: 150, NEEDLE: 140, REST: 5 };
-const TBCOL = { s: ['#ffffff', '#f3f1ea', '#dfe7f2'], b: ['#a6e06a', '#c4ee8a', '#3f7a2c', '#7cc04a'], n: ['#5fae62', '#1d4a2e', '#8ccc74', '#2f6e40'] };
-const treeSpr = t => summer ? summerTree(t) : t.t === 'b' ? BARE_L : spruceFor(t);
+const TBCOL = { p: ['#8cc05a', '#e2351c', '#3a7430', '#6aa04a'], s: ['#ffffff', '#f3f1ea', '#dfe7f2'], b: ['#a6e06a', '#c4ee8a', '#3f7a2c', '#7cc04a'], n: ['#5fae62', '#1d4a2e', '#8ccc74', '#2f6e40'] };
+const treeSpr = t => summer ? summerTree(t) : t.t === 'b' ? BARE_L : t.t === 'p' ? ROWAN_W : spruceFor(t);
 function treeShed(t, a) {                                   // palat lähtevät oksilta sitä mukaa kun heilahdus ehtii niihin; osa lumesta jää oksille, ja heti uudelleen osuttaessa varisee vähemmän
-  const spr = treeSpr(t), r = spr.rig, ps = r.pcs.filter(p => !p.trunk), sc = t.s * (t.t === 'b' ? 1 : 1.05), birch = t.t === 'b';
+  const spr = treeSpr(t), r = spr.rig, ps = r.pcs.filter(p => !p.trunk), sc = t.s * (leafy(t) ? 1 : 1.05), birch = leafy(t);
   const left = Math.min(1, (t.left ?? 1) + (time - (t.shedT ?? time)) / 40); t.shedT = time; t.left = Math.max(0.35, left * 0.6);
-  const n = Math.round((summer ? birch ? TBC.LEAF : TBC.NEEDLE : birch ? TBC.BARE : TBC.SNOW) * a * Math.max(0.35, left)), kind = summer ? birch ? 'b' : 'n' : 's';
+  const n = Math.round((summer ? birch ? TBC.LEAF : TBC.NEEDLE : birch ? TBC.BARE : TBC.SNOW) * a * Math.max(0.35, left)), kind = summer ? birch ? t.t : 'n' : 's';
   for (let i = 0; i < n && TBIT.length < TBC.MAX; i++) {
     const p = ps[(Math.random() * ps.length) | 0], Y = p.y0 + p.h * (0.25 + Math.random() * 0.5), d = (p.x0 + p.w * (0.2 + Math.random() * 0.6) - spr.width / 2) * sc / TW, f = (Math.random() - 0.5) * 1.6;   // d = sivusiirtymä ruudulla, f = syvyyssuunta
     TBIT.push({ x: t.x - d + f, y: t.y + d + f, z: (r.yr - Y) * sc / ZH, vx: 0, vy: 0, vz: 0, w: Math.max(0, (r.yr - Y) / (r.yr - r.yt)) * TSW.UP + p.lvl * TSW.OUT + Math.random() * (summer ? 0.7 : 0.45), kind, c: (Math.random() * 4) | 0, sz: kind === 's' ? 2 + ((Math.random() * Math.random() * 4) | 0) : 1 + (Math.random() < 0.6), tk: t.x + t.y + 0.5, ph: Math.random() * 6.28, rest: 0 });
@@ -66,7 +66,7 @@ function treeFadeStep(dt) {                                 // ajettavan koneen 
   for (const t of TREES) {
     let cov = false;
     if (t.x + t.y > m.x + m.y && Math.abs(t.x - m.x) + Math.abs(t.y - m.y) < 30) {
-      const b = P([t.x, t.y, 0]), H = 200 * t.s, up = (b[1] - q[1]) / H, half = t.t === 'b' ? (up > 0.3 ? 46 : 8) : 48 * (1 - up);      // kuusi kapenee ylöspäin, koivulla latvus on rungon päällä
+      const b = P([t.x, t.y, 0]), H = 200 * t.s, up = (b[1] - q[1]) / H, half = leafy(t) ? (up > 0.3 ? 46 : 8) : 48 * (1 - up);      // kuusi kapenee ylöspäin, koivulla latvus on rungon päällä
       cov = up > 0.05 && up < 1 && Math.abs(b[0] - q[0]) < half * t.s + 12;
     }
     t.fa = approach(t.fa || 0, cov ? 1 : 0, 4 * dt);
