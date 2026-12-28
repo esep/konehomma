@@ -463,6 +463,7 @@ async def itch_versiossa_ei_kesaa(pg):
     for n, page in (('oma', h), ('itch', h.replace('<html lang="fi">', '<html lang="fi" class="itch">', 1))):
         q = await pg.context.new_page(); er = []; q.on('pageerror', lambda e: er.append(str(e)))
         await q.route('http://konehomma.test/', lambda r, _, page=page: r.fulfill(body=page, content_type='text/html; charset=utf-8')); await q.goto('http://konehomma.test/', wait_until='domcontentloaded'); await q.wait_for_function('window.__game')
+        css = await q.evaluate("(()=>{const c=document.createElement('button');c.id='card3';c.className='card c3';document.body.append(c);const d=getComputedStyle(c).display;c.remove();return d})()"); ok((css == 'none') == (n == 'itch'), f'kesäkortti vilahtaa ennen skriptiä: {n} {css}')
         n0 = await q.evaluate("[...document.querySelectorAll('.card')].map(c=>c.dataset.lv).join()"); await q.keyboard.press('3'); await q.wait_for_timeout(700); a = await q.evaluate('__game.started')
         if not a: await q.keyboard.press('ArrowRight'); await q.keyboard.press('Enter'); await q.wait_for_function('__game.started')
         o[n] = [n0, a, await q.evaluate('__game.summer'), er]; await q.close()

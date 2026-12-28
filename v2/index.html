@@ -57,6 +57,7 @@ body.touch .hint{display:none}
 body.snowmode .routebar{display:flex}
 @media (max-width:560px){.routebar{top:calc(12px + var(--m) + 18px);left:max(12px,env(safe-area-inset-left,0px));transform:none;width:38vw}}
 body.davidmode .routebar,body.summer .routebar{display:none}
+html.itch #card3{display:none}
 body.touch.summer:not(.exc) .pad.sw{display:none}
 body.quadmode:not(.quadact) #act{visibility:hidden}body.touch.snowmode.quadmode .pad.sw{display:none}
 .routebar i{display:block;height:100%;width:0;background:#38c850;box-shadow:inset 0 -5px 0 rgba(0,0,0,.18),inset 0 5px 0 rgba(255,255,255,.25);transition:width .25s linear}
@@ -160,7 +161,7 @@ body.touch #musbtn.on{background:#5fd068;transform:translateY(4px);box-shadow:in
   </div>
   <div class="routebar" id="routebar" role="img" aria-label="Reittiä jäljellä"><i id="routefill"></i></div>
   <div class="hint" id="hint"></div>
-  <div class="ver">v2.92 · 28.12.2026</div>
+  <div class="ver">v2.92.1 · 28.12.2026</div>
   <button class="reset fsb" id="fsbtn" aria-label="Koko näyttö" hidden><svg viewBox="0 0 10 10"><path id="fsicon" d="M1 1H4V2.2H2.2V4H1ZM6 1H9V4H7.8V2.2H6ZM1 6H2.2V7.8H4V9H1ZM7.8 6H9V9H6V7.8H7.8Z"/></svg></button>
   <div class="ptime" id="ptime" hidden>Peliaika 00:00</div>
   <button class="reset" id="musbtn" aria-label="Musiikki" aria-pressed="false"><svg viewBox="0 0 10 10"><path d="M3 1L9 0V7A1.6 1.4 0 1 1 7.8 5.7V2.6L4.2 3.2V8.2A1.6 1.4 0 1 1 3 6.9Z"/></svg><i class="mk">M</i></button>
