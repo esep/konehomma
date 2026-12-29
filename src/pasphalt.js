@@ -193,11 +193,12 @@ function buildPaver(parts) {
   // telaketjut: hammaslaput liikkuvat, sivussa turkoosit rullat
   for (const sg of [1, -1]) {
     const n = Dv(0, sg, 0), roll = V.roll * V.R + sg * V.spin * 0.75;
-    box(-1.2, 0.95, ...sv(0.56, 0.98, sg), 0.02, 0.46, COL.TIRE, -0.3);
+    box(-1.2, 0.95, ...sv(0.56, 0.98, sg), 0.02, 0.46, COL.TIRE, -0.3); const t0 = parts.length, tk = parts[t0 - 1].k; parts[t0 - 1].trk = sg; parts[t0 - 1].side = true;
     const ph = ((roll % 0.24) + 0.24) % 0.24;
     for (let i = 0; i < 9; i++) { const u = -1.2 + i * 0.24 + ph; if (u < 0.9) { box(u, u + 0.1, ...sv(0.55, 1.0, sg), 0.46, 0.49, COL.TIRE2, -0.28); box(u, u + 0.1, ...sv(0.98, 1.0, sg), 0.02, 0.1, COL.TIRE2, -0.27); } }
     const disc = (u, w, r, col, b) => { const pts = []; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 - roll / 0.2; pts.push(W(u + Math.cos(a) * r, sg * 1.0, w + Math.sin(a) * r)); } plate(pts, col, b, n); };
     for (const [u, r] of [[-0.95, 0.19], [-0.55, 0.13], [-0.22, 0.13], [0.11, 0.13], [0.44, 0.13], [0.74, 0.15]]) { disc(u, 0.25, r, C.TEAL, -0.1); disc(u, 0.25, r * 0.45, COL.DK2, -0.08); }
+    for (let i = t0; i < parts.length; i++) { parts[i].k = tk + 0.02 + (i - t0) * 0.001; parts[i].trk = sg; }      // aina telaketjun kyljen päälle: muuten kauimmaiset pyörät jäivät vinosta kulmasta mustan alle (Esko 29.12.)
   }
   box(-1.15, 0.5, -0.56, 0.56, 0.34, 0.98, C.PK);                 // runko
   for (const sg of [1, -1]) { box(-0.95, 0.42, ...sv(0.56, 0.96, sg), 0.52, 0.9, C.PK, 0.05); for (let i = 0; i < 4; i++) box(-0.3 + i * 0.15, -0.23 + i * 0.15, ...sv(0.96, 0.975, sg), 0.6, 0.82, C.PKD, 0.08); }

@@ -89,6 +89,11 @@ async def kuuman_kulma_ei_jumita(pg):
     ok(all(v[0] > 29 and v[1] > 2 and v[2] == 0 and v[3] > 2 for v in r), f'kone jumittuu kuuman reunaan: {r}')
 
 @test('yard')
+async def telaketjun_pyorat_nakyvat_joka_kulmasta(pg):
+    r = await pg.evaluate("""()=>{const G=__game,V=G.paver,bad=[];G.setActive(V);T.run(3);G.render();for(let i=0;i<72;i++){V.h=i*Math.PI/36+.01;const p=[];G.buildPaver(p);p.sort((a,b)=>a.k-b.k);for(const sg of [1,-1]){const t=p.filter(q=>q.trk===sg),near=Math.cos(V.h)*sg-Math.sin(V.h)*sg>0.01,box=t.findIndex(q=>q.side),d=t.filter(q=>q.polys.length===1&&q.polys[0].pts.length===10).length;if(box!==0||near&&d!==12)bad.push([i,sg,box,d])}}return bad}""")
+    ok(not r, f'telaketjun pyöriä puuttuu: {r[:6]}')
+
+@test('yard')
 async def lampovareily_piirtyy(pg):
     r = await pg.evaluate("""()=>{const G=__game,V=G.paver;G.setActive(V);T.keys({up:1});T.run(5);T.keys();G.render();T.run(.5);const gl=document.getElementById('cv').getContext('webgl'),px=()=>{G.render();G.ctx.glFlush();const b=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,b);return b},h=G.ctx.heat;const a=px();G.ctx.heat=()=>{};const b=px();G.ctx.heat=h;let n=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i])n++;return[n,gl.getError()]}""")
     ok(r[0] > 1500 and r[1] == 0, f'lämpöväreily puuttuu: {r}')
