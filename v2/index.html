@@ -165,7 +165,7 @@ body.touch #musbtn.on{background:#5fd068;transform:translateY(4px);box-shadow:in
   </div>
   <div class="routebar" id="routebar" role="img" aria-label="Reittiä jäljellä"><i id="routefill"></i></div>
   <div class="hint" id="hint"></div>
-  <div class="ver">v2.102 · 28.12.2026</div>
+  <div class="ver">v2.103 · 29.12.2026</div>
   <button class="reset fsb" id="fsbtn" aria-label="Koko näyttö" hidden><svg viewBox="0 0 10 10"><path id="fsicon" d="M1 1H4V2.2H2.2V4H1ZM6 1H9V4H7.8V2.2H6ZM1 6H2.2V7.8H4V9H1ZM7.8 6H9V9H6V7.8H7.8Z"/></svg></button>
   <div class="ptime" id="ptime" hidden>Peliaika 00:00</div>
   <button class="reset" id="musbtn" aria-label="Musiikki" aria-pressed="false"><svg viewBox="0 0 10 10"><path d="M3 1L9 0V7A1.6 1.4 0 1 1 7.8 5.7V2.6L4.2 3.2V8.2A1.6 1.4 0 1 1 3 6.9Z"/></svg><i class="mk">M</i></button>
@@ -1161,7 +1161,8 @@ function overlap(a, b) {
 /* Tietyön törmäykset: kone liukuu esteen reunaa pitkin; jos se on tukossa eteen ja taakse, sille avataan tie */
 function yardCollide(m, prev, dt) {
   const hit = (x, y, h, steer) => { const q = { x, y, h, steer, rect: m.rect, art: m.art }; for (const o of [CR, ...PLANT_OBS, ...machines, ...HOLES]) if (o !== m && !o.done && !(m.ghost > 0 && !o.fixed) && hits(q, o)) return o; return null; };
-  if (m.ghost > 0) { ghostStep(m, dt); if (m.ghost <= 0) { m.ghost = 0; if (hit(m.x, m.y, m.h, m.steer)) m.ghost = 0.1; } }     // läpiajo loppuu vasta kun kone on irti
+  if (!(m.ghost > 0)) hotStop(m, prev, dt);                 // renkaalliset koneet pysähtyvät ennen kuumaa asfalttia (pasphalt.js)
+  if (m.ghost > 0) { ghostStep(m, dt); if (m.ghost <= 0) { m.ghost = 0; if (hit(m.x, m.y, m.h, m.steer) || hotUnder(m, [m.x, m.y, m.h, m.steer])) m.ghost = 0.1; } }     // läpiajo loppuu vasta kun kone on irti
   const o = hit(m.x, m.y, m.h, m.steer); if (!o) return;
   const [px, py, ph, ps] = prev, { x, y, h, steer } = m, loud = m === active && !HOLES.includes(o);          // montun reuna ei kolahda
   for (const t of [[x, py, h, steer], [px, y, h, steer], [x, py, ph, ps], [px, y, ph, ps]]) if (!hit(...t) && Math.hypot(t[0] - px, t[1] - py) > Math.abs(m.speed) * dt * 0.25) {
@@ -2349,8 +2350,8 @@ function drawPointer(m) {
 /* ================= ASFALTTI (Tietyö): asfaltinlevitin, jyrä ja asfalttiasema ================= */
 // Levitin (kone 4) levittää hiekalle kuumaa asfalttia ajaessaan, kun perälevy on alhaalla ja suppilossa on massaa. Jyrä (kone 5) tiivistää sen tummaksi ja sileäksi.
 // Kuorma-auto ajaa aseman läpi: vanha kuorma häviää ja lava täyttyy asfaltilla. Kippaus levittimen keulan kohdalla täyttää suppilon, muualla asfaltti läjähtää maahan.
-const ASPH = { CAP: 130, AREA: 55.2, RAD: 0.13, W: 1.15, STEAM: 13, HEAT: 0.75 };      // CAP = kokkareita kuormassa, AREA = maailman neliöitä yhdellä kuormalla (n. 24 yksikköä tietä), W = perälevyn puolileveys
-const START_P = { x: 15 + YS, y: 9.4 + YS, h: 0 }, START_R5 = { x: 10.4 + YS, y: 9.4 + YS, h: 0 };
+const ASPH = { CAP: 130, AREA: 66.2, RAD: 0.13, W: 1.15, STEAM: 13, HEAT: 0.75 };      // CAP = kokkareita kuormassa, AREA = maailman neliöitä yhdellä kuormalla (n. 29 yksikköä tietä), W = perälevyn puolileveys
+const START_P = { x: 65.5, y: 32, h: Math.PI / 2 }, START_R5 = { x: 68.8, y: 32, h: Math.PI / 2 };      // aseman vieressä: kone ja asema näkyvät yhtä aikaa (Esko 29.12.)
 const PAVC = { PK: [222, 58, 92], PK2: [242, 134, 156], PKD: [160, 36, 64], TEAL: [66, 132, 130], DRUM: [58, 58, 64], DRUM2: [72, 72, 79], OR: [244, 150, 36], YEL: [246, 190, 34], VEST: [240, 120, 34], HI: [236, 236, 170], PANT: [52, 74, 116], SKIN: [232, 184, 152], SILO: [206, 208, 206], SILO2: [182, 185, 185], GREEN: [30, 96, 70] };
 
 /* ----- maa: asfaltti piirretään jälkikerrokseen (tracks), tila AS: 0 hiekka, 1 kuuma, 2 jyrätty ----- */
@@ -2387,6 +2388,37 @@ function asphPaint(x, y, h, u0, u1, vm, to, test) {
 }
 function asphBlob(x, y) {                                    // kokkare putosi maahan: pieni kuuma läikkä
   const r = 0.24 + Math.random() * 0.12; if (asphPaint(x, y, 0, -r, r, r, 1, (u, v, n) => Math.hypot(u, v) < r * (0.8 + 0.2 * n))) puff(x, y, 0.15, 0, 0, 0.6, 3, 1.2, 0.3, 6, 0, 10);      // höyryä vain uudesta läikästä
+}
+
+/* ----- kuuma asfaltti pysäyttää renkaalliset koneet (Esko 29.12.): vain levitin ja jyrä ajavat jyräämättömän päälle ----- */
+const HOTM = 0.12;                                           // väli, joka jää koneen ja kuuman asfaltin väliin
+function isHot(x, y) {                                       // yksittäiset jyräämättä jääneet pikselit ja kapeat riekaleet eivät pysäytä
+  if (asphAt(x, y) !== 1) return false; let n = 0; for (const [a, b] of [[0.17, 0], [-0.17, 0], [0, 0.17], [0, -0.17]]) if (asphAt(x + a, y + b) === 1) n++; return n >= 3;
+}
+/* side: 1 = keula, -1 = perä, 0 = koko reuna, 2 = koko ala; pose = [x, y, h, steer], g = lisäväli */
+function hotTouch(m, pose, side, g) {
+  const Q = bodiesOf({ art: m.art, rect: m.rect, x: pose[0], y: pose[1], h: pose[2], steer: pose[3] });
+  for (let i = 0; i < Q.length; i++) {
+    if (side === 1 && i < Q.length - 1 || side === -1 && i > 0) continue;
+    const q = Q[i], c = Math.cos(q.h), s = Math.sin(q.h), u0 = q.rect[0] - g, u1 = q.rect[1] + g, vm = q.rect[2] + (side === 2 ? 0 : 0.05), at = (u, v) => isHot(q.x + u * c - v * s, q.y + u * s + v * c);
+    const nu = Math.ceil((u1 - u0) / 0.4), ns = Math.ceil(2 * vm / 0.35);
+    for (let j = 0; j <= ns; j++) {
+      const v = -vm + 2 * vm * j / ns; if (side === 1) { if (at(u1, v)) return true; continue; } if (side === -1) { if (at(u0, v)) return true; continue; }
+      const full = side === 2 || j === 0 || j === ns; for (let k = 0; k <= nu; k += full ? 1 : nu) if (at(u0 + (u1 - u0) * k / nu, v)) return true;
+    }
+  }
+  return false;
+}
+const hotUnder = (m, pose) => !m.tracked && m !== roller && hotTouch(m, pose, 2, 0);
+function hotStop(m, prev, dt) {
+  if (m.tracked || m === roller || m.x === prev[0] && m.y === prev[1] && m.h === prev[2] && m.steer === prev[3]) return;
+  const d = m.speed < 0 ? -1 : 1, now = [m.x, m.y, m.h, m.steer], turn = m.art && d > 0 ? m.h + m.steer : m.h, ahead = r => [m.x + Math.cos(turn) * r * d, m.y + Math.sin(turn) * r * d, m.h, m.steer];
+  const over = hotTouch(m, prev, 2, 0);                      // jo kuuman päällä (esim. oma kuorma kipattiin alle): pois pääsee siihen suuntaan, jossa on kylmää
+  const stop = p => over ? hotTouch(m, p, d, HOTM) && !hotTouch(m, p, -d, HOTM) : hotTouch(m, p, 0, HOTM);
+  if (!stop(now)) { for (const r of [0.15, 0.35, 0.6, 0.9]) if (hotTouch(m, ahead(r), d, HOTM)) { if (!over) m.speed = d * Math.min(Math.abs(m.speed), Math.sqrt(9 * r)); break; } return; }      // jarruttaa pehmeästi, ei kolahda
+  const s = m.speed * dt, t = [prev[0] + Math.cos(prev[2]) * s, prev[1] + Math.sin(prev[2]) * s, prev[2], prev[3]];
+  if (!m.art && Math.abs(s) > 1e-5 && !stop(t)) { [m.x, m.y, m.h, m.steer] = t; return; }      // kulma ottaisi kiinni: suoraan pääsee
+  [m.x, m.y, m.h, m.steer] = prev; m.speed = 0; m.sv = 0; trapped(m);
 }
 
 /* ----- vaiheet ----- */
@@ -7374,7 +7406,7 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { paver, roller, PLANT, PLANT_OBS, ASPH, asphAt, hotN, bedAsph, pourTarget, asphFree, hotList: () => hotL, gpr, SCW, trimRings, trimMap, TRIM, trimQ, trimP, dustP, BUSHES, BUSHW, grassAt, BED, SUM_OBST, PILES, hayPix, drive, hits, SNOW_OBST, PX0, PX1, PY0, wheelHand, barHand, zoneAt, BLOOMS, TOMATO, CUCUMB, tikat, TBIT, MSY, PY1, roadE, mikRoad, TSW, treeKick, treeBend, treeSways, summerTree, spruceFor, BARE_L, ROWAN, ROWAN_W, treeSpr, time: v => v === undefined ? time : (time = v), get ctx() { return ctx; }, winterShadows, SKC, snowCut, bankParts, behindHouse, inBld, insectFree, SPK, snowPacked, spk: () => spkN, snowDepth, snowAdd, WS, WMASK, WALLS: () => HB, snowSum: () => { let s = 0; for (let i = 0; i < snH.length; i++) s += snH[i]; return s; }, mow: (x, y) => { const [a, b] = gpr(x, y), k = Math.round(b) * SCW + Math.round(a); return [mowM[k], ...groundD.data.slice(k * 4, k * 4 + 3)]; }, MUS, musicToggle, engMuffle: () => engLP && [engLP.frequency.value, engDuck.gain.value], engine: () => curEng && { id: curEng.id, rate: curEng.rate, playing: curEng.now ? curEng.now.s.playbackRate.value : 0 }, SWIFTS, SWSND, murray, BANG, HORN, INSECTS, bumpReq: () => bumpReq, reino, CHIM, SOIL, BERRY, MULTA, PILES, get summer() { return summer; }, update, render, hits, reset, resetSnow, SF, BALL_MAX, audioState: () => AC && AC.state, get active() { return active; }, get started() { return started; }, get scene() { return scene; }, machines, dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, quad, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, get rocks() { return rocks; }, get balls() { return balls; }, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
+window.__game = { paver, roller, hotUnder, isHot, PLANT, PLANT_OBS, ASPH, asphAt, hotN, bedAsph, pourTarget, asphFree, hotList: () => hotL, gpr, SCW, trimRings, trimMap, TRIM, trimQ, trimP, dustP, BUSHES, BUSHW, grassAt, BED, SUM_OBST, PILES, hayPix, drive, hits, SNOW_OBST, PX0, PX1, PY0, wheelHand, barHand, zoneAt, BLOOMS, TOMATO, CUCUMB, tikat, TBIT, MSY, PY1, roadE, mikRoad, TSW, treeKick, treeBend, treeSways, summerTree, spruceFor, BARE_L, ROWAN, ROWAN_W, treeSpr, time: v => v === undefined ? time : (time = v), get ctx() { return ctx; }, winterShadows, SKC, snowCut, bankParts, behindHouse, inBld, insectFree, SPK, snowPacked, spk: () => spkN, snowDepth, snowAdd, WS, WMASK, WALLS: () => HB, snowSum: () => { let s = 0; for (let i = 0; i < snH.length; i++) s += snH[i]; return s; }, mow: (x, y) => { const [a, b] = gpr(x, y), k = Math.round(b) * SCW + Math.round(a); return [mowM[k], ...groundD.data.slice(k * 4, k * 4 + 3)]; }, MUS, musicToggle, engMuffle: () => engLP && [engLP.frequency.value, engDuck.gain.value], engine: () => curEng && { id: curEng.id, rate: curEng.rate, playing: curEng.now ? curEng.now.s.playbackRate.value : 0 }, SWIFTS, SWSND, murray, BANG, HORN, INSECTS, bumpReq: () => bumpReq, reino, CHIM, SOIL, BERRY, MULTA, PILES, get summer() { return summer; }, update, render, hits, reset, resetSnow, SF, BALL_MAX, audioState: () => AC && AC.state, get active() { return active; }, get started() { return started; }, get scene() { return scene; }, machines, dropPred, dragOn: () => dragHold > 0, crusherState: () => [!!AC, !!TB.murskain, !!TS.crusher, TS.crusher ? +TS.crusher.g.gain.value.toFixed(3) : 0], dustList: () => dustP, smokeList: () => smoke, crushRock, snowMachines, HOLES, ROADHOLES, excGeo, EXP, snowAt, quad, TL, AH, ringInfo, cycle, actPress, actRelease, tractorTap, machineTap, detachRear, swapRear, hitchPt, rearRef, rd, bucketMouth, GLH, riverV: () => riverV, rsnd: () => [!!AC, !!TB.joki, AC && AC.state, Object.keys(TB)], DOORS, flakes, bankN: () => bankN, david, BAGS: () => BAGS, craneTip, DSLOT, setActive, zoom: z => { ZOOM = z; resize(); }, bumpN: () => bumpN, toolLog: () => Object.keys(TS).filter(k => TS[k]), bump, RT, FOX, FOXPR, foxStep, STAG, STAGPR, stagStep, stagVisit, P, get IW() { return IW; }, get IH() { return IH; }, stagFree, foxFree, HB, TREES, SNOW_OBST, setScene, keys, tractor, loader, truck, exc, CR, get rocks() { return rocks; }, get balls() { return balls; }, action, gX, gY, startLevel: lv => startLevel(lv), snd: () => ({ loaded: Object.keys(SB), exc: Object.keys(EXB), st: curEng && curEng.st, eng: curEng && curEng.id, wind: !!wSrc, wl: wGain && wGain.gain.value, tg: tGain && tGain.gain.value, ac: AC && AC.state }) };
 })();
 
 </script></body></html>

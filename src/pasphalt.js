@@ -1,8 +1,8 @@
 /* ================= ASFALTTI (Tietyö): asfaltinlevitin, jyrä ja asfalttiasema ================= */
 // Levitin (kone 4) levittää hiekalle kuumaa asfalttia ajaessaan, kun perälevy on alhaalla ja suppilossa on massaa. Jyrä (kone 5) tiivistää sen tummaksi ja sileäksi.
 // Kuorma-auto ajaa aseman läpi: vanha kuorma häviää ja lava täyttyy asfaltilla. Kippaus levittimen keulan kohdalla täyttää suppilon, muualla asfaltti läjähtää maahan.
-const ASPH = { CAP: 130, AREA: 55.2, RAD: 0.13, W: 1.15, STEAM: 13, HEAT: 0.75 };      // CAP = kokkareita kuormassa, AREA = maailman neliöitä yhdellä kuormalla (n. 24 yksikköä tietä), W = perälevyn puolileveys
-const START_P = { x: 15 + YS, y: 9.4 + YS, h: 0 }, START_R5 = { x: 10.4 + YS, y: 9.4 + YS, h: 0 };
+const ASPH = { CAP: 130, AREA: 66.2, RAD: 0.13, W: 1.15, STEAM: 13, HEAT: 0.75 };      // CAP = kokkareita kuormassa, AREA = maailman neliöitä yhdellä kuormalla (n. 29 yksikköä tietä), W = perälevyn puolileveys
+const START_P = { x: 65.5, y: 32, h: Math.PI / 2 }, START_R5 = { x: 68.8, y: 32, h: Math.PI / 2 };      // aseman vieressä: kone ja asema näkyvät yhtä aikaa (Esko 29.12.)
 const PAVC = { PK: [222, 58, 92], PK2: [242, 134, 156], PKD: [160, 36, 64], TEAL: [66, 132, 130], DRUM: [58, 58, 64], DRUM2: [72, 72, 79], OR: [244, 150, 36], YEL: [246, 190, 34], VEST: [240, 120, 34], HI: [236, 236, 170], PANT: [52, 74, 116], SKIN: [232, 184, 152], SILO: [206, 208, 206], SILO2: [182, 185, 185], GREEN: [30, 96, 70] };
 
 /* ----- maa: asfaltti piirretään jälkikerrokseen (tracks), tila AS: 0 hiekka, 1 kuuma, 2 jyrätty ----- */
@@ -39,6 +39,37 @@ function asphPaint(x, y, h, u0, u1, vm, to, test) {
 }
 function asphBlob(x, y) {                                    // kokkare putosi maahan: pieni kuuma läikkä
   const r = 0.24 + Math.random() * 0.12; if (asphPaint(x, y, 0, -r, r, r, 1, (u, v, n) => Math.hypot(u, v) < r * (0.8 + 0.2 * n))) puff(x, y, 0.15, 0, 0, 0.6, 3, 1.2, 0.3, 6, 0, 10);      // höyryä vain uudesta läikästä
+}
+
+/* ----- kuuma asfaltti pysäyttää renkaalliset koneet (Esko 29.12.): vain levitin ja jyrä ajavat jyräämättömän päälle ----- */
+const HOTM = 0.12;                                           // väli, joka jää koneen ja kuuman asfaltin väliin
+function isHot(x, y) {                                       // yksittäiset jyräämättä jääneet pikselit ja kapeat riekaleet eivät pysäytä
+  if (asphAt(x, y) !== 1) return false; let n = 0; for (const [a, b] of [[0.17, 0], [-0.17, 0], [0, 0.17], [0, -0.17]]) if (asphAt(x + a, y + b) === 1) n++; return n >= 3;
+}
+/* side: 1 = keula, -1 = perä, 0 = koko reuna, 2 = koko ala; pose = [x, y, h, steer], g = lisäväli */
+function hotTouch(m, pose, side, g) {
+  const Q = bodiesOf({ art: m.art, rect: m.rect, x: pose[0], y: pose[1], h: pose[2], steer: pose[3] });
+  for (let i = 0; i < Q.length; i++) {
+    if (side === 1 && i < Q.length - 1 || side === -1 && i > 0) continue;
+    const q = Q[i], c = Math.cos(q.h), s = Math.sin(q.h), u0 = q.rect[0] - g, u1 = q.rect[1] + g, vm = q.rect[2] + (side === 2 ? 0 : 0.05), at = (u, v) => isHot(q.x + u * c - v * s, q.y + u * s + v * c);
+    const nu = Math.ceil((u1 - u0) / 0.4), ns = Math.ceil(2 * vm / 0.35);
+    for (let j = 0; j <= ns; j++) {
+      const v = -vm + 2 * vm * j / ns; if (side === 1) { if (at(u1, v)) return true; continue; } if (side === -1) { if (at(u0, v)) return true; continue; }
+      const full = side === 2 || j === 0 || j === ns; for (let k = 0; k <= nu; k += full ? 1 : nu) if (at(u0 + (u1 - u0) * k / nu, v)) return true;
+    }
+  }
+  return false;
+}
+const hotUnder = (m, pose) => !m.tracked && m !== roller && hotTouch(m, pose, 2, 0);
+function hotStop(m, prev, dt) {
+  if (m.tracked || m === roller || m.x === prev[0] && m.y === prev[1] && m.h === prev[2] && m.steer === prev[3]) return;
+  const d = m.speed < 0 ? -1 : 1, now = [m.x, m.y, m.h, m.steer], turn = m.art && d > 0 ? m.h + m.steer : m.h, ahead = r => [m.x + Math.cos(turn) * r * d, m.y + Math.sin(turn) * r * d, m.h, m.steer];
+  const over = hotTouch(m, prev, 2, 0);                      // jo kuuman päällä (esim. oma kuorma kipattiin alle): pois pääsee siihen suuntaan, jossa on kylmää
+  const stop = p => over ? hotTouch(m, p, d, HOTM) && !hotTouch(m, p, -d, HOTM) : hotTouch(m, p, 0, HOTM);
+  if (!stop(now)) { for (const r of [0.15, 0.35, 0.6, 0.9]) if (hotTouch(m, ahead(r), d, HOTM)) { if (!over) m.speed = d * Math.min(Math.abs(m.speed), Math.sqrt(9 * r)); break; } return; }      // jarruttaa pehmeästi, ei kolahda
+  const s = m.speed * dt, t = [prev[0] + Math.cos(prev[2]) * s, prev[1] + Math.sin(prev[2]) * s, prev[2], prev[3]];
+  if (!m.art && Math.abs(s) > 1e-5 && !stop(t)) { [m.x, m.y, m.h, m.steer] = t; return; }      // kulma ottaisi kiinni: suoraan pääsee
+  [m.x, m.y, m.h, m.steer] = prev; m.speed = 0; m.sv = 0; trapped(m);
 }
 
 /* ----- vaiheet ----- */

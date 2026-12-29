@@ -202,7 +202,8 @@ function overlap(a, b) {
 /* Tietyön törmäykset: kone liukuu esteen reunaa pitkin; jos se on tukossa eteen ja taakse, sille avataan tie */
 function yardCollide(m, prev, dt) {
   const hit = (x, y, h, steer) => { const q = { x, y, h, steer, rect: m.rect, art: m.art }; for (const o of [CR, ...PLANT_OBS, ...machines, ...HOLES]) if (o !== m && !o.done && !(m.ghost > 0 && !o.fixed) && hits(q, o)) return o; return null; };
-  if (m.ghost > 0) { ghostStep(m, dt); if (m.ghost <= 0) { m.ghost = 0; if (hit(m.x, m.y, m.h, m.steer)) m.ghost = 0.1; } }     // läpiajo loppuu vasta kun kone on irti
+  if (!(m.ghost > 0)) hotStop(m, prev, dt);                 // renkaalliset koneet pysähtyvät ennen kuumaa asfalttia (pasphalt.js)
+  if (m.ghost > 0) { ghostStep(m, dt); if (m.ghost <= 0) { m.ghost = 0; if (hit(m.x, m.y, m.h, m.steer) || hotUnder(m, [m.x, m.y, m.h, m.steer])) m.ghost = 0.1; } }     // läpiajo loppuu vasta kun kone on irti
   const o = hit(m.x, m.y, m.h, m.steer); if (!o) return;
   const [px, py, ph, ps] = prev, { x, y, h, steer } = m, loud = m === active && !HOLES.includes(o);          // montun reuna ei kolahda
   for (const t of [[x, py, h, steer], [px, y, h, steer], [x, py, ph, ps], [px, y, ph, ps]]) if (!hit(...t) && Math.hypot(t[0] - px, t[1] - py) > Math.abs(m.speed) * dt * 0.25) {

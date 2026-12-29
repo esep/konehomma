@@ -38,15 +38,15 @@ async def kaivuri_ei_kaiva_maata(pg):
 # ---- asfaltti (Tietyö) ----
 @test('yard')
 async def asfaltinlevitin_levittaa_ja_kaantyy_paikallaan(pg):
-    r = await pg.evaluate("""()=>{const G=__game,V=G.paver,o={},sum=()=>G.hotN.reduce((a,b)=>a+b,0);G.setActive(V);const x=V.x,y=V.y;T.keys({left:1});T.run(1.5);T.keys();T.run(.5);o.k=[V.h,Math.hypot(V.x-x,V.y-y)];T.keys({right:1});T.run(3);T.keys();T.run(.5);o.oik=V.h;o.paikallaan=sum();
-      V.h=0;T.keys({up:1});T.run(6);T.keys();T.run(.5);o.ala=sum();o.load=V.load;o.jalki=G.asphAt(V.x-3,V.y);const n=sum();G.actPress();G.actRelease();T.run(.5);T.keys({up:1});T.run(2);T.keys();T.run(.5);o.ylos=sum()-n;G.actPress();G.actRelease();
+    r = await pg.evaluate("""()=>{const G=__game,V=G.paver,o={},sum=()=>G.hotN.reduce((a,b)=>a+b,0);G.setActive(V);V.h=0;const x=V.x,y=V.y;T.keys({left:1});T.run(1.5);T.keys();T.run(.5);o.k=[V.h,Math.hypot(V.x-x,V.y-y)];T.keys({right:1});T.run(3);T.keys();T.run(.5);o.oik=V.h;o.paikallaan=sum();
+      V.x=27;V.y=21.4;V.h=0;T.keys({up:1});T.run(6);T.keys();T.run(.5);o.ala=sum();o.load=V.load;o.jalki=G.asphAt(V.x-3,V.y);const n=sum();G.actPress();G.actRelease();T.run(.5);T.keys({up:1});T.run(2);T.keys();T.run(.5);o.ylos=sum()-n;G.actPress();G.actRelease();
       V.load=.03;V.x=27;V.y=24.5;V.h=0;T.run(.5);T.keys({up:1});T.run(5);T.keys();o.tyhja=V.load;let bad=0;for(let a=0;a<84;a+=.25)for(let b=0;b<84;b+=.25)if(G.asphAt(a,b)&&!G.asphFree(a+.01,b+.01)&&!G.asphFree(a-.05,b)&&!G.asphFree(a+.05,b)&&!G.asphFree(a,b-.05)&&!G.asphFree(a,b+.05))bad++;o.bad=bad;G.render();G.reset();o.nolla=[sum(),V.load,G.asphAt(32,21.4)];return o}""")
     ok(r['k'][0] > 0.9 and r['k'][1] < 0.01 and r['oik'] < -0.9 and r['paikallaan'] == 0, f'levitin ei pyöri paikallaan: {r}')
     ok(r['ala'] > 5000 and r['load'] < 0.75 and r['jalki'] == 1 and r['ylos'] == 0, f'levitys väärin: {r}'); ok(r['tyhja'] == 0 and r['bad'] == 0 and r['nolla'] == [0, 1, 0], f'tyhjä, rajat tai nollaus väärin: {r}')
 
 @test('yard')
 async def jyra_tiivistaa_kuuman_asfaltin(pg):
-    r = await pg.evaluate("""()=>{const G=__game,V=G.paver,R=G.roller,sum=()=>G.hotN.reduce((a,b)=>a+b,0);G.setActive(V);T.keys({up:1});T.run(8);T.keys();T.run(.5);G.render();T.run(1);const o={a:sum(),h0:G.hotList().length};G.setActive(R);G.render();o.nappi=getComputedStyle(document.getElementById('act')).visibility;T.keys({up:1});T.run(5);T.keys();T.run(.5);o.b=sum();o.t=G.asphAt(R.x-2.5,R.y);G.render();return o}""")
+    r = await pg.evaluate("""()=>{const G=__game,V=G.paver,R=G.roller,sum=()=>G.hotN.reduce((a,b)=>a+b,0);V.x=27;V.y=R.y=21.4;R.x=22.4;V.h=R.h=0;G.setActive(V);T.keys({up:1});T.run(8);T.keys();T.run(.5);G.render();T.run(1);const o={a:sum(),h0:G.hotList().length};G.setActive(R);G.render();o.nappi=getComputedStyle(document.getElementById('act')).visibility;T.keys({up:1});T.run(5);T.keys();T.run(.5);o.b=sum();o.t=G.asphAt(R.x-2.5,R.y);G.render();return o}""")
     ok(r['a'] > 8000 and r['b'] < r['a'] * 0.55 and r['t'] == 2 and r['h0'] > 5 and r['nappi'] == 'hidden', f'jyrä ei tiivistä: {r}')
 
 @test('yard')
@@ -66,6 +66,19 @@ async def tyomaa_on_iso_ja_kadet_liikkuvat(pg):
     r = await pg.evaluate("""()=>{const G=__game,o={};G.setActive(G.truck);const s=[];for(const [x,y,h] of [[12,42,Math.PI],[72,42,0],[42,12,-Math.PI/2],[42,72,Math.PI/2]]){const T0=G.truck;T0.x=x;T0.y=y;T0.h=h;T0.speed=0;T0.steer=0;s.push(G.asphFree(x,y));T.keys({up:1});T.run(8);T.keys();T.run(.3);s.push([T0.x,T0.y])}o.s=s;
       o.k=[G.paver,G.roller].map(m=>{G.setActive(m);G.render();const q=v=>{m.steer=v;return[G.wheelHand(m,1),G.wheelHand(m,-1)]},r=[q(.3),q(-.3)];m.steer=0;return r});G.render();return o}""")
     s = r['s']; ok(all(s[0::2]) and s[1][0] < 4 and s[3][0] > 80 and s[5][1] < 4 and s[7][1] > 80, f'työmaa ei ole iso: {r}')
+
+@test('yard')
+async def levitin_alkaa_aseman_vieresta(pg):
+    r = await pg.evaluate("""()=>{const G=__game,V=G.paver,Q=G.PLANT,R=G.roller,y=V.y,o={d:Math.hypot(V.x-Q.x,V.y-Q.y),j:Math.hypot(V.x-R.x,V.y-R.y)};G.setActive(V);T.keys({up:1});T.run(25);T.keys();o.matka=V.y-y;o.load=V.load;return o}""")
+    ok(r['d'] < 8 and r['j'] < 4 and r['load'] == 0 and r['matka'] > 28, f'levittimen lähtöpaikka tai kuorman riittävyys väärin: {r}')
+
+@test('yard')
+async def renkaat_pysahtyvat_ennen_kuumaa_asfalttia(pg):
+    r = await pg.evaluate("""()=>{const G=__game,V=G.paver,R=G.roller,o={};const put=(m,x,y,h)=>{m.x=x;m.y=y;m.h=h;m.speed=0;m.steer=0;m.trapF=m.trapB=null;m.ghost=0};put(R,60,60,0);put(V,27,21.4,0);G.setActive(V);T.keys({up:1});T.run(8);T.keys();T.run(.5);const X=V.x-7,b0=G.bumpReq&&G.bumpReq();put(V,60,66,0);
+      const go=(m,k,h,y)=>{put(m,X,y,h);G.setActive(m);let hot=0;T.keys({[k]:1});for(let i=0;i<300;i++){G.update(1/60);if(m.kind!=='roller'&&G.hotUnder(m,[m.x,m.y,m.h,m.steer]))hot++}T.keys();T.run(.3);const e=[m.y,hot];T.keys({[k==='up'?'down':'up']:1});T.run(1.5);T.keys();T.run(.5);e.push(Math.abs(m.y-e[0]));put(m,50,64,0);return e};
+      const D=Math.PI/2;o.kylma=G.machines.slice(0,3).flatMap(m=>[go(m,'up',D,15),go(m,'down',-D,15)]);
+      put(R,X-6,21.4,0);G.setActive(R);T.keys({up:1});T.run(9);T.keys();T.run(.5);put(R,60,60,0);o.jyratty=G.machines.slice(0,3).map(m=>go(m,'up',D,15)[0]);G.render();return o}""")
+    ok(all(v[0] < 20.3 and v[0] > 16.5 and v[1] == 0 and v[2] > 1 for v in r['kylma']), f'kone ajaa kuumalle tai ei pääse pois: {r}'); ok(all(y > 23 for y in r['jyratty']), f'jyrätylle ei pääse: {r}')
 
 @test('yard')
 async def lampovareily_piirtyy(pg):
