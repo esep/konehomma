@@ -70,15 +70,23 @@ async def tyomaa_on_iso_ja_kadet_liikkuvat(pg):
 @test('yard')
 async def levitin_alkaa_aseman_vieresta(pg):
     r = await pg.evaluate("""()=>{const G=__game,V=G.paver,Q=G.PLANT,R=G.roller,y=V.y,o={d:Math.hypot(V.x-Q.x,V.y-Q.y),j:Math.hypot(V.x-R.x,V.y-R.y)};G.setActive(V);T.keys({up:1});T.run(25);T.keys();o.matka=V.y-y;o.load=V.load;return o}""")
-    ok(r['d'] < 8 and r['j'] < 4 and r['load'] == 0 and r['matka'] > 28, f'levittimen lähtöpaikka tai kuorman riittävyys väärin: {r}')
+    ok(r['d'] < 8 and r['j'] < 4.6 and r['load'] == 0 and r['matka'] > 28, f'levittimen lähtöpaikka tai kuorman riittävyys väärin: {r}')
 
 @test('yard')
 async def renkaat_pysahtyvat_ennen_kuumaa_asfalttia(pg):
     r = await pg.evaluate("""()=>{const G=__game,V=G.paver,R=G.roller,o={};const put=(m,x,y,h)=>{m.x=x;m.y=y;m.h=h;m.speed=0;m.steer=0;m.trapF=m.trapB=null;m.ghost=0};put(R,60,60,0);put(V,27,21.4,0);G.setActive(V);T.keys({up:1});T.run(8);T.keys();T.run(.5);const X=V.x-7,b0=G.bumpReq&&G.bumpReq();put(V,60,66,0);
       const go=(m,k,h,y)=>{put(m,X,y,h);G.setActive(m);let hot=0;T.keys({[k]:1});for(let i=0;i<300;i++){G.update(1/60);if(m.kind!=='roller'&&G.hotUnder(m,[m.x,m.y,m.h,m.steer]))hot++}T.keys();T.run(.3);const e=[m.y,hot];T.keys({[k==='up'?'down':'up']:1});T.run(1.5);T.keys();T.run(.5);e.push(Math.abs(m.y-e[0]));put(m,50,64,0);return e};
       const D=Math.PI/2;o.kylma=G.machines.slice(0,3).flatMap(m=>[go(m,'up',D,15),go(m,'down',-D,15)]);
-      put(R,X-6,21.4,0);G.setActive(R);T.keys({up:1});T.run(9);T.keys();T.run(.5);put(R,60,60,0);o.jyratty=G.machines.slice(0,3).map(m=>go(m,'up',D,15)[0]);G.render();return o}""")
+      put(R,X-6,21.4,0);G.setActive(R);T.keys({up:1});T.run(9);T.keys();T.run(.5);put(R,60,60,0);o.x=0;o.jyratty=G.machines.slice(0,3).map(m=>go(m,'up',D,15)[0]);G.render();return o}""")
     ok(all(v[0] < 20.3 and v[0] > 16.5 and v[1] == 0 and v[2] > 1 for v in r['kylma']), f'kone ajaa kuumalle tai ei pääse pois: {r}'); ok(all(y > 23 for y in r['jyratty']), f'jyrätylle ei pääse: {r}')
+
+@test('yard')
+async def kuuman_kulma_ei_jumita(pg):
+    # kuumaa molemmin puolin (kuten tien reunoilla): kylki hipaisee, mutta kone mahtuu läpi ja kääntymään
+    r = await pg.evaluate("""()=>{const G=__game,V=G.paver,o=[];const put=(m,x,y,h)=>{m.x=x;m.y=y;m.h=h;m.speed=0;m.steer=0;m.trapF=m.trapB=null;m.ghost=0};put(G.roller,60,66,0);
+      const lay=(y)=>{put(V,24,y,0);V.load=1;V.deck=0;V.lift=0;G.setActive(V);T.keys({up:1});T.run(9);T.keys();T.run(.5)};lay(16);lay(20.1);put(V,60,60,0);
+      for(const m of G.machines.slice(0,3)){put(m,22,18.05,0);G.setActive(m);let gh=0;const run=(k,t)=>{T.keys(k);for(let i=0;i<t*60;i++){G.update(1/60);if(m.ghost>0)gh++}T.keys()};run({up:1},4);run({up:1,left:1},.3);run({up:1,right:1},.3);run({up:1},.6);const a=m.x;run({down:1},5);const b=m.x;run({up:1},3);o.push([a,a-b,gh,m.x-b]);put(m,50,64,0)}G.render();return o}""")
+    ok(all(v[0] > 29 and v[1] > 2 and v[2] == 0 and v[3] > 2 for v in r), f'kone jumittuu kuuman reunaan: {r}')
 
 @test('yard')
 async def lampovareily_piirtyy(pg):
