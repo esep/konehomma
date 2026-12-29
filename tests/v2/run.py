@@ -156,6 +156,16 @@ async def lumi_kaarteessa_ei_kaksoisreunaa(pg):
     ok(r < 40, f'uran viereen jää vanha renkaanjälki: {r}')
 
 @test('snow')
+async def lumi_ei_nay_takaseinan_lapi(pg):
+    # penkka länsi- ja pohjoisseinän takana ei saa näkyä sisäseinän tai lattian päällä; etupuolen penkka näkyy yhä seinän edessä
+    r = await pg.evaluate("""()=>{const G=__game,t=G.tractor,c=document.getElementById('cv'),k=document.createElement('canvas');k.width=c.width;k.height=c.height;const g=k.getContext('2d',{willReadFrequently:true}),o=[];
+      for(const b of G.HB.filter(b=>b.enter)){G.resetSnow();t.x=(b.x0+b.x1)/2+1;t.y=(b.y0+b.y1)/2+1;t.h=0;t.speed=0;G.setActive(t);T.run(4);
+        const pts=[];for(let a=.5;a<4;a+=.3)for(const z of [-.15,.2,.4,.6]){const d=z<0?.15:0,h=Math.max(0,z);pts.push([b.x0+d,b.y0+a,h],[b.x0+a,b.y0+d,h])}
+        const kuva=()=>{G.render();if(G.ctx.glFlush)G.ctx.glFlush();g.drawImage(c,0,0);return pts.map(p=>{const q=G.proj(p);return q[0]<0||q[1]<0||q[0]>=c.width||q[1]>=c.height?null:[...g.getImageData(Math.floor(q[0]),Math.floor(q[1]),1,1).data]})};
+        const lumi=v=>v&&v[0]>190&&v[1]>195;const e=kuva().filter(lumi).length;for(const d of [.25,.6,1,1.5]){for(let a=-1;a<6;a+=.15){G.snowAdd(b.x0-d,b.y0+a,420);G.snowAdd(b.x0+a,b.y0-d,420)}}T.run(.1);const v=kuva();o.push([e,v.filter(lumi).length,v.filter(Boolean).length])}return o}""")
+    ok(len(r) >= 3 and all(v[1] <= v[0] and v[2] > 40 for v in r), f'takaseinän takana oleva lumi näkyy läpi: {r}')
+
+@test('snow')
 async def lumi_seinassa_ei_ikkunoissa(pg):
     r = await pg.evaluate("""()=>{const G=__game,t=G.tractor,o={max:0,ikk:0};G.render();t.x=G.gX(134)+7;t.y=G.gY(572)-2;t.h=Math.PI/2;t.chute=Math.PI/2;T.run(.5);T.keys({up:1});for(let i=0;i<420;i++){G.update(1/60);o.max=Math.max(o.max,G.WS.length);for(const w of G.WS)if(G.WMASK.some(q=>q.f===w.f&&Math.abs(q.pl-w.pl)<.05&&w.al>q.a0&&w.al<q.a1&&w.z>q.z0&&w.z<q.z1))o.ikk++;if(i%30===0)G.render()}T.keys();T.run(12);o.loppu=G.WS.length;return o}""")
     ok(r['max'] > 5 and r['ikk'] == 0 and r['loppu'] == 0, f'seinälumi väärin: {r}')

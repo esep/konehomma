@@ -85,9 +85,10 @@ function snowTile(tx, ty) {
   for (let px = X0; px < X1; px++) {
     let minY = Y1;
     for (let py = Math.min(SCH - 1, Y1 + 7); py >= Y0 - 3 && minY > Y0; py--) {
-      const i = Math.max(0, py) * SCW + px, vd = snB[i] & LK.VOID, h = snH[i], top = py + (vd ? 3 : snowDrop(h, snK[i] & 3));
+      const i = Math.max(0, py) * SCW + px, vd = snB[i] & LK.VOID, h = snH[i], top = py + (vd ? snB[i] & LK.BLD ? 0 : 3 : snowDrop(h, snK[i] & 3));
       if (top >= minY) continue;
       const up = !vd && h > SNW.DEEP + SNW.STEP / 2;
+      let back = false; if (up) for (let d = 1; d <= 10 && !back; d++) back = (snB[i + d * SCW] & LK.BLD) > 0;      // penkka rakennuksen takana: jää seinän taakse, ei koskaan seinän eteen piirrettävään kuvaan (Esko 29.12.)
       if (!vd) snowColor(i, px, Math.max(0, py), h);
       for (let y = Math.max(Y0, top); y < minY; y++) {
         const o = (y * SCW + px) * 4;
@@ -95,7 +96,7 @@ function snowTile(tx, ty) {
         if (y === top) { T[o] = snTop[0]; T[o + 1] = snTop[1]; T[o + 2] = snTop[2]; }
         else { const f = up ? SN_BFACE : edgeTone(px, y), m = up ? 0.95 + 0.1 * hh(px + 5, y + 9) : 1 - 0.025 * (y - top - 1); T[o] = f[0] * m; T[o + 1] = f[1] * m; T[o + 2] = f[2] * m; }
         T[o + 3] = 255;
-        if (up) {
+        if (up && !back) {
           const a = shadeAt(y * SCW + px), k = (y >> 2) * TNX + tx; bkN[k]++; bkCh = true; if (py > bkS[k]) bkS[k] = py; if (snB[y * SCW + px] & LK.BLD) bkF[k] |= 1;      // penkka seinän edessä
           for (let q = 0; q < 3; q++) S[o + q] = T[o + q] * (1 - a) + SUNSH[q] * a; S[o + 3] = 255;      // sama varjo kuin maalla
         } else S[o + 3] = 0;
