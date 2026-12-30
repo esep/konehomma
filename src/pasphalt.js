@@ -241,9 +241,11 @@ function buildRoller(parts) {
   // takarunko: konepelti ja ohjaamo
   for (const sg of [1, -1]) { R.box(-1.14, -0.9, ...sv(0.86, 0.93, sg), 0.42, 1.0, C.YEL, 0.1); K.box(0.9, 1.14, ...sv(0.86, 0.93, sg), 0.42, 0.98, C.YEL, 0.1); }
   R.box(-1.66, -0.5, -0.9, 0.9, 0.98, 1.12, C.YEL, 0.1); R.box(-1.6, -0.62, -0.62, 0.62, 1.12, 1.42, C.YEL, 0.14);
-  for (let i = 0; i < 4; i++) R.box(-1.45 + i * 0.17, -1.37 + i * 0.17, -0.45, 0.45, 1.42, 1.435, COL.DK2, 0.18);
+  const hood = parts[parts.length - 1]; hood.hood = true;            // säleikön viivat ovat konepellin omia pintoja, joten pelti ei voi peittää niitä mistään suunnasta
+  for (let i = 0; i < 4; i++) { R.box(-1.45 + i * 0.17, -1.37 + i * 0.17, -0.45, 0.45, 1.42, 1.435, COL.DK2); hood.polys.push(...parts.pop().polys); }
   R.box(-1.67, -1.66, 0.42, 0.62, 0.98, 1.08, [255, 90, 70], 0.2, 0); revLight(R, L, -1.67, -0.3, 1.12 - 0.12);
   R.box(-1.2, -1.1, 0.48, 0.58, 1.42, 1.8, COL.DK, 0.2);           // pakoputki
+  { const pipe = parts[parts.length - 1]; pipe.pipe = true; pipe.k = Math.max(pipe.k, hood.k + 0.01); }      // piippu seisoo pellin päällä: aina sen jälkeen
   R.box(-0.6, 0.05, -0.6, 0.6, 0.5, 0.86, COL.DK2);                // astinlava
   R.box(-0.5, -0.12, -0.24, 0.24, 0.86, 1.1, COL.DK2, 0.1); R.box(-0.6, -0.5, -0.24, 0.24, 1.1, 1.55, COL.DK2, 0.12);
   R.box(0.18, 0.32, -0.3, 0.3, 0.8, 1.32, C.YEL, 0.2); R.box(0.12, 0.2, -0.17, 0.17, 1.32, 1.4, COL.DK, 0.3);

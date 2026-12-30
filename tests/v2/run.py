@@ -94,6 +94,12 @@ async def telaketjun_pyorat_nakyvat_joka_kulmasta(pg):
     ok(not r, f'telaketjun pyöriä puuttuu: {r[:6]}')
 
 @test('yard')
+async def jyran_saleikko_ja_piippu_nakyvat_joka_kulmasta(pg):
+    # säleikön 4 viivaa piirtyvät konepellin osana sen pintojen jälkeen ja piippu aina pellin jälkeen
+    r = await pg.evaluate("""()=>{const G=__game,R=G.roller,bad=[];G.setActive(R);T.run(1);for(let i=0;i<72;i++)for(const st of [-.4,0,.4]){R.h=i*Math.PI/36+.01;R.steer=st;G.render();const p=[];G.buildRoller(p);p.sort((a,b)=>a.k-b.k);const h=p.findIndex(q=>q.hood),q=p.findIndex(q=>q.pipe),n=h<0?0:p[h].polys.length;if(h<0||q<h||n<15)bad.push([i,st,h,q,n])}return bad}""")
+    ok(not r, f'jyrän viivat tai piippu jäävät pellin alle: {r[:6]}')
+
+@test('yard')
 async def lampovareily_piirtyy(pg):
     r = await pg.evaluate("""()=>{const G=__game,V=G.paver;G.setActive(V);T.keys({up:1});T.run(5);T.keys();G.render();T.run(.5);const gl=document.getElementById('cv').getContext('webgl'),px=()=>{G.render();G.ctx.glFlush();const b=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,b);return b},h=G.ctx.heat;const a=px();G.ctx.heat=()=>{};const b=px();G.ctx.heat=h;let n=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i])n++;return[n,gl.getError()]}""")
     ok(r[0] > 1500 and r[1] == 0, f'lämpöväreily puuttuu: {r}')
